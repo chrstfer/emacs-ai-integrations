@@ -1,0 +1,21 @@
+#+TITLE: Issue 04: Markdown-to-Org AST Adapter
+
+* Rewrite Markdown Front-End to Target =OrgData= AST
+:PROPERTIES:
+:ID: aod-rewrite-04
+:TYPE: task
+:STATUS: blocked
+:DEPENDS_ON: aod-rewrite-01, aod-rewrite-03
+:WRITABLE_PATHS: src/agent_org_documents/markdown/, src/agent_org_documents/markdown_to_org.py, tests/test_markdown_to_org.py
+:END:
+
+Replace the monolithic block/string emitter in =markdown_to_org.py= with a Markdown parser that emits =OrgData= nodes directly into =transforms= and =org_emitter=.
+
+** Deliverables
+- Implement =parse_markdown(text: str, options: MarkdownOptions | None = None) -> OrgData=.
+- Preserve all inline rules (code spans to ==equals==, links and =file://= line anchors, bold/italic/strikethrough, bold lead-in description lists for ordered and unordered lists).
+- Keep =markdown_to_org(text, options)= as a thin public composition over =parse_markdown= -> =transforms= -> =emit_org=.
+
+** Acceptance Criteria
+- [ ] All existing tests in =tests/test_markdown_to_org.py= pass without regression.
+- [ ] =uv run ruff check src tests= and =uv run mypy src tests= pass.

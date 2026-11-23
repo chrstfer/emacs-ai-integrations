@@ -1,52 +1,76 @@
 #+TITLE: Project Glossary
 
 * Domain Terms
+:PROPERTIES:
+:CONTEXT: [[file:CONTEXT.org][System Context]]
+:END:
 
-** =my-ai-integration=
+** =ai-integration=
 :PROPERTIES:
 :CATEGORY: package
 :END:
 
-The Emacs Lisp package housing integrations for Antigravity CLI (=agy=) and future AI tools.
+The Emacs Lisp package providing Org-mode external editing, templates, and workflow integrations for Antigravity CLI (=agy=) and future AI tools.
 
-** Literate Org Source
+** =agent-org-documents=
+:PROPERTIES:
+:CATEGORY: package
+:END:
+
+The zero-dependency Python 3.14 package (=src/agent_org_documents/=) handling transcript resolution, caching, and Markdown-to-Org document transformations.
+
+** =frame-param-handlers=
+:PROPERTIES:
+:CATEGORY: package
+:END:
+
+The standalone Emacs Lisp package (=frame-param-handlers.el=) dispatching custom frame parameter names via a configurable alist to handler functions on frame creation.
+
+** =my-utilities=
+:PROPERTIES:
+:CATEGORY: package
+:END:
+
+The standalone Emacs Lisp utility package (=my-utilities.el=) housing general buffer helpers such as window-relative =fill-column= sizing.
+
+** Literate Org Notebook
 :PROPERTIES:
 :CATEGORY: architecture
 :END:
 
-The authoritative =.org= file (or module set) that tangles into source artifacts and accepts edits back via =org-babel-detangle=.
+An authoritative =.org= document (=ai-integration.org= or =agent-org-documents.org=) that tangles to source artifacts with =:comments link= and accepts edits back via =org-babel-detangle=.
 
 ** Editor Wrapper Script
 :PROPERTIES:
 :CATEGORY: component
 :END:
 
-The executable script invoked by =agy= on =Ctrl+g= that prepares context via the Python module and invokes =emacsclient -c -nw=.
-
-** Markdown-to-Org Transformer (=agent-org-documents=)
-:PROPERTIES:
-:CATEGORY: component
-:END:
-
-The zero-dependency Python 3.14 package (=src/agent_org_documents/=) that extracts the latest assistant message and transforms its Markdown into structured Org-mode text.
+The executable script (=bin/agy-emacs-editor=) invoked by =agy= on =Ctrl+g= that prepares the staging =.org= file via =agent-org-documents= and launches =emacsclient -c -nw +LINE=.
 
 ** Staging Buffer
 :PROPERTIES:
 :CATEGORY: component
 :END:
 
-The temporary Org-mode buffer shown in Emacs containing the last assistant message heading and the editable =Input= heading.
+The temporary Org-mode buffer opened in =ai-integration-agy-org-mode= containing =* Last Agent Message= (with transcript =:PROPERTIES:=) and the editable =* Input= subtree.
 
 ** Target Temp File
 :PROPERTIES:
 :CATEGORY: component
 :END:
 
-The temporary =.txt= file created by =agy= whose final contents populate the CLI prompt box after the editor exits.
+The temporary =.txt= file created by =agy= whose final contents populate the CLI prompt box after =ai-integration-agy-commit= runs.
 
 ** Transcript Cache
 :PROPERTIES:
 :CATEGORY: component
 :END:
 
-A lightweight local cache updated by =agy= hooks or =statusLine= so the wrapper script locates the active session transcript fast.
+The workspace-keyed JSON cache under =~/.cache/ai-integration/agy/= updated by =agy= =Stop=/=SessionStart= hooks or =statusLine= scripts.
+
+** Input Template
+:PROPERTIES:
+:CATEGORY: component
+:END:
+
+A reusable prompt skeleton loaded from =ai-integration-agy-template-directory= or level-1 headings in =ai-integration-agy-template-file= and inserted into =* Input=.

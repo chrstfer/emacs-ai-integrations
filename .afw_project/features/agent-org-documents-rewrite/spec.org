@@ -1,0 +1,55 @@
+#+TITLE: Feature Specification: agent-org-documents Architecture Rewrite
+#+PROPERTY: STATUS planned
+#+PROPERTY: SLUG agent-org-documents-rewrite
+
+* Overview
+:PROPERTIES:
+:ID: feat-agent-org-documents-rewrite
+:PACKAGE: agent-org-documents
+:PYTHON: >=3.14
+:RUNTIME_DEPS: none
+:CREATED: 2026-11-23
+:END:
+
+Refactor =agent-org-documents= into a deep-module, reusable Python 3.14 library centered on a first-class Emacs Org-mode AST and parser modeled after =org-element.el= and =org-element-ast.el= (reference repository: =[[file+git:~/devel/repos/emacs-packages/org-mode/]]=).
+
+* Design Vocabulary & Deep-Module Seams
+:PROPERTIES:
+:CATEGORY: architecture
+:END:
+
+Apply deep-module separation of concerns across six cohesive modules:
+
+1. *=agent_org_documents.org_ast=* (Data Models):
+   Immutable frozen dataclasses mirroring =org-element-ast.el= (=OrgData=, =Headline=, =Section=, =PropertyDrawer=, =NodeProperty=, =Keyword=, =Paragraph=, =PlainList=, =ListItem=, =SrcBlock=, =QuoteBlock=, =Table=, =TableRow=, =TableCell=, inline objects, and secondary-string headline titles).
+2. *=agent_org_documents.org_parser=* (Org Parser Module):
+   Deep interface (=parse_org=, =parse_objects=) mirroring =org-element.el= precedence for greater elements, elements, objects, affiliated keywords, drawers, and comma-unescaping.
+3. *=agent_org_documents.org_emitter=* (Org Serializer):
+   Deep interface (=emit_org(doc, style)=) owning all Org-mode whitespace, subtree spacing, and verbatim comma-escaping invariants.
+4. *=agent_org_documents.transforms=* (Composable AST Passes):
+   Pure =OrgData -> OrgData= transforms (heading normalization, heading shift, horizontal rule stripping, description-list normalization, paragraph line joining, property drawer upsert).
+5. *=agent_org_documents.markdown=* (Markdown Front-End Adapter):
+   Maps GFM Markdown directly into =OrgData= AST nodes so all layout normalization and emission reuse =transforms= and =org_emitter=.
+6. *=agent_org_documents.transcripts=* (Transcript Seam & Adapters):
+   Defines =@runtime_checkable class TranscriptAdapter(Protocol)= with =AgyTranscriptAdapter= as the first concrete adapter and atomic cache store.
+7. *Agent-Forward Resources Submodule (=src/agent_org_documents/_agents/= / =.agents/=)*:
+   Dedicated submodule exposing machine-readable Org AST schemas, transformation invariants, and agent rules via =importlib.resources=.
+
+* Dependency Graph
+
+- =01-org-ast-models.org= (no dependencies)
+- =02-org-parser-elements.org= (depends on =01=)
+- =03-org-emitter-and-transforms.org= (depends on =01=)
+- =04-markdown-to-org-ast-adapter.org= (depends on =01=, =03=)
+- =05-transcript-seam-and-adapters.org= (no dependencies)
+- =06-agent-forward-resources-and-literate-sync.org= (depends on =02=, =04=, =05=)
+
+* Verification Standard
+
+Every ticket closes only when all quality gates pass:
+- =uv run ruff check src tests=
+- =uv run ruff format --check src tests=
+- =uv run mypy src tests=
+- =uv run pytest=
+- Zero =from __future__ import annotations= imports.
+- Zero third-party runtime dependencies in =pyproject.toml=.

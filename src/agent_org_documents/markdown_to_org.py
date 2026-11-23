@@ -1,3 +1,4 @@
+# [[file:../../agent-org-documents.org::*=markdown_to_org=][=markdown_to_org=:1]]
 """Zero-dependency Markdown-to-Org converter tailored for LLM output."""
 
 import re
@@ -38,8 +39,34 @@ class ConvertOptions:
     """Configuration options for Markdown-to-Org conversion."""
 
     heading_level_shift: int = 1
+    normalize_heading_levels: bool = True
+    strip_horizontal_rules: bool = True
     escape_org_code_lines: bool = True
     normalize_file_links: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class _HeadingBlock:
+    level: int
+    title: str
+
+
+@dataclass(frozen=True, slots=True)
+class _ParagraphBlock:
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class _ListBlock:
+    items: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class _RawBlock:
+    lines: tuple[str, ...]
+
+
+type _Block = _HeadingBlock | _ParagraphBlock | _ListBlock | _RawBlock
 
 
 def escape_org_block_line(line: str) -> str:
@@ -52,7 +79,6 @@ def _normalize_link_target(raw_target: str, options: ConvertOptions) -> str:
     if target.startswith("<") and ">" in target:
         target = target[1 : target.index(">")]
     else:
-        # Drop optional Markdown link title after whitespace
         parts = target.split(None, 1)
         target = parts[0] if parts else target
 
@@ -120,7 +146,7 @@ def _extract_code_spans(text: str, tokens: list[str]) -> str:
 
 
 def _extract_links(text: str, tokens: list[str], options: ConvertOptions) -> str:
-    """Replace Markdown links and images with Org [[target][label]] placeholders."""
+    """Replace Markdown links and images with Org bracket-link placeholders."""
     out: list[str] = []
     i = 0
     length = len(text)
@@ -182,8 +208,13 @@ def _extract_links(text: str, tokens: list[str], options: ConvertOptions) -> str
         target = _normalize_link_target(raw_target, options)
         rendered_label = _convert_emphasis(raw_label, tokens)
 
+        open_link = "[" "["
+        mid_link = "]" "["
+        close_link = "]" "]"
         org_link = (
-            f"[[{target}][{rendered_label}]]" if rendered_label else f"[[{target}]]"
+            f"{open_link}{target}{mid_link}{rendered_label}{close_link}"
+            if rendered_label
+            else f"{open_link}{target}{close_link}"
         )
         tok_id = len(tokens)
         tokens.append(org_link)
@@ -306,18 +337,70 @@ def _convert_list_item(
     return f"{indent}{marker} {checkbox}{convert_inline(body, options)}"
 
 
-def markdown_to_org(text: str, options: ConvertOptions | None = None) -> str:
-    """Convert a Markdown document string into Org-mode text."""
-    opts = options or ConvertOptions()
-    lines = text.splitlines()
-    out: list[str] = []
+def _is_list_line(line: str) -> bool:
+    return bool(_UNORDERED_LIST_RE.match(line) or _ORDERED_LIST_RE.match(line))
+
+
+def _is_block_boundary(lines: list[str], idx: int) -> bool:
+    """Return True if lines[idx] begins a non-paragraph Markdown block."""
+    line = lines[idx]
+    if not line.strip():
+        return True
+    if _FENCE_OPEN_RE.match(line):
+        return True
+    if _HEADING_RE.match(line):
+        return True
+    if _HR_RE.match(line):
+        return True
+    if _BLOCKQUOTE_RE.match(line):
+        return True
+    if _is_list_line(line):
+        return True
+    return bool(
+        "|" in line and idx + 1 < len(lines) and _TABLE_SEP_RE.match(lines[idx + 1])
+    )
+
+
+def _min_heading_level(lines: list[str]) -> int:
+    """Find the lowest (shallowest) ATX heading level outside fenced code blocks."""
+    min_level: int | None = None
+    in_fence_re: re.Pattern[str] | None = None
+    for line in lines:
+        if in_fence_re is not None:
+            if in_fence_re.match(line):
+                in_fence_re = None
+            continue
+        fence_match = _FENCE_OPEN_RE.match(line)
+        if fence_match:
+            fence_chars = fence_match.group(2)
+            in_fence_re = re.compile(
+                rf"^[ \t]{{0,3}}{re.escape(fence_chars[0])}"
+                rf"{{{len(fence_chars)},}}[ \t]*$"
+            )
+            continue
+        heading_match = _HEADING_RE.match(line)
+        if heading_match:
+            lvl = len(heading_match.group(1))
+            if min_level is None or lvl < min_level:
+                min_level = lvl
+    return min_level if min_level is not None else 1
+
+
+def _parse_blocks(lines: list[str], options: ConvertOptions) -> list[_Block]:
+    """Parse Markdown lines into structured Org blocks."""
+    level_reduction = (
+        max(0, _min_heading_level(lines) - 1) if options.normalize_heading_levels else 0
+    )
+    blocks: list[_Block] = []
     i = 0
     total = len(lines)
 
     while i < total:
         line = lines[i]
+        if not line.strip():
+            i += 1
+            continue
 
-        # 1. Fenced code block
         fence_match = _FENCE_OPEN_RE.match(line)
         if fence_match:
             indent, fence_chars, lang = fence_match.groups()
@@ -327,35 +410,37 @@ def markdown_to_org(text: str, options: ConvertOptions | None = None) -> str:
                 rf"^[ \t]{{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*$"
             )
             header = f"{indent}#+begin_src {lang}" if lang else f"{indent}#+begin_src"
-            out.append(header)
+            code_lines = [header]
             i += 1
             while i < total and not close_re.match(lines[i]):
                 code_line = lines[i]
-                if opts.escape_org_code_lines:
+                if options.escape_org_code_lines:
                     code_line = escape_org_block_line(code_line)
-                out.append(code_line)
+                code_lines.append(code_line)
                 i += 1
-            out.append(f"{indent}#+end_src")
+            code_lines.append(f"{indent}#+end_src")
             if i < total:
                 i += 1
+            blocks.append(_RawBlock(tuple(code_lines)))
             continue
 
-        # 2. ATX heading
         heading_match = _HEADING_RE.match(line)
         if heading_match:
             hashes, title = heading_match.groups()
-            level = len(hashes) + opts.heading_level_shift
-            out.append(f"{'*' * level} {convert_inline(title, opts)}")
+            normalized = max(1, len(hashes) - level_reduction)
+            level = normalized + options.heading_level_shift
+            blocks.append(
+                _HeadingBlock(level=level, title=convert_inline(title, options))
+            )
             i += 1
             continue
 
-        # 3. Horizontal rule (checked before list items so --- / *** match here)
         if _HR_RE.match(line):
-            out.append("-----")
+            if not options.strip_horizontal_rules:
+                blocks.append(_RawBlock(("-----",)))
             i += 1
             continue
 
-        # 4. Blockquote
         if _BLOCKQUOTE_RE.match(line):
             quote_lines: list[str] = []
             while i < total:
@@ -364,43 +449,107 @@ def markdown_to_org(text: str, options: ConvertOptions | None = None) -> str:
                     break
                 quote_lines.append(qmatch.group(1))
                 i += 1
-            inner_org = markdown_to_org("\n".join(quote_lines), opts)
-            out.append("#+begin_quote")
+            inner_org = markdown_to_org("\n".join(quote_lines), options)
+            rendered_quote = ["#+begin_quote"]
             for qline in inner_org.splitlines():
-                if opts.escape_org_code_lines:
+                if options.escape_org_code_lines:
                     qline = escape_org_block_line(qline)
-                out.append(qline)
-            out.append("#+end_quote")
+                rendered_quote.append(qline)
+            rendered_quote.append("#+end_quote")
+            blocks.append(_RawBlock(tuple(rendered_quote)))
             continue
 
-        # 5. GFM table
         if "|" in line and i + 1 < total and _TABLE_SEP_RE.match(lines[i + 1]):
             table_rows: list[list[str]] = [_split_table_row(line)]
             i += 2
             while i < total and "|" in lines[i] and lines[i].strip():
                 table_rows.append(_split_table_row(lines[i]))
                 i += 1
-            out.extend(_render_org_table(table_rows, opts))
+            blocks.append(_RawBlock(tuple(_render_org_table(table_rows, options))))
             continue
 
-        # 6. Unordered list item
-        ul_match = _UNORDERED_LIST_RE.match(line)
-        if ul_match:
-            indent, _, body = ul_match.groups()
-            out.append(_convert_list_item(indent, "-", body, opts))
+        if _is_list_line(line):
+            items: list[str] = []
+            while i < total:
+                cur = lines[i]
+                ul_match = _UNORDERED_LIST_RE.match(cur)
+                if ul_match:
+                    indent, _, body = ul_match.groups()
+                    items.append(_convert_list_item(indent, "-", body, options))
+                    i += 1
+                    continue
+                ol_match = _ORDERED_LIST_RE.match(cur)
+                if ol_match:
+                    indent, number, body = ol_match.groups()
+                    items.append(
+                        _convert_list_item(indent, f"{number}.", body, options)
+                    )
+                    i += 1
+                    continue
+                if not cur.strip():
+                    lookahead = i + 1
+                    while lookahead < total and not lines[lookahead].strip():
+                        lookahead += 1
+                    if lookahead < total and _is_list_line(lines[lookahead]):
+                        i = lookahead
+                        continue
+                break
+            blocks.append(_ListBlock(tuple(items)))
+            continue
+
+        para_parts: list[str] = []
+        while i < total and not _is_block_boundary(lines, i):
+            para_parts.append(lines[i].strip())
             i += 1
-            continue
+        joined = " ".join(part for part in para_parts if part)
+        if joined:
+            blocks.append(_ParagraphBlock(convert_inline(joined, options)))
 
-        # 7. Ordered list item
-        ol_match = _ORDERED_LIST_RE.match(line)
-        if ol_match:
-            indent, number, body = ol_match.groups()
-            out.append(_convert_list_item(indent, f"{number}.", body, opts))
-            i += 1
-            continue
+    return blocks
 
-        # 8. Regular prose / blank line
-        out.append(convert_inline(line, opts) if line.strip() else "")
-        i += 1
+
+def _emit_blocks(blocks: list[_Block]) -> str:
+    """Emit structured Org blocks following subtree and spacing invariants."""
+    out: list[str] = []
+    prev_block: _Block | None = None
+    last_heading_level: int | None = None
+
+    for block in blocks:
+        if isinstance(block, _HeadingBlock):
+            if prev_block is not None:
+                if (
+                    isinstance(prev_block, _HeadingBlock)
+                    and block.level > prev_block.level
+                ):
+                    pass
+                elif (
+                    last_heading_level is not None
+                    and block.level == last_heading_level
+                ):
+                    out.append("")
+                elif last_heading_level is not None:
+                    out.extend(["", ""])
+                else:
+                    out.append("")
+            out.append(f"{'*' * block.level} {block.title}")
+            last_heading_level = block.level
+        else:
+            if prev_block is not None and not isinstance(prev_block, _HeadingBlock):
+                out.append("")
+            if isinstance(block, _ParagraphBlock):
+                out.append(block.text)
+            elif isinstance(block, _ListBlock):
+                out.extend(block.items)
+            elif isinstance(block, _RawBlock):
+                out.extend(block.lines)
+        prev_block = block
 
     return "\n".join(out)
+
+
+def markdown_to_org(text: str, options: ConvertOptions | None = None) -> str:
+    """Convert a Markdown document string into structured Org-mode text."""
+    opts = options or ConvertOptions()
+    blocks = _parse_blocks(text.splitlines(), opts)
+    return _emit_blocks(blocks)
+# =markdown_to_org=:1 ends here

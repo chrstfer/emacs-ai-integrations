@@ -1,0 +1,1244 @@
+#+TITLE: agent-org-documents: Literate Python 3.14 Package
+#+AUTHOR: chrstfer
+#+PROPERTY: header-args :mkdirp yes :comments link :padline yes
+
+* Overview
+:PROPERTIES:
+:ID: agent-org-documents-root
+:PACKAGE: agent-org-documents
+:PYTHON: >=3.14
+:RUNTIME_DEPS: none
+:END:
+
+=agent-org-documents= is a zero-runtime-dependency Python 3.14 package that extracts Antigravity CLI (=agy=) assistant responses from JSONL transcripts, manages workspace transcript caches, and converts LLM Markdown into structured Emacs Org-mode documents.
+This literate Org-mode notebook documents the package architecture and tangles directly to =src/agent_org_documents/= with =:comments link= for =org-babel-detangle= round-trips.
+
+** Tangled Modules
+
+| Module File                                    | Responsibility                                                                |
+|------------------------------------------------+-------------------------------------------------------------------------------|
+| =src/agent_org_documents/__init__.py=          | Package metadata and version export.                                          |
+| =src/agent_org_documents/__main__.py=          | Supports =python -m agent_org_documents=.                                     |
+| =src/agent_org_documents/markdown_to_org.py=   | Pure-Python GFM Markdown to structured Org-mode block and inline transformer. |
+| =src/agent_org_documents/transcript.py=        | Transcript JSONL extraction, hook/statusLine caching, and brain fallback.     |
+| =src/agent_org_documents/staging.py=           | Renders staging =.org= buffers with =#+STARTUP:= and property drawers.        |
+| =src/agent_org_documents/cli.py=               | CLI commands: =prepare-staging=, =cache-hook=, =cache-statusline=, =convert-md=. |
+
+* Setup and Development Workflow
+:PROPERTIES:
+:CATEGORY: setup
+:END:
+
+Manage the Python 3.14 virtual environment exclusively through =uv=:
+
+#+BEGIN_SRC bash :tangle no
+# Create or sync the local .venv with dev tools (pytest, ruff, mypy)
+uv sync --all-groups
+
+# Run quality gates
+uv run ruff format --check src tests
+uv run ruff check src tests
+uv run mypy src tests
+uv run pytest
+
+# Tangle this literate notebook into src/agent_org_documents/
+emacs --batch -l org --eval '(org-babel-tangle-file "agent-org-documents.org")'
+#+END_SRC
+
+* Package Entry Points
+:PROPERTIES:
+:CATEGORY: package-init
+:END:
+
+** =__init__.py=
+
+#+BEGIN_SRC python :tangle src/agent_org_documents/__init__.py
+"""Python 3.14 helpers for Org-mode agent document transformations."""
+
+__all__ = ["__version__"]
+__version__ = "0.1.0"
+#+END_SRC
+
+** =__main__.py=
+
+#+BEGIN_SRC python :tangle src/agent_org_documents/__main__.py
+"""Support `python -m agent_org_documents`."""
+
+from agent_org_documents.cli import main
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+#+END_SRC
+
+* =markdown_to_org=
+:PROPERTIES:
+:CATEGORY: converter
+:END:
+
+Converts LLM Markdown output into structured Org-mode without third-party dependencies:
+- Removes Markdown horizontal rule separators and extra surrounding blank lines.
+- Normalizes ATX heading levels by reducing all headings by =(min_level - 1)= before applying =heading_level_shift=.
+- Emits zero empty lines between headings and their body content (and between empty-body parent headings and their first child).
+- Separates sibling subtrees with 1 empty line and subtrees of different level with 2 empty lines.
+- Joins wrapped paragraph sentences onto a single line and separates distinct paragraphs with 1 empty line.
+- Separates lists from paragraphs with 1 empty line and keeps list items contiguous with zero empty lines between items.
+- Converts bold lead-in items (unordered and ordered) into un-bolded Org description syntax (=Term :: body=).
+- Protects paired backtick code spans as ==verbatim== and normalizes =file://= links (with optional =#L<n>= anchors) to Org =[[file:...][text]]=.
+
+#+BEGIN_SRC python :tangle src/agent_org_documents/markdown_to_org.py
+"""Zero-dependency Markdown-to-Org converter tailored for LLM output."""
+
+import re
+from dataclasses import dataclass
+
+_FENCE_OPEN_RE = re.compile(r"^([ \t]{0,3})(`{3,}|~{3,})[ \t]*([^\s`~]*).*$")
+_HEADING_RE = re.compile(r"^[ \t]{0,3}(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$")
+_HR_RE = re.compile(r"^[ \t]{0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$")
+_BLOCKQUOTE_RE = re.compile(r"^[ \t]{0,3}> ?(.*)$")
+_TABLE_SEP_RE = re.compile(
+    r"^[ \t]*\|?[ \t]*:?-{3,}:?[ \t]*(?:\|[ \t]*:?-{3,}:?[ \t]*)+\|?[ \t]*$"
+    r"|^[ \t]*\|[ \t]*:?-{3,}:?[ \t]*\|[ \t]*$"
+)
+_UNORDERED_LIST_RE = re.compile(r"^([ \t]*)([-*+])[ \t]+(.*)$")
+_ORDERED_LIST_RE = re.compile(r"^([ \t]*)(\d+)[.)][ \t]+(.*)$")
+_TASK_BOX_RE = re.compile(r"^\[([ xX])\][ \t]+(.*)$")
+_BOLD_LEAD_OUTSIDE_RE = re.compile(
+    r"^(?:\*\*([^*]+?)\*\*|__([^_]+?)__)[ \t]*:[ \t]*(.*)$"
+)
+_BOLD_LEAD_INSIDE_RE = re.compile(
+    r"^(?:\*\*([^*]+?):[ \t]*\*\*|__([^_]+?):[ \t]*__)[ \t]*(.*)$"
+)
+_ORG_ESCAPE_LINE_RE = re.compile(r"^([ \t]*)(,*(\*|#\+))")
+_FILE_URL_LINE_RE = re.compile(r"^file://(/.*?)#L(\d+)(?:-L\d+)?$")
+_FILE_URL_RE = re.compile(r"^file://(/.*)$")
+
+_BOLD_ITALIC_RE = re.compile(r"(?<!\*)\*\*\*(?!\s)(.+?)(?<!\s)\*\*\*(?!\*)")
+_BOLD_STAR_RE = re.compile(r"(?<!\*)\*\*(?!\s)(.+?)(?<!\s)\*\*(?!\*)")
+_BOLD_UNDER_RE = re.compile(r"(?<![\w\\])__(?!\s)(.+?)(?<!\s)__(?!\w)")
+_STRIKE_RE = re.compile(r"(?<!~)~~(?!\s)(.+?)(?<!\s)~~(?!~)")
+_ITALIC_STAR_RE = re.compile(r"(?<!\*)\*(?!\s)(.+?)(?<!\s)\*(?!\*)")
+_ITALIC_UNDER_RE = re.compile(r"(?<![\w\\])_(?!\s)(.+?)(?<!\s)_(?!\w)")
+_TOKEN_RE = re.compile(r"\x00ORGTOK(\d+)\x00")
+
+
+@dataclass(frozen=True, slots=True)
+class ConvertOptions:
+    """Configuration options for Markdown-to-Org conversion."""
+
+    heading_level_shift: int = 1
+    normalize_heading_levels: bool = True
+    strip_horizontal_rules: bool = True
+    escape_org_code_lines: bool = True
+    normalize_file_links: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class _HeadingBlock:
+    level: int
+    title: str
+
+
+@dataclass(frozen=True, slots=True)
+class _ParagraphBlock:
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class _ListBlock:
+    items: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class _RawBlock:
+    lines: tuple[str, ...]
+
+
+type _Block = _HeadingBlock | _ParagraphBlock | _ListBlock | _RawBlock
+
+
+def escape_org_block_line(line: str) -> str:
+    """Comma-escape lines that Org-mode would parse as headings or keywords."""
+    return _ORG_ESCAPE_LINE_RE.sub(r"\1,\2", line)
+
+
+def _normalize_link_target(raw_target: str, options: ConvertOptions) -> str:
+    target = raw_target.strip()
+    if target.startswith("<") and ">" in target:
+        target = target[1 : target.index(">")]
+    else:
+        parts = target.split(None, 1)
+        target = parts[0] if parts else target
+
+    if options.normalize_file_links:
+        line_match = _FILE_URL_LINE_RE.match(target)
+        if line_match:
+            return f"file:{line_match.group(1)}::{line_match.group(2)}"
+        file_match = _FILE_URL_RE.match(target)
+        if file_match:
+            return f"file:{file_match.group(1)}"
+
+    return target
+
+
+def _extract_code_spans(text: str, tokens: list[str]) -> str:
+    """Replace backtick code spans with Org =verbatim= placeholders."""
+    out: list[str] = []
+    i = 0
+    length = len(text)
+    while i < length:
+        if text[i] != "`":
+            out.append(text[i])
+            i += 1
+            continue
+
+        tick_end = i
+        while tick_end < length and text[tick_end] == "`":
+            tick_end += 1
+        fence_len = tick_end - i
+
+        search = tick_end
+        found = -1
+        while search < length:
+            pos = text.find("`", search)
+            if pos == -1:
+                break
+            close_end = pos
+            while close_end < length and text[close_end] == "`":
+                close_end += 1
+            if close_end - pos == fence_len:
+                found = pos
+                break
+            search = close_end
+
+        if found == -1:
+            out.append(text[i:tick_end])
+            i = tick_end
+            continue
+
+        inner = text[tick_end:found]
+        if (
+            len(inner) >= 2
+            and inner.startswith(" ")
+            and inner.endswith(" ")
+            and inner.strip(" ") != ""
+        ):
+            inner = inner[1:-1]
+
+        tok_id = len(tokens)
+        tokens.append(f"={inner}=")
+        out.append(f"\x00ORGTOK{tok_id}\x00")
+        i = found + fence_len
+
+    return "".join(out)
+
+
+def _extract_links(text: str, tokens: list[str], options: ConvertOptions) -> str:
+    """Replace Markdown links and images with Org bracket-link placeholders."""
+    out: list[str] = []
+    i = 0
+    length = len(text)
+    while i < length:
+        is_image = text[i] == "!" and i + 1 < length and text[i + 1] == "["
+        if text[i] != "[" and not is_image:
+            out.append(text[i])
+            i += 1
+            continue
+
+        bracket_start = i + 1 if is_image else i
+        depth = 0
+        j = bracket_start
+        label_end = -1
+        while j < length:
+            ch = text[j]
+            if ch == "\\" and j + 1 < length:
+                j += 2
+                continue
+            if ch == "[":
+                depth += 1
+            elif ch == "]":
+                depth -= 1
+                if depth == 0:
+                    label_end = j
+                    break
+            j += 1
+
+        if label_end == -1 or label_end + 1 >= length or text[label_end + 1] != "(":
+            out.append(text[i])
+            i += 1
+            continue
+
+        paren_start = label_end + 1
+        pdepth = 0
+        k = paren_start
+        url_end = -1
+        while k < length:
+            ch = text[k]
+            if ch == "\\" and k + 1 < length:
+                k += 2
+                continue
+            if ch == "(":
+                pdepth += 1
+            elif ch == ")":
+                pdepth -= 1
+                if pdepth == 0:
+                    url_end = k
+                    break
+            k += 1
+
+        if url_end == -1:
+            out.append(text[i])
+            i += 1
+            continue
+
+        raw_label = text[bracket_start + 1 : label_end]
+        raw_target = text[paren_start + 1 : url_end]
+        target = _normalize_link_target(raw_target, options)
+        rendered_label = _convert_emphasis(raw_label, tokens)
+
+        open_link = "[" "["
+        mid_link = "]" "["
+        close_link = "]" "]"
+        org_link = (
+            f"{open_link}{target}{mid_link}{rendered_label}{close_link}"
+            if rendered_label
+            else f"{open_link}{target}{close_link}"
+        )
+        tok_id = len(tokens)
+        tokens.append(org_link)
+        out.append(f"\x00ORGTOK{tok_id}\x00")
+        i = url_end + 1
+
+    return "".join(out)
+
+
+def _convert_emphasis(text: str, tokens: list[str]) -> str:
+    """Convert bold, italic, and strikethrough markup while protecting results."""
+
+    def stash(rendered: str) -> str:
+        tok_id = len(tokens)
+        tokens.append(rendered)
+        return f"\x00ORGTOK{tok_id}\x00"
+
+    text = _BOLD_ITALIC_RE.sub(lambda m: stash(f"*/{m.group(1)}/*"), text)
+    text = _BOLD_STAR_RE.sub(lambda m: stash(f"*{m.group(1)}*"), text)
+    text = _BOLD_UNDER_RE.sub(lambda m: stash(f"*{m.group(1)}*"), text)
+    text = _STRIKE_RE.sub(lambda m: stash(f"+{m.group(1)}+"), text)
+    text = _ITALIC_STAR_RE.sub(lambda m: stash(f"/{m.group(1)}/"), text)
+    text = _ITALIC_UNDER_RE.sub(lambda m: stash(f"/{m.group(1)}/"), text)
+    return text
+
+
+def _restore_tokens(text: str, tokens: list[str]) -> str:
+    """Recursively expand placeholder tokens back to rendered Org text."""
+    while "\x00ORGTOK" in text:
+        text = _TOKEN_RE.sub(lambda m: tokens[int(m.group(1))], text)
+    return text
+
+
+def convert_inline(text: str, options: ConvertOptions | None = None) -> str:
+    """Convert inline Markdown syntax to Org-mode syntax."""
+    opts = options or ConvertOptions()
+    tokens: list[str] = []
+    work = _extract_code_spans(text, tokens)
+    work = _extract_links(work, tokens, opts)
+    work = _convert_emphasis(work, tokens)
+    return _restore_tokens(work, tokens)
+
+
+def _split_table_row(line: str) -> list[str]:
+    """Split a Markdown table row on pipes outside backtick spans."""
+    stripped = line.strip()
+    if stripped.startswith("|"):
+        stripped = stripped[1:]
+    if stripped.endswith("|") and not stripped.endswith(r"\|"):
+        stripped = stripped[:-1]
+
+    cells: list[str] = []
+    buf: list[str] = []
+    in_code = False
+    i = 0
+    length = len(stripped)
+    while i < length:
+        ch = stripped[i]
+        if ch == "\\" and i + 1 < length and stripped[i + 1] == "|":
+            buf.append("|")
+            i += 2
+            continue
+        if ch == "`":
+            in_code = not in_code
+            buf.append(ch)
+            i += 1
+            continue
+        if ch == "|" and not in_code:
+            cells.append("".join(buf).strip())
+            buf.clear()
+            i += 1
+            continue
+        buf.append(ch)
+        i += 1
+    cells.append("".join(buf).strip())
+    return cells
+
+
+def _render_org_table(rows: list[list[str]], options: ConvertOptions) -> list[str]:
+    """Render parsed GFM table rows into an aligned Org-mode table."""
+    converted_rows = [[convert_inline(cell, options) for cell in row] for row in rows]
+    col_count = max(len(r) for r in converted_rows)
+    padded_rows = [r + [""] * (col_count - len(r)) for r in converted_rows]
+    widths = [
+        max(3, *(len(row[col]) for row in padded_rows)) for col in range(col_count)
+    ]
+
+    def format_row(row: list[str]) -> str:
+        inner = " | ".join(cell.ljust(widths[idx]) for idx, cell in enumerate(row))
+        return f"| {inner} |"
+
+    separator = "|" + "+".join("-" * (w + 2) for w in widths) + "|"
+    output = [format_row(padded_rows[0]), separator]
+    for body_row in padded_rows[1:]:
+        output.append(format_row(body_row))
+    return output
+
+
+def _convert_list_item(
+    indent: str, marker: str, body: str, options: ConvertOptions
+) -> str:
+    """Convert an ordered or unordered list item, handling checkboxes and lead-ins."""
+    checkbox = ""
+    box_match = _TASK_BOX_RE.match(body)
+    if box_match:
+        state = "X" if box_match.group(1).lower() == "x" else " "
+        checkbox = f"[{state}] "
+        body = box_match.group(2)
+
+    lead_match = _BOLD_LEAD_OUTSIDE_RE.match(body) or _BOLD_LEAD_INSIDE_RE.match(body)
+    if lead_match:
+        term = lead_match.group(1) or lead_match.group(2) or ""
+        rest = lead_match.group(3)
+        rendered_term = convert_inline(term.strip(), options)
+        rendered_rest = convert_inline(rest, options)
+        if rendered_rest:
+            return f"{indent}{marker} {checkbox}{rendered_term} :: {rendered_rest}"
+        return f"{indent}{marker} {checkbox}{rendered_term} ::"
+
+    return f"{indent}{marker} {checkbox}{convert_inline(body, options)}"
+
+
+def _is_list_line(line: str) -> bool:
+    return bool(_UNORDERED_LIST_RE.match(line) or _ORDERED_LIST_RE.match(line))
+
+
+def _is_block_boundary(lines: list[str], idx: int) -> bool:
+    """Return True if lines[idx] begins a non-paragraph Markdown block."""
+    line = lines[idx]
+    if not line.strip():
+        return True
+    if _FENCE_OPEN_RE.match(line):
+        return True
+    if _HEADING_RE.match(line):
+        return True
+    if _HR_RE.match(line):
+        return True
+    if _BLOCKQUOTE_RE.match(line):
+        return True
+    if _is_list_line(line):
+        return True
+    return bool(
+        "|" in line and idx + 1 < len(lines) and _TABLE_SEP_RE.match(lines[idx + 1])
+    )
+
+
+def _min_heading_level(lines: list[str]) -> int:
+    """Find the lowest (shallowest) ATX heading level outside fenced code blocks."""
+    min_level: int | None = None
+    in_fence_re: re.Pattern[str] | None = None
+    for line in lines:
+        if in_fence_re is not None:
+            if in_fence_re.match(line):
+                in_fence_re = None
+            continue
+        fence_match = _FENCE_OPEN_RE.match(line)
+        if fence_match:
+            fence_chars = fence_match.group(2)
+            in_fence_re = re.compile(
+                rf"^[ \t]{{0,3}}{re.escape(fence_chars[0])}"
+                rf"{{{len(fence_chars)},}}[ \t]*$"
+            )
+            continue
+        heading_match = _HEADING_RE.match(line)
+        if heading_match:
+            lvl = len(heading_match.group(1))
+            if min_level is None or lvl < min_level:
+                min_level = lvl
+    return min_level if min_level is not None else 1
+
+
+def _parse_blocks(lines: list[str], options: ConvertOptions) -> list[_Block]:
+    """Parse Markdown lines into structured Org blocks."""
+    level_reduction = (
+        max(0, _min_heading_level(lines) - 1) if options.normalize_heading_levels else 0
+    )
+    blocks: list[_Block] = []
+    i = 0
+    total = len(lines)
+
+    while i < total:
+        line = lines[i]
+        if not line.strip():
+            i += 1
+            continue
+
+        fence_match = _FENCE_OPEN_RE.match(line)
+        if fence_match:
+            indent, fence_chars, lang = fence_match.groups()
+            fence_char = fence_chars[0]
+            fence_len = len(fence_chars)
+            close_re = re.compile(
+                rf"^[ \t]{{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*$"
+            )
+            header = f"{indent}#+begin_src {lang}" if lang else f"{indent}#+begin_src"
+            code_lines = [header]
+            i += 1
+            while i < total and not close_re.match(lines[i]):
+                code_line = lines[i]
+                if options.escape_org_code_lines:
+                    code_line = escape_org_block_line(code_line)
+                code_lines.append(code_line)
+                i += 1
+            code_lines.append(f"{indent}#+end_src")
+            if i < total:
+                i += 1
+            blocks.append(_RawBlock(tuple(code_lines)))
+            continue
+
+        heading_match = _HEADING_RE.match(line)
+        if heading_match:
+            hashes, title = heading_match.groups()
+            normalized = max(1, len(hashes) - level_reduction)
+            level = normalized + options.heading_level_shift
+            blocks.append(
+                _HeadingBlock(level=level, title=convert_inline(title, options))
+            )
+            i += 1
+            continue
+
+        if _HR_RE.match(line):
+            if not options.strip_horizontal_rules:
+                blocks.append(_RawBlock(("-----",)))
+            i += 1
+            continue
+
+        if _BLOCKQUOTE_RE.match(line):
+            quote_lines: list[str] = []
+            while i < total:
+                qmatch = _BLOCKQUOTE_RE.match(lines[i])
+                if not qmatch:
+                    break
+                quote_lines.append(qmatch.group(1))
+                i += 1
+            inner_org = markdown_to_org("\n".join(quote_lines), options)
+            rendered_quote = ["#+begin_quote"]
+            for qline in inner_org.splitlines():
+                if options.escape_org_code_lines:
+                    qline = escape_org_block_line(qline)
+                rendered_quote.append(qline)
+            rendered_quote.append("#+end_quote")
+            blocks.append(_RawBlock(tuple(rendered_quote)))
+            continue
+
+        if "|" in line and i + 1 < total and _TABLE_SEP_RE.match(lines[i + 1]):
+            table_rows: list[list[str]] = [_split_table_row(line)]
+            i += 2
+            while i < total and "|" in lines[i] and lines[i].strip():
+                table_rows.append(_split_table_row(lines[i]))
+                i += 1
+            blocks.append(_RawBlock(tuple(_render_org_table(table_rows, options))))
+            continue
+
+        if _is_list_line(line):
+            items: list[str] = []
+            while i < total:
+                cur = lines[i]
+                ul_match = _UNORDERED_LIST_RE.match(cur)
+                if ul_match:
+                    indent, _, body = ul_match.groups()
+                    items.append(_convert_list_item(indent, "-", body, options))
+                    i += 1
+                    continue
+                ol_match = _ORDERED_LIST_RE.match(cur)
+                if ol_match:
+                    indent, number, body = ol_match.groups()
+                    items.append(
+                        _convert_list_item(indent, f"{number}.", body, options)
+                    )
+                    i += 1
+                    continue
+                if not cur.strip():
+                    lookahead = i + 1
+                    while lookahead < total and not lines[lookahead].strip():
+                        lookahead += 1
+                    if lookahead < total and _is_list_line(lines[lookahead]):
+                        i = lookahead
+                        continue
+                break
+            blocks.append(_ListBlock(tuple(items)))
+            continue
+
+        para_parts: list[str] = []
+        while i < total and not _is_block_boundary(lines, i):
+            para_parts.append(lines[i].strip())
+            i += 1
+        joined = " ".join(part for part in para_parts if part)
+        if joined:
+            blocks.append(_ParagraphBlock(convert_inline(joined, options)))
+
+    return blocks
+
+
+def _emit_blocks(blocks: list[_Block]) -> str:
+    """Emit structured Org blocks following subtree and spacing invariants."""
+    out: list[str] = []
+    prev_block: _Block | None = None
+    last_heading_level: int | None = None
+
+    for block in blocks:
+        if isinstance(block, _HeadingBlock):
+            if prev_block is not None:
+                if (
+                    isinstance(prev_block, _HeadingBlock)
+                    and block.level > prev_block.level
+                ):
+                    pass
+                elif (
+                    last_heading_level is not None
+                    and block.level == last_heading_level
+                ):
+                    out.append("")
+                elif last_heading_level is not None:
+                    out.extend(["", ""])
+                else:
+                    out.append("")
+            out.append(f"{'*' * block.level} {block.title}")
+            last_heading_level = block.level
+        else:
+            if prev_block is not None and not isinstance(prev_block, _HeadingBlock):
+                out.append("")
+            if isinstance(block, _ParagraphBlock):
+                out.append(block.text)
+            elif isinstance(block, _ListBlock):
+                out.extend(block.items)
+            elif isinstance(block, _RawBlock):
+                out.extend(block.lines)
+        prev_block = block
+
+    return "\n".join(out)
+
+
+def markdown_to_org(text: str, options: ConvertOptions | None = None) -> str:
+    """Convert a Markdown document string into structured Org-mode text."""
+    opts = options or ConvertOptions()
+    blocks = _parse_blocks(text.splitlines(), opts)
+    return _emit_blocks(blocks)
+#+END_SRC
+
+* =transcript=
+:PROPERTIES:
+:CATEGORY: transcript
+:END:
+
+Discovers active =agy= transcripts from workspace-keyed caches populated by =Stop= / =SessionStart= hooks or =statusLine= scripts, falling back to scanning =~/.gemini/antigravity-cli/brain/=.
+
+#+BEGIN_SRC python :tangle src/agent_org_documents/transcript.py
+"""Antigravity CLI transcript discovery, caching, and message extraction."""
+
+import hashlib
+import json
+import os
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+
+@dataclass(frozen=True, slots=True)
+class AssistantMessage:
+    """Latest visible assistant message and metadata from a transcript."""
+
+    content: str
+    transcript_path: Path
+    conversation_id: str | None = None
+    step_index: int | None = None
+    model: str | None = None
+    created_at: str | None = None
+    status: str | None = None
+    input_tokens: int | None = None
+    cache_read_tokens: int | None = None
+    output_tokens: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CacheRecord:
+    """Cached pointer from a workspace directory to an active transcript."""
+
+    cwd: str
+    transcript_path: str
+    conversation_id: str | None
+    updated_at: str
+    source: str
+
+
+def default_cache_dir() -> Path:
+    """Return the XDG cache directory for agy transcript pointers."""
+    xdg_cache = os.environ.get("XDG_CACHE_HOME")
+    base = Path(xdg_cache) if xdg_cache else Path.home() / ".cache"
+    return base / "ai-integration" / "agy"
+
+
+def default_brain_dir() -> Path:
+    """Return the default Antigravity CLI brain directory."""
+    return Path.home() / ".gemini" / "antigravity-cli" / "brain"
+
+
+def prefer_full_transcript(path: Path) -> Path:
+    """Return sibling transcript_full.jsonl when available."""
+    if path.name == "transcript.jsonl":
+        full_candidate = path.with_name("transcript_full.jsonl")
+        if full_candidate.is_file():
+            return full_candidate
+    return path
+
+
+def extract_conversation_id(transcript_path: Path) -> str | None:
+    """Infer conversation UUID from .../brain/<id>/.system_generated/logs/..."""
+    parts = transcript_path.parts
+    for idx, part in enumerate(parts):
+        if part == "brain" and idx + 1 < len(parts):
+            return parts[idx + 1]
+    return None
+
+
+def _cwd_cache_key(cwd: Path) -> str:
+    normalized = str(cwd.resolve())
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:24]
+
+
+def _write_json_atomic(path: Path, data: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_suffix(f".{os.getpid()}.tmp")
+    tmp_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    tmp_path.replace(path)
+
+
+def _extract_payload_paths(
+    payload: dict[str, Any],
+) -> tuple[str | None, str | None, list[str]]:
+    """Extract (transcript_path, conversation_id, cwds) from hook/statusLine JSON."""
+    raw_transcript = payload.get("transcriptPath") or payload.get("transcript_path")
+    transcript_str = (
+        raw_transcript if isinstance(raw_transcript, str) and raw_transcript else None
+    )
+
+    raw_conv_id = payload.get("conversationId") or payload.get("conversation_id")
+    conv_id = raw_conv_id if isinstance(raw_conv_id, str) and raw_conv_id else None
+
+    cwds: list[str] = []
+    for key in ("cwd", "current_dir", "project_dir"):
+        val = payload.get(key)
+        if isinstance(val, str) and val:
+            cwds.append(val)
+
+    workspace = payload.get("workspace")
+    if isinstance(workspace, dict):
+        for key in ("current_dir", "project_dir", "cwd", "path"):
+            val = workspace.get(key)
+            if isinstance(val, str) and val:
+                cwds.append(val)
+    elif isinstance(workspace, str) and workspace:
+        cwds.append(workspace)
+
+    workspace_paths = payload.get("workspacePaths") or payload.get("workspace_paths")
+    if isinstance(workspace_paths, list):
+        for item in workspace_paths:
+            if isinstance(item, str) and item:
+                cwds.append(item)
+
+    deduped = list(dict.fromkeys(cwds))
+    return transcript_str, conv_id, deduped
+
+
+def update_cache_from_payload(
+    payload: dict[str, Any],
+    *,
+    cache_dir: Path | None = None,
+    source: str = "hook",
+) -> CacheRecord | None:
+    """Persist workspace-keyed and latest transcript pointers from a JSON payload."""
+    transcript_str, conv_id, cwds = _extract_payload_paths(payload)
+    if not transcript_str:
+        return None
+
+    transcript_path = prefer_full_transcript(Path(transcript_str).expanduser())
+    if conv_id is None:
+        conv_id = extract_conversation_id(transcript_path)
+
+    target_cache = cache_dir or default_cache_dir()
+    now_iso = datetime.now(UTC).isoformat()
+    primary_cwd = str(Path(cwds[0]).expanduser().resolve()) if cwds else ""
+
+    record = CacheRecord(
+        cwd=primary_cwd,
+        transcript_path=str(transcript_path),
+        conversation_id=conv_id,
+        updated_at=now_iso,
+        source=source,
+    )
+    record_dict = asdict(record)
+
+    for raw_cwd in cwds:
+        cwd_path = Path(raw_cwd).expanduser()
+        key_file = target_cache / "by-cwd" / f"{_cwd_cache_key(cwd_path)}.json"
+        _write_json_atomic(key_file, record_dict)
+
+    _write_json_atomic(target_cache / "latest.json", record_dict)
+    return record
+
+
+def _load_cache_record(path: Path) -> CacheRecord | None:
+    if not path.is_file():
+        return None
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except OSError, json.JSONDecodeError:
+        return None
+    if not isinstance(raw, dict):
+        return None
+    tpath = raw.get("transcript_path")
+    if not isinstance(tpath, str) or not tpath:
+        return None
+    return CacheRecord(
+        cwd=str(raw.get("cwd", "")),
+        transcript_path=tpath,
+        conversation_id=raw.get("conversation_id")
+        if isinstance(raw.get("conversation_id"), str)
+        else None,
+        updated_at=str(raw.get("updated_at", "")),
+        source=str(raw.get("source", "cache")),
+    )
+
+
+def _discover_from_brain_dir(
+    cwd: Path, brain_dir: Path
+) -> tuple[Path, str | None] | None:
+    if not brain_dir.is_dir():
+        return None
+
+    candidates: list[Path] = []
+    for entry in brain_dir.iterdir():
+        if not entry.is_dir():
+            continue
+        logs_dir = entry / ".system_generated" / "logs"
+        full_log = logs_dir / "transcript_full.jsonl"
+        compact_log = logs_dir / "transcript.jsonl"
+        if full_log.is_file():
+            candidates.append(full_log)
+        elif compact_log.is_file():
+            candidates.append(compact_log)
+
+    if not candidates:
+        return None
+
+    candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    cwd_str = str(cwd.resolve())
+    for candidate in candidates[:12]:
+        try:
+            text = candidate.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        if cwd_str in text:
+            return candidate, extract_conversation_id(candidate)
+
+    newest = candidates[0]
+    return newest, extract_conversation_id(newest)
+
+
+def resolve_transcript_path(
+    cwd: Path,
+    *,
+    cache_dir: Path | None = None,
+    brain_dir: Path | None = None,
+) -> tuple[Path, str | None] | None:
+    """Resolve the active transcript path for cwd using cache then brain fallback."""
+    target_cache = cache_dir or default_cache_dir()
+    resolved_cwd = cwd.resolve()
+
+    for ancestor in (resolved_cwd, *resolved_cwd.parents):
+        key_file = target_cache / "by-cwd" / f"{_cwd_cache_key(ancestor)}.json"
+        record = _load_cache_record(key_file)
+        if record is not None:
+            candidate = prefer_full_transcript(Path(record.transcript_path))
+            if candidate.is_file():
+                return candidate, record.conversation_id or extract_conversation_id(
+                    candidate
+                )
+        if (ancestor / ".git").exists():
+            break
+
+    discovered = _discover_from_brain_dir(
+        resolved_cwd, brain_dir or default_brain_dir()
+    )
+    if discovered is not None:
+        return discovered
+
+    latest = _load_cache_record(target_cache / "latest.json")
+    if latest is not None:
+        candidate = prefer_full_transcript(Path(latest.transcript_path))
+        if candidate.is_file():
+            return candidate, latest.conversation_id or extract_conversation_id(
+                candidate
+            )
+
+    return None
+
+
+def _opt_int(value: Any) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _opt_str(value: Any) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
+def extract_last_assistant_message(
+    transcript_path: Path,
+    *,
+    conversation_id: str | None = None,
+) -> AssistantMessage | None:
+    """Extract the latest visible MODEL PLANNER_RESPONSE entry from JSONL transcript."""
+    resolved = prefer_full_transcript(transcript_path)
+    if not resolved.is_file():
+        return None
+
+    last_entry: dict[str, Any] | None = None
+    with resolved.open("r", encoding="utf-8", errors="replace") as handle:
+        for raw_line in handle:
+            line = raw_line.strip()
+            if not line:
+                continue
+            try:
+                entry = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(entry, dict):
+                continue
+            if (
+                entry.get("source") == "MODEL"
+                and entry.get("type") == "PLANNER_RESPONSE"
+                and isinstance(entry.get("content"), str)
+                and entry["content"].strip()
+            ):
+                last_entry = entry
+
+    if last_entry is None:
+        return None
+
+    conv_id = conversation_id or extract_conversation_id(resolved)
+    return AssistantMessage(
+        content=str(last_entry["content"]),
+        transcript_path=resolved,
+        conversation_id=conv_id,
+        step_index=_opt_int(last_entry.get("step_index")),
+        model=_opt_str(last_entry.get("model")),
+        created_at=_opt_str(last_entry.get("created_at")),
+        status=_opt_str(last_entry.get("status")),
+        input_tokens=_opt_int(last_entry.get("input_tokens")),
+        cache_read_tokens=_opt_int(last_entry.get("cache_read_tokens")),
+        output_tokens=_opt_int(last_entry.get("output_tokens")),
+    )
+#+END_SRC
+
+* =staging=
+:PROPERTIES:
+:CATEGORY: staging
+:END:
+
+Emits the per-session Org staging file containing =#+STARTUP: show2levels hidedrawers=, target and working directory keywords, the =* Last Agent Message= property drawer and converted body, and the sibling =* Input= section.
+
+#+BEGIN_SRC python :tangle src/agent_org_documents/staging.py
+"""Org-mode staging buffer renderer for Antigravity CLI editor sessions."""
+
+from typing import TYPE_CHECKING
+
+from agent_org_documents.markdown_to_org import ConvertOptions, markdown_to_org
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from agent_org_documents.transcript import AssistantMessage
+
+
+def _build_property_drawer(message: AssistantMessage | None) -> list[str]:
+    """Build Org :PROPERTIES: lines from assistant transcript metadata."""
+    lines = [":PROPERTIES:"]
+    if message is None:
+        lines.append(":STATUS: unavailable")
+        lines.append(":END:")
+        return lines
+
+    fields: list[tuple[str, str | int | None]] = [
+        ("CONVERSATION_ID", message.conversation_id),
+        ("STEP_INDEX", message.step_index),
+        ("MODEL", message.model),
+        ("CREATED_AT", message.created_at),
+        ("STATUS", message.status),
+        ("INPUT_TOKENS", message.input_tokens),
+        ("CACHE_READ_TOKENS", message.cache_read_tokens),
+        ("OUTPUT_TOKENS", message.output_tokens),
+        ("TRANSCRIPT_PATH", str(message.transcript_path)),
+    ]
+    for key, value in fields:
+        if value is not None:
+            lines.append(f":{key}: {value}")
+    lines.append(":END:")
+    return lines
+
+
+def find_input_body_line(rendered_org: str, input_heading: str = "Input") -> int:
+    """Return the 1-based line number of the body immediately below `* Input`."""
+    target = f"* {input_heading}"
+    lines = rendered_org.splitlines()
+    for idx, line in enumerate(lines, start=1):
+        if line.rstrip() == target:
+            return idx + 1
+    return max(1, len(lines))
+
+
+def render_staging_org(
+    *,
+    target_file: Path,
+    cwd: Path,
+    draft_text: str,
+    message: AssistantMessage | None,
+    options: ConvertOptions | None = None,
+) -> str:
+    """Render the staging Org-mode document for an agy external edit session."""
+    opts = options or ConvertOptions()
+    parts: list[str] = [
+        "#+TITLE: Antigravity Input",
+        "#+STARTUP: show2levels hidedrawers",
+        f"#+AI_INTEGRATION_TARGET: {target_file}",
+        f"#+AI_INTEGRATION_CWD: {cwd}",
+        "",
+        "* Last Agent Message",
+        *_build_property_drawer(message),
+    ]
+
+    has_nested_subheadings = False
+    if message is not None:
+        converted = markdown_to_org(message.content, opts).rstrip()
+        if converted:
+            parts.append(converted)
+            has_nested_subheadings = any(
+                line.startswith("**") for line in converted.splitlines()
+            )
+    else:
+        parts.append("(No previous assistant message found for this session.)")
+
+    if has_nested_subheadings:
+        parts.extend(["", ""])
+    else:
+        parts.append("")
+
+    parts.append("* Input")
+    if draft_text:
+        parts.append(draft_text.rstrip("\n"))
+    else:
+        parts.append("")
+
+    return "\n".join(parts) + "\n"
+#+END_SRC
+
+* =cli=
+:PROPERTIES:
+:CATEGORY: cli
+:END:
+
+Exposes deterministic CLI entry points consumed by the shell wrappers under =bin/=.
+
+#+BEGIN_SRC python :tangle src/agent_org_documents/cli.py
+"""CLI entry points for agent-org-documents Python helpers."""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from agent_org_documents.markdown_to_org import ConvertOptions, markdown_to_org
+from agent_org_documents.staging import find_input_body_line, render_staging_org
+from agent_org_documents.transcript import (
+    extract_last_assistant_message,
+    resolve_transcript_path,
+    update_cache_from_payload,
+)
+
+
+def _read_stdin_json() -> dict[str, Any] | None:
+    raw = sys.stdin.read().strip()
+    if not raw:
+        return None
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def _cmd_prepare_staging(args: argparse.Namespace) -> int:
+    target_file = Path(args.target).resolve()
+    output_file = Path(args.output).resolve()
+    cwd = Path(args.cwd).resolve() if args.cwd else Path.cwd().resolve()
+    cache_dir = Path(args.cache_dir).expanduser() if args.cache_dir else None
+    brain_dir = Path(args.brain_dir).expanduser() if args.brain_dir else None
+
+    draft_text = ""
+    if target_file.is_file():
+        draft_text = target_file.read_text(encoding="utf-8", errors="replace")
+
+    message = None
+    if args.transcript:
+        message = extract_last_assistant_message(Path(args.transcript).expanduser())
+    else:
+        resolved = resolve_transcript_path(
+            cwd, cache_dir=cache_dir, brain_dir=brain_dir
+        )
+        if resolved is not None:
+            tpath, conv_id = resolved
+            message = extract_last_assistant_message(tpath, conversation_id=conv_id)
+
+    rendered = render_staging_org(
+        target_file=target_file,
+        cwd=cwd,
+        draft_text=draft_text,
+        message=message,
+    )
+    output_file.parent.mkdir(parents=True, exist_ok=True)
+    output_file.write_text(rendered, encoding="utf-8")
+    if args.print_input_line:
+        sys.stdout.write(f"{find_input_body_line(rendered)}\n")
+    return 0
+
+
+def _cmd_cache_hook(args: argparse.Namespace) -> int:
+    cache_dir = Path(args.cache_dir).expanduser() if args.cache_dir else None
+    payload = _read_stdin_json()
+    if payload is not None:
+        update_cache_from_payload(payload, cache_dir=cache_dir, source="hook")
+    sys.stdout.write("{}\n")
+    return 0
+
+
+def _cmd_cache_statusline(args: argparse.Namespace) -> int:
+    cache_dir = Path(args.cache_dir).expanduser() if args.cache_dir else None
+    payload = _read_stdin_json()
+    if payload is not None:
+        update_cache_from_payload(payload, cache_dir=cache_dir, source="statusline")
+    return 0
+
+
+def _cmd_convert_md(args: argparse.Namespace) -> int:
+    if args.file:
+        source = Path(args.file).read_text(encoding="utf-8")
+    else:
+        source = sys.stdin.read()
+    opts = ConvertOptions(heading_level_shift=args.shift)
+    sys.stdout.write(markdown_to_org(source, opts) + "\n")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Create the top-level argument parser."""
+    parser = argparse.ArgumentParser(
+        prog="agent-org-documents",
+        description="Helpers for Antigravity CLI Emacs external editor integration.",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    prep = sub.add_parser(
+        "prepare-staging",
+        help="Build the Org-mode staging buffer from agy's temp file and transcript.",
+    )
+    prep.add_argument(
+        "--target", required=True, help="Path to agy temporary .txt file."
+    )
+    prep.add_argument(
+        "--output", required=True, help="Path to output staging .org file."
+    )
+    prep.add_argument("--cwd", help="Working directory of the agy session.")
+    prep.add_argument("--transcript", help="Explicit transcript JSONL path override.")
+    prep.add_argument("--cache-dir", help="Override transcript cache directory.")
+    prep.add_argument("--brain-dir", help="Override agy brain directory.")
+    prep.add_argument(
+        "--print-input-line",
+        action="store_true",
+        help="Print the 1-based line number of the `* Input` body to stdout.",
+    )
+    prep.set_defaults(func=_cmd_prepare_staging)
+
+    hook = sub.add_parser(
+        "cache-hook",
+        help="Update transcript cache from an agy hook JSON payload on stdin.",
+    )
+    hook.add_argument("--cache-dir", help="Override transcript cache directory.")
+    hook.set_defaults(func=_cmd_cache_hook)
+
+    status = sub.add_parser(
+        "cache-statusline",
+        help="Update transcript cache from an agy statusLine JSON payload on stdin.",
+    )
+    status.add_argument("--cache-dir", help="Override transcript cache directory.")
+    status.set_defaults(func=_cmd_cache_statusline)
+
+    conv = sub.add_parser(
+        "convert-md",
+        help="Convert Markdown from a file or stdin into Org-mode on stdout.",
+    )
+    conv.add_argument("file", nargs="?", help="Optional Markdown file path.")
+    conv.add_argument(
+        "--shift",
+        type=int,
+        default=1,
+        help="Heading level shift applied to Markdown headings (default: 1).",
+    )
+    conv.set_defaults(func=_cmd_convert_md)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point."""
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    handler = args.func
+    return int(handler(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+#+END_SRC
+
+* Appendix: Late-2026 Python 3.14 & Literate Org Best Practices Followed
+:PROPERTIES:
+:CATEGORY: standards
+:END:
+
+** Python 3.14 Systems Standards
+- *Native deferred annotations (PEP 649)*: Zero =from __future__ import annotations= imports anywhere in =src/= or =tests/=.
+- *Modern type parameter syntax (PEP 695)*: Uses =type= alias statements and native union syntax (=X | None=) instead of legacy =typing.Union= or =TypeAlias=.
+- *Immutable data models*: Uses =@dataclass(frozen=True, slots=True)= for value types across converter blocks, transcript metadata, and cache records.
+- *Zero runtime dependencies*: Uses strictly the Python 3.14 standard library at runtime, keeping CLI cold-start latency minimal.
+- *Hermetic =uv= packaging*: Uses =src/= layout, =hatchling= build backend, =py.typed= PEP 561 marker, and PEP 735 =[dependency-groups] dev= for =pytest=, =ruff=, and =mypy --strict=.
+- *Atomic file updates*: Cache records write to per-PID temporary files and replace targets atomically via =Path.replace()=.
+
+** Literate Notebook Standards
+- *Round-trip detangling (=:comments link=)*: Tangled Python modules include Org link markers compatible with =org-babel-detangle= while remaining compliant with =ruff check=, =ruff format=, and =mypy --strict=.
+- *Explicit separation of concerns*: Each module owns one responsibility with a narrow public surface, documented alongside its architecture and test contract.

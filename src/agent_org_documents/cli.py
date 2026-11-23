@@ -1,3 +1,4 @@
+# [[file:../../agent-org-documents.org::*=cli=][=cli=:1]]
 """CLI entry points for agent-org-documents Python helpers."""
 
 import argparse
@@ -7,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from agent_org_documents.markdown_to_org import ConvertOptions, markdown_to_org
-from agent_org_documents.staging import render_staging_org
+from agent_org_documents.staging import find_input_body_line, render_staging_org
 from agent_org_documents.transcript import (
     extract_last_assistant_message,
     resolve_transcript_path,
@@ -56,6 +57,8 @@ def _cmd_prepare_staging(args: argparse.Namespace) -> int:
     )
     output_file.parent.mkdir(parents=True, exist_ok=True)
     output_file.write_text(rendered, encoding="utf-8")
+    if args.print_input_line:
+        sys.stdout.write(f"{find_input_body_line(rendered)}\n")
     return 0
 
 
@@ -64,7 +67,6 @@ def _cmd_cache_hook(args: argparse.Namespace) -> int:
     payload = _read_stdin_json()
     if payload is not None:
         update_cache_from_payload(payload, cache_dir=cache_dir, source="hook")
-    # Antigravity hooks expect valid JSON on stdout
     sys.stdout.write("{}\n")
     return 0
 
@@ -109,6 +111,11 @@ def build_parser() -> argparse.ArgumentParser:
     prep.add_argument("--transcript", help="Explicit transcript JSONL path override.")
     prep.add_argument("--cache-dir", help="Override transcript cache directory.")
     prep.add_argument("--brain-dir", help="Override agy brain directory.")
+    prep.add_argument(
+        "--print-input-line",
+        action="store_true",
+        help="Print the 1-based line number of the `* Input` body to stdout.",
+    )
     prep.set_defaults(func=_cmd_prepare_staging)
 
     hook = sub.add_parser(
@@ -151,3 +158,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+# =cli=:1 ends here

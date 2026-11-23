@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# [[file:../my-ai-integration.org::*StatusLine Cache Helper (=bin/agy-statusline-cache=)][StatusLine Cache Helper (=bin/agy-statusline-cache=):1]]
+# [[file:../ai-integration.org::*StatusLine Cache Helper (=bin/agy-statusline-cache=)][StatusLine Cache Helper (=bin/agy-statusline-cache=):1]]
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,8 +16,8 @@ run_python() {
 }
 
 CACHE_ARGS=(cache-statusline)
-if [[ -n "${MY_AI_INTEGRATION_CACHE_DIR:-}" ]]; then
-    CACHE_ARGS+=(--cache-dir "$MY_AI_INTEGRATION_CACHE_DIR")
+if [[ -n "${AI_INTEGRATION_CACHE_DIR:-}" ]]; then
+    CACHE_ARGS+=(--cache-dir "$AI_INTEGRATION_CACHE_DIR")
 fi
 
 run_python "${CACHE_ARGS[@]}" || true

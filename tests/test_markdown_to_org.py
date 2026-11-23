@@ -3,16 +3,89 @@
 from agent_org_documents.markdown_to_org import ConvertOptions, markdown_to_org
 
 
-def test_heading_level_shift() -> None:
-    md = "# H1\n## H2\n### H3 with `code` and **bold**"
+def test_heading_level_normalization_and_shift() -> None:
+    md = "### Summary\n\n#### Details with `code` and **bold**"
     org = markdown_to_org(md)
-    assert org == "** H1\n*** H2\n**** H3 with =code= and *bold*"
+    # Lowest heading is level 3 -> reduced by 2 to level 1, shifted +1 -> ** and ***
+    assert org == "** Summary\n*** Details with =code= and *bold*"
 
 
 def test_heading_level_shift_custom() -> None:
     md = "# Top\n## Sub"
     org = markdown_to_org(md, ConvertOptions(heading_level_shift=2))
     assert org == "*** Top\n**** Sub"
+
+
+def test_subtree_spacing_rules() -> None:
+    md = (
+        "# Parent Empty\n"
+        "\n"
+        "## Child One\n"
+        "\n"
+        "Child one body.\n"
+        "\n"
+        "## Child Two\n"
+        "\n"
+        "Child two body.\n"
+        "\n"
+        "# Next Top\n"
+        "\n"
+        "Top body.\n"
+        "\n"
+        "# Sibling Top\n"
+        "\n"
+        "Sibling body.\n"
+    )
+    org = markdown_to_org(md)
+    expected = (
+        "** Parent Empty\n"
+        "*** Child One\n"
+        "Child one body.\n"
+        "\n"
+        "*** Child Two\n"
+        "Child two body.\n"
+        "\n"
+        "\n"
+        "** Next Top\n"
+        "Top body.\n"
+        "\n"
+        "** Sibling Top\n"
+        "Sibling body."
+    )
+    assert org == expected
+
+
+def test_horizontal_rules_and_extra_space_removed() -> None:
+    md = "# Section 1\n\nFirst paragraph.\n\n---\n\n***\n\nSecond paragraph."
+    org = markdown_to_org(md)
+    assert org == "** Section 1\nFirst paragraph.\n\nSecond paragraph."
+
+
+def test_paragraphs_joined_and_lists_separated() -> None:
+    md = (
+        "First sentence wraps\n"
+        "onto a second line.\n"
+        "\n"
+        "Another paragraph starts here\n"
+        "and finishes here.\n"
+        "\n"
+        "- Item one\n"
+        "\n"
+        "- Item two\n"
+        "\n"
+        "Trailing paragraph."
+    )
+    org = markdown_to_org(md)
+    assert org == (
+        "First sentence wraps onto a second line.\n"
+        "\n"
+        "Another paragraph starts here and finishes here.\n"
+        "\n"
+        "- Item one\n"
+        "- Item two\n"
+        "\n"
+        "Trailing paragraph."
+    )
 
 
 def test_fenced_code_blocks_and_org_escaping() -> None:
@@ -46,13 +119,13 @@ def test_fenced_code_blocks_and_org_escaping() -> None:
 def test_inline_emphasis_and_code_protection() -> None:
     md = (
         "Use `my_var_name` and ``code with `tick` inside`` with "
-        "**bold**, *italic*, _under_, ~~old~~, and ***both***.\n"
+        "**bold**, *italic*, _under_, ~~old~~, and ***both***.\n\n"
         "Keep snake_case_ident and 2 * 3 * 4 untouched."
     )
     org = markdown_to_org(md)
     assert org == (
         "Use =my_var_name= and =code with `tick` inside= with "
-        "*bold*, /italic/, /under/, +old+, and */both/*.\n"
+        "*bold*, /italic/, /under/, +old+, and */both/*.\n\n"
         "Keep snake_case_ident and 2 * 3 * 4 untouched."
     )
 
@@ -88,12 +161,10 @@ def test_gfm_table_conversion() -> None:
     assert "=uv=" in lines[3]
 
 
-def test_blockquote_hr_and_task_lists() -> None:
+def test_blockquote_and_task_lists() -> None:
     md = (
         "> Quoted **line** with `cmd`\n"
         "> * Nested bullet\n"
-        "\n"
-        "---\n"
         "\n"
         "- [ ] Open item\n"
         "- [x] Done item\n"
@@ -103,10 +174,9 @@ def test_blockquote_hr_and_task_lists() -> None:
     assert org == (
         "#+begin_quote\n"
         "Quoted *line* with =cmd=\n"
+        "\n"
         "- Nested bullet\n"
         "#+end_quote\n"
-        "\n"
-        "-----\n"
         "\n"
         "- [ ] Open item\n"
         "- [X] Done item\n"
@@ -116,7 +186,7 @@ def test_blockquote_hr_and_task_lists() -> None:
 
 def test_bold_leadin_lists_unordered_and_ordered() -> None:
     md = (
-        "- **Package Name**: Use `my-ai-integration`.\n"
+        "- **Package Name**: Use `ai-integration`.\n"
         "- **Colon Inside:** Works cleanly too.\n"
         "1. **Step One**: Run `uv sync`.\n"
         "2. **Step Two:** Check **output**.\n"
@@ -125,7 +195,7 @@ def test_bold_leadin_lists_unordered_and_ordered() -> None:
     )
     org = markdown_to_org(md)
     assert org == (
-        "- Package Name :: Use =my-ai-integration=.\n"
+        "- Package Name :: Use =ai-integration=.\n"
         "- Colon Inside :: Works cleanly too.\n"
         "1. Step One :: Run =uv sync=.\n"
         "2. Step Two :: Check *output*.\n"

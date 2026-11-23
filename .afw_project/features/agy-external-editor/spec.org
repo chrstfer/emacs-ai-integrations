@@ -5,37 +5,31 @@
 * Overview
 :PROPERTIES:
 :ID: feat-agy-external-editor
-:PACKAGE: my-ai-integration
+:PACKAGE: ai-integration
 :PYTHON_PACKAGE: agent-org-documents
 :CREATED: 2026-11-23
+:UPDATED: 2026-11-23
 :END:
 
 Integrate the Antigravity CLI (=agy=) =Ctrl+g= external editor invocation with GNU Emacs.
-Maintain the Emacs Lisp package and shell wrapper scripts in literate Org-mode (=my-ai-integration.org=) with =org-babel-detangle= support.
-Maintain the Markdown-to-Org transformation and transcript helper as the zero-dependency Python 3.14 package =agent-org-documents= under =src/agent_org_documents/=.
+Maintain the Emacs Lisp packages (=lisp/ai-integration.el=, =lisp/frame-param-handlers.el=, =lisp/my-utilities.el=) and shell wrapper scripts in literate Org-mode (=ai-integration.org=) with =org-babel-detangle= support.
+Maintain the Markdown-to-Org transformation and transcript helper as the zero-dependency Python 3.14 package =agent-org-documents= under =src/agent_org_documents/= tangled from =agent-org-documents.org=.
 
 * Requirements
 
-** Emacs Package (=my-ai-integration.el=)
+** Emacs Package (=lisp/ai-integration.el=)
 :PROPERTIES:
-:TANGLE_TARGET: my-ai-integration.el
+:TANGLE_TARGET: lisp/ai-integration.el
 :END:
 
-1. Define =my-ai-integration-agy-edit-mode= as a buffer-local minor mode layered over =org-mode=.
-2. Activate automatically when Emacs visits an =agy= staging =.org= buffer.
-3. Set buffer-local =default-directory= to the working directory of the invoking =agy= client.
-4. Disable backup files and auto-save files for the temporary staging buffer.
-5. Position point inside the =* Input= heading body and reveal the subtree.
-6. Provide =my-ai-integration-agy-commit= bound to =C-c C-]= and =[remap server-edit]= (=C-x #=).
-   - Extract the verbatim body of the top-level =* Input= subtree (excluding the =* Input= heading line itself).
-   - Write that body to the =agy= target =.txt= file.
-   - Finish the server client via =(server-buffer-done (current-buffer))= with =server-raise-frame= bound to =nil=.
-   - Do not raise any remaining GUI Emacs frame in the desktop environment.
-7. Provide =my-ai-integration-agy-abort= bound to =C-c C-k=.
-   - Leave the =agy= target =.txt= file untouched.
-   - Finish the server client via =(server-buffer-done (current-buffer))= with =server-raise-frame= bound to =nil=.
-   - Do not disturb unrelated =server-clients= or raise any GUI Emacs frame.
-8. Do not shadow =C-c C-c= in =org-mode=.
+1. Define derived major mode =ai-integration-agy-org-mode= (via =auto-mode-alist=) and minor mode =ai-integration-agy-edit-mode= without global =org-mode-hook= or =server-visit-hook= listeners.
+2. Set buffer-local =default-directory= strictly for the staging buffer without leaking to other buffers in the frame.
+3. Configure per-file folding (=#+STARTUP: show2levels hidedrawers=) so =* Last Agent Message='s child subheadings and property drawer start folded.
+4. Set default =fill-column= to 120 via =frame-param-handlers.el= and expose window-width sizing in =my-utilities.el=.
+5. Support prompt templates from a directory or literate =.org= file with configurable default and minor-mode keybindings.
+6. Reduce nested Org heading levels inside =* Input= by 1 on commit (skipping verbatim/src blocks).
+7. Provide focus-safe commit (=C-c C-]=, =[remap server-edit]=) and abort (=C-c C-k=) via =(server-buffer-done buf)= with =server-raise-frame= bound to =nil=.
+8. Preserve =C-c C-c= in =org-mode=.
 
 ** Python 3.14 Module (=src/agent_org_documents/=)
 :PROPERTIES:
@@ -57,7 +51,7 @@ Maintain the Markdown-to-Org transformation and transcript helper as the zero-de
 
 ** Shell Wrappers & Hooks
 :PROPERTIES:
-:TANGLE_SOURCE: my-ai-integration.org
+:TANGLE_SOURCE: ai-integration.org
 :END:
 
 1. =bin/agy-emacs-editor=: Invoked by =agy= on =Ctrl+g= with the target =.txt= file path. Creates a private staging =.org= file (mode 600), calls the Python module via the local =.venv= to populate it, runs =emacsclient -c -nw -F ...=, and deletes the staging file on exit.
@@ -68,6 +62,6 @@ Maintain the Markdown-to-Org transformation and transcript helper as the zero-de
 
 - [X] =uv run pytest= passes with full unit coverage of Markdown-to-Org rules, transcript extraction, cache resolution, and staging generation.
 - [X] =uv run ruff check=, =uv run ruff format --check=, and =uv run mypy src tests= pass with zero errors.
-- [X] =emacs --batch= tangles =my-ai-integration.org= cleanly and byte-compiles =my-ai-integration.el= with zero warnings.
-- [X] =emacs --batch= passes ERT tests for staging setup, =default-directory=, =* Input= extraction, commit, abort, focus-safe teardown, and =org-babel-detangle= round-trip.
+- [X] =emacs --batch= tangles =ai-integration.org= and =agent-org-documents.org= cleanly and byte-compiles all =.el= files with zero warnings.
+- [X] =emacs --batch= passes ERT tests for derived mode, =default-directory= isolation, templates, heading reduction, commit, abort, focus-safe teardown, =frame-param-handlers=, =my-utilities=, and =org-babel-detangle= round-trip.
 - [X] End-to-end shell wrapper test validates =agy= target file round-trip and staging cleanup.

@@ -1,26 +1,45 @@
 #+TITLE: Project Goals
 
-* Build =my-ai-integration= Emacs Package
+* Build =ai-integration= Emacs Package Suite and =agent-org-documents=
 :PROPERTIES:
-:ID: goal-my-ai-integration
+:ID: goal-ai-integration
 :STATUS: active
 :CREATED: 2026-11-23
+:UPDATED: 2026-11-23
 :END:
 
-Create an Emacs Lisp package named =my-ai-integration= from literate Org-mode source files.
-Support round-trip editing through =org-babel-detangle=.
-Include a Python 3.14 package managed by =uv= with minimal or zero non-standard runtime dependencies.
+Create the =ai-integration= Emacs Lisp package suite from literate Org-mode notebooks with =org-babel-detangle= support.
+Follow late-2026 Emacs Lisp, Emacs 31, Org-mode, Python 3.14, and literate notebook best practices, documented in notebook appendices.
+Maintain the companion Python 3.14 package =agent-org-documents= managed by =uv= with zero third-party runtime dependencies.
 
 ** Feature 1: Antigravity CLI External Editor Integration
 :PROPERTIES:
 :SLUG: agy-external-editor
-:STATUS: planning
+:STATUS: active
 :END:
 
-Integrate the Antigravity CLI (=agy=) =Ctrl+g= external editor flow with Emacs.
-- Open a TTY Emacs frame via =emacsclient -c -nw= replacing the =agy= terminal view.
-- Activate =org-mode= and a dedicated minor mode from =my-ai-integration=.
-- Extract and transform the latest assistant Markdown message into structured Org-mode under one heading via Python 3.14.
-- Place cursor inside a sibling =Input= Org heading containing current prompt text.
-- Provide a commit command (mirroring =org-capture-mode= conventions without clobbering =C-c C-c=) that writes only the =Input= body to the =agy= temporary file and closes the frame.
-- Provide a =Stop= hook and =statusLine=-compatible cache helper backed by direct transcript discovery fallback.
+Integrate the Antigravity CLI (=agy=) =Ctrl+g= external editor workflow with GNU Emacs:
+- Open a TTY Emacs frame via =emacsclient -c -nw +LINE= with default =fill-column= 120.
+- Activate derived major mode =ai-integration-agy-org-mode= strictly via =auto-mode-alist= (zero global =org-mode-hook= or =server-visit-hook= listeners).
+- Scope =default-directory= to =agy='s working directory strictly for the staging buffer (never leaking to unrelated buffers in the frame).
+- Configure per-file Org folding (=#+STARTUP: show2levels hidedrawers=) so =* Last Agent Message='s child subheadings and property drawer start folded while =* Input= starts open with point positioned inside it.
+- Support prompt template management from a configured directory or literate =.org= file with configurable default and minor-mode keybindings.
+- Reduce nested heading levels inside =* Input= by 1 on commit (since =* Input= is not returned to =agy=).
+- Close TTY client frames via =(server-buffer-done buf)= with =server-raise-frame= bound to =nil= so no GUI Emacs frame raises over the terminal.
+- Provide =my-utilities.el= (window-width minus 4 =fill-column= helper) and =frame-param-handlers.el= (general declarative frame parameter dispatcher) as separately tangled Emacs packages.
+- Include complete =use-package= setup documentation and late-2026 best practices appendices in both literate notebooks.
+
+** Feature 2: =agent-org-documents= Deep-Module Architecture Rewrite
+:PROPERTIES:
+:SLUG: agent-org-documents-rewrite
+:STATUS: planned
+:SPEC: [[file:../features/agent-org-documents-rewrite/spec.org][Rewrite Specification]]
+:END:
+
+Rewrite =agent-org-documents= for high reusability, modularity, and separation of concerns:
+- Immutable Org AST data models mirroring GNU Emacs =org-element-ast.el=.
+- Dedicated =org_parser= submodule closely following =org-element.el= (=~/devel/repos/emacs-packages/org-mode/=).
+- Separate Org emitter and composable =OrgData -> OrgData= transformation passes.
+- Markdown front-end adapter emitting =OrgData= AST directly.
+- =TranscriptAdapter= protocol seam decoupling =agy= from future AI CLI harnesses.
+- Dedicated agent-forward resources submodule (=.agents=).

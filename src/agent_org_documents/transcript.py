@@ -1,3 +1,4 @@
+# [[file:../../agent-org-documents.org::*=transcript=][=transcript=:1]]
 """Antigravity CLI transcript discovery, caching, and message extraction."""
 
 import hashlib
@@ -40,7 +41,7 @@ def default_cache_dir() -> Path:
     """Return the XDG cache directory for agy transcript pointers."""
     xdg_cache = os.environ.get("XDG_CACHE_HOME")
     base = Path(xdg_cache) if xdg_cache else Path.home() / ".cache"
-    return base / "my-ai-integration" / "agy"
+    return base / "ai-integration" / "agy"
 
 
 def default_brain_dir() -> Path:
@@ -220,7 +221,6 @@ def resolve_transcript_path(
     target_cache = cache_dir or default_cache_dir()
     resolved_cwd = cwd.resolve()
 
-    # 1. Exact cwd or ancestor workspace match in cache
     for ancestor in (resolved_cwd, *resolved_cwd.parents):
         key_file = target_cache / "by-cwd" / f"{_cwd_cache_key(ancestor)}.json"
         record = _load_cache_record(key_file)
@@ -233,14 +233,12 @@ def resolve_transcript_path(
         if (ancestor / ".git").exists():
             break
 
-    # 2. Direct brain directory discovery (prefers transcripts mentioning cwd)
     discovered = _discover_from_brain_dir(
         resolved_cwd, brain_dir or default_brain_dir()
     )
     if discovered is not None:
         return discovered
 
-    # 3. Latest cached transcript as final fallback
     latest = _load_cache_record(target_cache / "latest.json")
     if latest is not None:
         candidate = prefer_full_transcript(Path(latest.transcript_path))
@@ -306,3 +304,4 @@ def extract_last_assistant_message(
         cache_read_tokens=_opt_int(last_entry.get("cache_read_tokens")),
         output_tokens=_opt_int(last_entry.get("output_tokens")),
     )
+# =transcript=:1 ends here

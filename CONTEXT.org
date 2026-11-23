@@ -4,26 +4,41 @@
 :PROPERTIES:
 :AFW_ROOT: /home/chrstfer/devel/one-off-sessions/agy-editor-emacs-integration
 :UPDATED: 2026-11-23
+:GLOSSARY: [[file:GLOSSARY.org][Domain Glossary]]
 :END:
 
-This workspace develops the =my-ai-integration= Emacs package, its =agent-org-documents= Python 3.14 package, and shell wrapper scripts.
-The workspace has a local Git repository initialized on branch =main=.
-The =afw= CLI binary is broken, so manual directory management replaces automated CLI initialization.
+This workspace develops the =ai-integration= Emacs package suite (=lisp/ai-integration.el=, =lisp/frame-param-handlers.el=, =lisp/my-utilities.el=), its shell wrappers (=bin/=), and the zero-dependency Python 3.14 package =agent-org-documents= (=src/agent_org_documents/=).
+Both the Emacs suite and the Python package are maintained in literate Org-mode notebooks (=ai-integration.org= and =agent-org-documents.org=) supporting =org-babel-detangle=.
+The workspace runs a Git repository on branch =main=.
+The =afw= CLI binary is broken, so manual Org tracking replaces CLI commands.
 
 * Installed Toolchain
 :PROPERTIES:
 :CATEGORY: environment
 :END:
 
-| Tool        | Version / Path   |
-|-------------+------------------|
-| Emacs       | GNU Emacs 31.1   |
-| emacsclient | 31.1             |
-| jq          | 1.8.2            |
-| Python      | 3.14.10          |
-| uv          | 0.12.19          |
-| Git         | 2.56.1           |
-| pandoc      | /usr/bin/pandoc  |
+| Tool        | Version / Path  |
+|-------------+-----------------|
+| Emacs       | GNU Emacs 31.1  |
+| emacsclient | 31.1            |
+| jq          | 1.8.2           |
+| Python      | 3.14.10         |
+| uv          | 0.12.19         |
+| Git         | 2.56.1          |
+| pandoc      | /usr/bin/pandoc |
+
+* Emacs 31.1 & Org-Mode Technical Facts
+:PROPERTIES:
+:CATEGORY: emacs-runtime
+:END:
+
+- =org-hide-drawer-startup= defaults to =t=, but =org-startup-folded= defaults to =showeverything=, which overrides drawer hiding and per-subtree =:VISIBILITY:= properties unless changed globally or via per-file =#+STARTUP:=.
+- =server-edit= (=C-x #=) calls =server-switch-buffer=, which runs =(select-frame-set-input-focus (window-frame))= when =server-raise-frame= is non-nil and raises another GUI Emacs frame over the terminal.
+- Calling =(server-buffer-done buf)= directly with =server-raise-frame= bound to =nil= closes only the TTY client frame, terminal, and socket without raising GUI frames.
+- GNU Emacs 31.1 includes =after-make-frame-functions= and =server-after-make-frame-hook=, but has no built-in declarative alist mapping custom frame parameter names to per-parameter handler functions. =frame-param-handlers.el= provides this mechanism.
+- =emacsclient -c -nw --eval= exits immediately without blocking; =emacsclient -c -nw +LINE FILE= blocks synchronously until =server-buffer-done= or =kill-buffer= finishes the buffer.
+- =define-derived-mode ai-integration-agy-org-mode org-mode= paired with =auto-mode-alist= eliminates global =org-mode-hook= and =server-visit-hook= listeners and prevents =default-directory= leakage to unrelated buffers in the created frame.
+- =org-babel-detangle= scans tangled files for =org-link-bracket-re= (=\\[\\[...\\]\\[...\\]\\]=), so Python code emitting Org links avoids raw literal bracket-link sequences.
 
 * Antigravity CLI (=agy=) Facts
 :PROPERTIES:
@@ -31,12 +46,9 @@ The =afw= CLI binary is broken, so manual directory management replaces automate
 :END:
 
 - Configuration lives in =~/.gemini/antigravity-cli/settings.json=.
-- Pressing =Ctrl+g= launches the configured =editor= command (or =$VISUAL= / =$EDITOR=) on a temporary =.txt= file.
-- The temporary =.txt= file contains only the current user input draft.
-- Session transcripts live at =~/.gemini/antigravity-cli/brain/<conversation-id>/.system_generated/logs/transcript.jsonl= and =transcript_full.jsonl=.
-- =transcript.jsonl= truncates long fields and marks them in =truncated_fields=.
-- =transcript_full.jsonl= retains full untruncated step payloads.
-- Verified schema: visible assistant responses appear in =transcript_full.jsonl= as JSON lines with ="source": "MODEL"=, ="type": "PLANNER_RESPONSE"=, and a non-empty string ="content"= field.
-- Lifecycle hooks in =hooks.json= receive camelCase JSON on =stdin= containing =conversationId=, =transcriptPath=, =workspacePaths=, and =cwd=.
-- The =Stop= hook runs when an agent turn completes and control returns to the user.
-- The =statusLine= script receives snake_case JSON telemetry on =stdin=, including workspace context and =transcript_path=.
+- Pressing =Ctrl+g= launches the configured =editor= command (or =$VISUAL= / =$EDITOR=) on a temporary =.txt= file containing only the current prompt draft.
+- Session transcripts live at =~/.gemini/antigravity-cli/brain/<conversation-id>/.system_generated/logs/transcript.jsonl= (truncated) and =transcript_full.jsonl= (untruncated).
+- Visible assistant replies in =transcript_full.jsonl= are JSON lines with ="source": "MODEL"=, ="type": "PLANNER_RESPONSE"=, and a non-empty string ="content"= field.
+- Lifecycle hooks in =hooks.json= receive camelCase JSON on =stdin= (=conversationId=, =transcriptPath=, =workspacePaths=, =cwd=) and must print valid JSON (={}=) on =stdout=.
+- =statusLine= scripts receive snake_case JSON telemetry on =stdin= (including =transcript_path= and =workspace=).
+- Workspace transcript caches live under =${XDG_CACHE_HOME:-~/.cache}/ai-integration/agy/=.

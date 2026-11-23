@@ -6,7 +6,7 @@ import sys
 from typing import TYPE_CHECKING
 
 from agent_org_documents.cli import main
-from agent_org_documents.staging import render_staging_org
+from agent_org_documents.staging import find_input_body_line, render_staging_org
 from agent_org_documents.transcript import AssistantMessage
 
 if TYPE_CHECKING:
@@ -28,7 +28,7 @@ def test_render_staging_org_with_metadata_and_draft(tmp_path: Path) -> None:
     )
 
     msg = AssistantMessage(
-        content="# Summary\n\n- **Status**: Ready with `code`.",
+        content="### Summary\n\n- **Status**: Ready with `code`.",
         transcript_path=transcript,
         conversation_id="conv-123",
         step_index=42,
@@ -47,20 +47,25 @@ def test_render_staging_org_with_metadata_and_draft(tmp_path: Path) -> None:
         message=msg,
     )
 
-    assert f"#+MY_AI_INTEGRATION_TARGET: {target}" in rendered
-    assert f"#+MY_AI_INTEGRATION_CWD: {cwd}" in rendered
+    assert "#+STARTUP: show2levels hidedrawers" in rendered
+    assert f"#+AI_INTEGRATION_TARGET: {target}" in rendered
+    assert f"#+AI_INTEGRATION_CWD: {cwd}" in rendered
     assert "* Last Agent Message\n:PROPERTIES:" in rendered
     assert ":CONVERSATION_ID: conv-123" in rendered
     assert ":STEP_INDEX: 42" in rendered
     assert ":MODEL: gemini-4-neon-high" in rendered
     assert ":OUTPUT_TOKENS: 64" in rendered
-    assert "** Summary" in rendered
-    assert "- Status :: Ready with =code=." in rendered
-    assert "* Input\nDraft prompt line 1\nDraft line 2\n" in rendered
+    assert ":END:\n** Summary\n- Status :: Ready with =code=." in rendered
+    assert "\n\n\n* Input\nDraft prompt line 1\nDraft line 2\n" in rendered
+
+    input_line = find_input_body_line(rendered)
+    assert rendered.splitlines()[input_line - 1] == "Draft prompt line 1"
 
 
 def test_cli_prepare_staging_and_cache_hook(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     cache_dir = tmp_path / "cache"
     cwd = tmp_path / "myproj"
@@ -82,7 +87,7 @@ def test_cli_prepare_staging_and_cache_hook(
                 "type": "PLANNER_RESPONSE",
                 "status": "DONE",
                 "model": "gemini-test",
-                "content": "## Hello\n\n1. **First**: Test `cli`.",
+                "content": "### Hello\n\n1. **First**: Test `cli`.",
             }
         )
         + "\n",
@@ -118,11 +123,13 @@ def test_cli_prepare_staging_and_cache_hook(
             str(cache_dir),
             "--brain-dir",
             str(tmp_path / "empty"),
+            "--print-input-line",
         ]
     )
     assert rc2 == 0
+    printed_line = int(capsys.readouterr().out.strip())
     text = output.read_text(encoding="utf-8")
+    assert text.splitlines()[printed_line - 1] == "existing draft"
     assert ":CONVERSATION_ID: uuid-999" in text
-    assert "*** Hello" in text
-    assert "1. First :: Test =cli=." in text
+    assert "** Hello\n1. First :: Test =cli=." in text
     assert "* Input\nexisting draft\n" in text
