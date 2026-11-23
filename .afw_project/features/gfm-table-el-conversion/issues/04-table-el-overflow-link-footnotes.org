@@ -1,0 +1,22 @@
+#+TITLE: Issue 04: Overflowing Org Link Footnote Extraction in table.el Cells
+
+* Extract Overflowing Org Links in =table.el= Cells to Footnotes
+:PROPERTIES:
+:ID: gfm-tbl-04
+:FEATURE_SLUG: gfm-table-el-conversion
+:TYPE: task
+:STATUS: blocked
+:DEPENDS_ON: gfm-tbl-02
+:WRITABLE_PATHS: dist/src/agent_org_documents/markdown_to_org.py, tests/test_markdown_to_org.py
+:END:
+
+When an Org link inside a =table.el= cell exceeds its column width budget in raw characters, replace it in the cell with =[fn:N]= and emit =[fn:N] [[url][label]]= directly below the table so both =table-recognize= raw-character alignment and visual Org widths stay clean (see =ADR-0004=).
+
+** Deliverables
+- Detect Org links inside =table.el= cells whose raw length exceeds the allocated column width.
+- Replace overflowing links with sequential Org footnotes (=[fn:1]=, =[fn:2]=, ...) avoiding collisions across multiple tables in one document.
+- Emit footnote definitions directly below each table separated by 1 blank line.
+
+** Acceptance Criteria
+- [ ] =uv run pytest tests/test_markdown_to_org.py= verifies inline short links stay inline while overflowing links extract to footnotes.
+- [ ] =emacs --batch= confirms =table--probe-cell= recognizes emitted tables with footnotes cleanly.

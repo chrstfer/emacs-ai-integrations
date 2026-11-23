@@ -1,76 +1,27 @@
-#+TITLE: Project Glossary
+#+TITLE: Domain Glossary
+#+AUTHOR: chrstfer
+#+DATE: 2026-11-23
+#+PROPERTY: TYPE glossary
+#+PROPERTY: STATUS canonical
+#+OPTIONS: toc:2 num:nil
 
-* Domain Terms
+* 1. Core Domain Terms
 :PROPERTIES:
 :CONTEXT: [[file:CONTEXT.org][System Context]]
 :END:
 
-** =ai-integration=
-:PROPERTIES:
-:CATEGORY: package
-:END:
-
-The Emacs Lisp package providing Org-mode external editing, templates, and workflow integrations for Antigravity CLI (=agy=) and future AI tools.
-
-** =agent-org-documents=
-:PROPERTIES:
-:CATEGORY: package
-:END:
-
-The zero-dependency Python 3.14 package (=src/agent_org_documents/=) handling transcript resolution, caching, and Markdown-to-Org document transformations.
-
-** =frame-param-handlers=
-:PROPERTIES:
-:CATEGORY: package
-:END:
-
-The standalone Emacs Lisp package (=frame-param-handlers.el=) dispatching custom frame parameter names via a configurable alist to handler functions on frame creation.
-
-** =my-utilities=
-:PROPERTIES:
-:CATEGORY: package
-:END:
-
-The standalone Emacs Lisp utility package (=my-utilities.el=) housing general buffer helpers such as window-relative =fill-column= sizing.
-
-** Literate Org Notebook
-:PROPERTIES:
-:CATEGORY: architecture
-:END:
-
-An authoritative =.org= document (=ai-integration.org= or =agent-org-documents.org=) that tangles to source artifacts with =:comments link= and accepts edits back via =org-babel-detangle=.
-
-** Editor Wrapper Script
-:PROPERTIES:
-:CATEGORY: component
-:END:
-
-The executable script (=bin/agy-emacs-editor=) invoked by =agy= on =Ctrl+g= that prepares the staging =.org= file via =agent-org-documents= and launches =emacsclient -c -nw +LINE=.
-
-** Staging Buffer
-:PROPERTIES:
-:CATEGORY: component
-:END:
-
-The temporary Org-mode buffer opened in =ai-integration-agy-org-mode= containing =* Last Agent Message= (with transcript =:PROPERTIES:=) and the editable =* Input= subtree.
-
-** Target Temp File
-:PROPERTIES:
-:CATEGORY: component
-:END:
-
-The temporary =.txt= file created by =agy= whose final contents populate the CLI prompt box after =ai-integration-agy-commit= runs.
-
-** Transcript Cache
-:PROPERTIES:
-:CATEGORY: component
-:END:
-
-The workspace-keyed JSON cache under =~/.cache/ai-integration/agy/= updated by =agy= =Stop=/=SessionStart= hooks or =statusLine= scripts.
-
-** Input Template
-:PROPERTIES:
-:CATEGORY: component
-:END:
-
-A reusable prompt skeleton loaded from =ai-integration-agy-template-directory= or level-1 headings in =ai-integration-agy-template-file= and inserted into =* Input=.
+- *=ai-integration=* :: The Emacs Lisp package (=dist/lisp/ai-integration.el=, planned split into =dist/lisp/ai-integration/=) providing Org-mode external editing, templates, navigation, and workflow integrations for Antigravity CLI (=agy=) and future AI tools.
+- *=agent-org-documents=* :: The zero-runtime-dependency Python 3.14 package (=dist/src/agent_org_documents/=) handling session-isolated transcript resolution, caching, and Markdown-to-Org document transformations.
+- *=agent-doc-transforms=* :: The planned vertical-slice, canonical-IR rewrite feature (and literate notebook =agent-doc-transforms.org=) replacing =agent-org-documents= after parallel parity verification.
+- *=frame-param-handlers=* :: The standalone Emacs Lisp package (=dist/lisp/frame-param-handlers.el=) dispatching custom frame parameter names through a configurable alist to handler functions on frame creation.
+- *=my-utilities=* :: The standalone Emacs Lisp utility package (=dist/lisp/my-utilities.el=) housing general buffer helpers such as window-relative =fill-column= sizing.
+- *Literate Org Notebook* :: An authoritative =.org= file (=ai-integration.org= or =agent-doc-transforms.org=) that tangles to =dist/= source artifacts with =:comments link= and accepts edits back via =org-babel-detangle=.
+- *Editor Wrapper Script* :: The executable script (=dist/bin/agy-emacs-editor=) invoked by =agy= on =Ctrl+g= that prepares the staging =.org= file via =agent-org-documents= and launches =emacsclient -c -nw +LINE=.
+- *Staging Buffer* :: The dissociated Org-mode buffer (=*agy:<project>*=, running =ai-integration-agy-org-mode=) displaying =* Last Agent Message= and the editable =* Input= subtree.
+- *Edit History File* :: The persistent =.org= file stored under =~/.cache/ai-integration/agy/edits/= backing a staging buffer across =C-x C-s= saves and commits.
+- *Target Temp File* :: The temporary =.txt= file created and owned by =agy= whose contents populate the CLI prompt box after =ai-integration-agy-commit= exits.
+- *Transcript Cache* :: The workspace-keyed JSON cache under =~/.cache/ai-integration/agy/= updated by =agy= =Stop=/=SessionStart= hooks or =statusLine= scripts.
+- *Input Template* :: A reusable prompt skeleton loaded from =ai-integration-agy-template-directory= or level-1 headings in =ai-integration-agy-template-file= and inserted into =* Input=.
+- *=table.el= Grid Table* :: A closed ASCII grid table (=+---+= borders and padded =| ... |= lines) recognized natively by Emacs =table.el= and Org-mode =org-element= (=:type 'table.el=).
+- *Transform Middleware Pipeline* :: A composable chain of mostly pure document transforms (written =input =slug=> output=) organized under =transforms/{from_gfm,from_org,from_user_input}=.
+- *Edit-Session Object Stack* :: A per-session LIFO stack in the edit subpackage allowing users to cut/push complete Org elements at point (subtrees, list items with sub-items) and pop them back later.

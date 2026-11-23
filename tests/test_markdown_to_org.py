@@ -1,6 +1,10 @@
 """Unit tests for the pure-Python Markdown-to-Org converter."""
 
-from agent_org_documents.markdown_to_org import ConvertOptions, markdown_to_org
+from agent_org_documents.markdown_to_org import (
+    ConvertOptions,
+    markdown_to_org,
+    replace_emojis_with_idiomatic,
+)
 
 
 def test_heading_level_normalization_and_shift() -> None:
@@ -202,3 +206,54 @@ def test_bold_leadin_lists_unordered_and_ordered() -> None:
         "  - [ ] Nested =cmd= :: Execute test.\n"
         "- Empty Rest ::"
     )
+
+
+def test_emoji_normalization_to_idiomatic_characters() -> None:
+    assert replace_emojis_with_idiomatic("✅ Done ➡️ Next ⚠️ Warn") == (
+        "[X] Done -> Next [WARN] Warn"
+    )
+    md = (
+        "### 🚀 Status Update\n\n"
+        "✅ All tests pass ➡️ ready.\n\n"
+        "```text\n"
+        "Keep raw emoji inside code block: 🚀\n"
+        "```"
+    )
+    org = markdown_to_org(md)
+    assert "** Status Update" in org
+    assert "[X] All tests pass -> ready." in org
+    assert "Keep raw emoji inside code block: 🚀" in org
+
+
+def test_grilling_session_transformed_to_q_and_a_subtrees() -> None:
+    md = (
+        "### Grilling Round 1 / 4\n\n"
+        "❓ **Q1** - **Seam Placement**: Should we keep `agy` concrete "
+        "or extract a generic abstraction now?\n\n"
+        "➡️ **Yes**, extract the generic abstraction.\n\n"
+        "---\n\n"
+        "❓ **Q2** - **Width Seam**: Use live terminal width?\n\n"
+        "➡️ **Yes**, pass `--max-table-width`."
+    )
+    org = markdown_to_org(md)
+    assert "❓" not in org
+    assert "➡️" not in org
+    expected = (
+        "** Grilling Round 1 / 4\n"
+        "*** *Q1* - Seam Placement: Should we keep agy concrete or extract...\n"
+        "**** Q\n"
+        "*Seam Placement*: Should we keep =agy= concrete "
+        "or extract a generic abstraction now?\n"
+        "\n"
+        "**** A\n"
+        "*Yes*, extract the generic abstraction.\n"
+        "\n"
+        "\n"
+        "*** *Q2* - Width Seam: Use live terminal width?\n"
+        "**** Q\n"
+        "*Width Seam*: Use live terminal width?\n"
+        "\n"
+        "**** A\n"
+        "*Yes*, pass =--max-table-width=."
+    )
+    assert org == expected

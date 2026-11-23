@@ -1,0 +1,85 @@
+#+TITLE: Feature Specification: Emacs Package Refactor and Submodule Split
+#+PROPERTY: STATUS planned
+#+PROPERTY: SLUG emacs-package-submodules
+
+* Overview
+:PROPERTIES:
+:ID: feat-emacs-package-submodules
+:FEATURE_SLUG: emacs-package-submodules
+:TARGET_DIR: dist/lisp/ai-integration/
+:NOTEBOOK: ai-integration.org
+:CREATED: 2026-11-23
+:END:
+
+Refactor the monolithic =dist/lisp/ai-integration.el= into a cohesive multi-file Emacs package directory (=dist/lisp/ai-integration/=) following GNU Emacs core Lisp library (=lisp/=) and Org-mode (=org.el=, =org-macs.el=, =org-element.el=, =org-fold.el=) conventions.
+
+* Emacs Core & Org-Mode Module Conventions
+:PROPERTIES:
+:CATEGORY: standards
+:END:
+
+** Public vs. Internal Symbol Visibility (Answering the Export Pattern Question)
+Emacs Lisp has no runtime module-encapsulation keyword.
+GNU Emacs core and Org-mode enforce public-versus-private contracts through four disciplined conventions:
+
+1. *Single-hyphen vs. double-hyphen naming*:
+   - Public API symbols use a single hyphen after the subpackage prefix (for example, =ai-integration-edit-push=, =ai-integration-nav-toggle-section=).
+   - Internal/private variables and helpers use a double hyphen (for example, =ai-integration-edit--object-bounds=, =ai-integration-core--finish-session=). External callers must never depend on double-hyphen symbols.
+2. *Canonical section headings*:
+   Use =Public API= (or =Public Functions=) rather than ="exported" stuff=, separate =Interactive Commands= (=User Commands=) when present, and group private symbols under =Internal State and Helpers= (=Internal Variables= and =Internal Functions=).
+3. *Explicit autoloads and dependency declarations*:
+   - Mark user-facing entry points with =;;;###autoload= so Emacs =loaddefs-generate= produces lazy-loading stubs in =ai-integration-loaddefs.el=.
+   - Declare strict acyclic =(require 'ai-integration-core)= imports between subpackages and use =(declare-function ...)= to prevent circular =require= loops while keeping =byte-compile-error-on-warn t= clean.
+4. *When to create a new subpackage*:
+   Split a concern into a new =ai-integration-<topic>.el= file when it meets any of these Org-mode criteria:
+   - Owns a cohesive domain responsibility with a small public interface (editing stack, navigation, templates, harness adapter).
+   - Has an independent lazy-load boundary or optional third-party dependency (such as =kirigami= or future harness adapters).
+   - Exceeds roughly 250--350 lines of implementation or mixes distinct editing concerns.
+
+** Literate Notebook Subtree Structure
+
+Keep simple subpackages to one source block per file (=one-code-block <-> one-file=).
+For complex subpackages, use this canonical Org subtree layout inside =ai-integration.org=:
+
+#+BEGIN_SRC org
+**** <subpackage-name> (=dist/lisp/ai-integration/<file>.el=)
+:PROPERTIES:
+:HEADER-ARGS:emacs-lisp: :tangle dist/lisp/ai-integration/<file>.el :comments link :padline yes
+:END:
+***** Topmatter
+***** Customizations
+***** Public API
+***** Interactive Commands
+***** Internal State and Helpers
+****** Internal Variables
+****** Internal Functions
+***** Footmatter
+#+END_SRC
+
+* Target Subpackage Architecture (=dist/lisp/ai-integration/=)
+
+| Subpackage File               | Single Responsibility                                                               | Depends On                       |
+|-------------------------------+-------------------------------------------------------------------------------------+----------------------------------|
+| =ai-integration-core.el=      | Generic harness contract, buffer setup, dissociation, focus-safe teardown, folding. | =org=, =server=, =frame-param-handlers= |
+| =ai-integration-edit.el=      | Commit, abort, =save-edit=, =org-edit-special= bridge, session cut/push/pop stack.  | =ai-integration-core=            |
+| =ai-integration-nav.el=       | Position-preserving jumps between =* Last Agent Message= and =* Input= headings.    | =ai-integration-core=            |
+| =ai-integration-templates.el= | Directory and Org-file template discovery, ={{token}}= expansion, insert/replace.   | =ai-integration-core=            |
+| =ai-integration-agy.el=       | Antigravity CLI (=agy=) harness adapter, derived mode, =auto-mode-alist=, kirigami. | =core=, =edit=, =nav=, =templates= |
+| =ai-integration.el=           | Package entry point, =use-package= facade, and autoloaded enable/disable commands.  | all subpackages                  |
+
+* Granular Ticket DAG
+
+| Feature Slug               | ID            | Single Feature Scope                                                     | Depends On      |
+|----------------------------+---------------+--------------------------------------------------------------------------+-----------------|
+| =emacs-package-submodules= | =elisp-mod-01= | Extract =ai-integration-core.el= generic harness & session foundation   | none            |
+| =emacs-package-submodules= | =elisp-mod-02= | Extract =ai-integration-edit.el= (commit, abort, save-edit, C-c ' fix)  | =elisp-mod-01=  |
+| =emacs-package-submodules= | =elisp-mod-03= | Add session object cut/push/pop/pop-all stack in =ai-integration-edit.el=| =elisp-mod-02=  |
+| =emacs-package-submodules= | =elisp-mod-04= | Extract =ai-integration-nav.el= section and heading navigation          | =elisp-mod-01=  |
+| =emacs-package-submodules= | =elisp-mod-05= | Extract =ai-integration-templates.el= with ={{token}}= placeholders     | =elisp-mod-01=  |
+| =emacs-package-submodules= | =elisp-mod-06= | Extract =ai-integration-agy.el= adapter and =ai-integration.el= facade  | =02=, =04=, =05=|
+
+* Acceptance Criteria
+- [ ] Every subpackage in =dist/lisp/ai-integration/= passes =byte-compile-error-on-warn t= with zero circular requires.
+- [ ] =loaddefs-generate= generates clean autoloads for all =;;;###autoload= entry points.
+- [ ] =org-babel-tangle= and =org-babel-detangle= round-trip cleanly from =ai-integration.org=.
+- [ ] Full ERT suite passes with zero regressions.

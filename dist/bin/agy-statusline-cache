@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# [[file:../../ai-integration.org::*StatusLine Cache Helper (=bin/agy-statusline-cache=)][StatusLine Cache Helper (=bin/agy-statusline-cache=):1]]
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+
+run_python() {
+    if [[ -x "$PROJECT_ROOT/.venv/bin/python" ]]; then
+        "$PROJECT_ROOT/.venv/bin/python" -m agent_org_documents "$@"
+    elif command -v uv >/dev/null 2>&1; then
+        uv run --project "$PROJECT_ROOT" python -m agent_org_documents "$@"
+    else
+        PYTHONPATH="$PROJECT_ROOT/dist/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_org_documents "$@"
+    fi
+}
+
+CACHE_ARGS=(cache-statusline)
+if [[ -n "${AI_INTEGRATION_CACHE_DIR:-}" ]]; then
+    CACHE_ARGS+=(--cache-dir "$AI_INTEGRATION_CACHE_DIR")
+fi
+if [[ -n "${AI_INTEGRATION_SESSION_KEY:-}" ]]; then
+    CACHE_ARGS+=(--session-key "$AI_INTEGRATION_SESSION_KEY")
+elif [[ -n "${TMUX_PANE:-}" ]]; then
+    CACHE_ARGS+=(--session-key "tmux:${TMUX_PANE}")
+fi
+
+run_python "${CACHE_ARGS[@]}" || true
+# StatusLine Cache Helper (=bin/agy-statusline-cache=):1 ends here

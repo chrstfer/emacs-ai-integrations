@@ -1,0 +1,17 @@
+#+TITLE: Issue 03: Add Session Object Push/Pop Stack to ai-integration-edit.el
+
+* Add Session Object Cut/Push/Pop/Pop-All Stack
+:PROPERTIES:
+:ID: elisp-mod-03
+:FEATURE_SLUG: emacs-package-submodules
+:TYPE: task
+:STATUS: blocked
+:DEPENDS_ON: elisp-mod-02
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-edit.el, tests/test_ai_integration.el
+:END:
+
+Implement buffer-local Org element cut/push, pop, and pop-all commands inside =ai-integration-edit.el= (pushing headlines with full subtrees, list items with sub-items, blocks, and paragraphs).
+
+** Acceptance Criteria
+- [ ] ERT tests verify pushing subtrees and nested list items, popping top element, and =pop-all= (LIFO default, =C-u= FIFO).
+- [ ] Byte-compilation passes with zero warnings.

@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# [[file:../../ai-integration.org::*Uninstall Hook Script (=dist/bin/agy-uninstall-hooks=)][Uninstall Hook Script (=dist/bin/agy-uninstall-hooks=):1]]
+set -euo pipefail
+
+HOOK_NAME="ai-integration-transcript-cache"
+SCOPE="global"
+TARGET=""
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --scope)
+            SCOPE="${2:?--scope requires global or workspace}"
+            shift 2
+            ;;
+        --target)
+            TARGET="${2:?--target requires a file path}"
+            shift 2
+            ;;
+        -h|--help)
+            echo "Usage: agy-uninstall-hooks [--scope global|workspace] [--target PATH]"
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $1" >&2
+            exit 2
+            ;;
+    esac
+done
+
+if [[ -z "$TARGET" ]]; then
+    case "$SCOPE" in
+        global) TARGET="${HOME}/.gemini/config/hooks.json" ;;
+        workspace) TARGET="${PWD}/.agents/hooks.json" ;;
+        *)
+            echo "Unsupported --scope: ${SCOPE} (expected global or workspace)" >&2
+            exit 2
+            ;;
+    esac
+fi
+
+python3 - "$TARGET" "$HOOK_NAME" <<'PY'
+import json
+import os
+import sys
+from pathlib import Path
+
+target = Path(sys.argv[1]).expanduser()
+hook_name = sys.argv[2]
+
+if not target.is_file():
+    print(f"No hooks file found at {target}; nothing to remove.")
+    raise SystemExit(0)
+
+raw = target.read_text(encoding="utf-8").strip()
+if not raw:
+    print(f"Empty hooks file at {target}; nothing to remove.")
+    raise SystemExit(0)
+
+data = json.loads(raw)
+if not isinstance(data, dict):
+    raise SystemExit(f"Expected JSON object in {target}")
+
+if hook_name not in data:
+    print(f"Hook '{hook_name}' not present in {target}.")
+    raise SystemExit(0)
+
+del data[hook_name]
+tmp = target.with_suffix(f".{os.getpid()}.tmp")
+tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+tmp.replace(target)
+print(f"Removed hook '{hook_name}' from {target}")
+PY
+# Uninstall Hook Script (=dist/bin/agy-uninstall-hooks=):1 ends here

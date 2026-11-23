@@ -1,0 +1,22 @@
+#+TITLE: Issue 08: Package Folder and Generic Subpackage Abstraction
+
+* Refactor =ai-integration= into =dist/lisp/ai-integration/= Subpackages
+:PROPERTIES:
+:ID: agy-ed-08
+:FEATURE_SLUG: agy-external-editor
+:TYPE: task
+:STATUS: blocked
+:DEPENDS_ON: agy-ed-07
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/, tests/test_ai_integration.el
+:END:
+
+Extract the generic editor-session abstraction from =agy=-specific plumbing and reorganize Emacs Lisp sources into =dist/lisp/ai-integration/= subpackages following Emacs and Org-mode conventions (see =ADR-0005=).
+
+** Deliverables
+- Create =dist/lisp/ai-integration/= with logical subpackages (e.g., =ai-integration.el= entry point, =ai-integration-core.el=, =ai-integration-edit.el=, =ai-integration-nav.el=, =ai-integration-templates.el=, =ai-integration-agy.el=).
+- Define the generic harness adapter contract (target file, session ID, edits root, cwd).
+- Update =use-package :load-path= setup snippet and literate tangling targets in =ai-integration.org=.
+
+** Acceptance Criteria
+- [ ] All subpackages tangle cleanly into =dist/lisp/ai-integration/= and pass =byte-compile-error-on-warn t=.
+- [ ] ERT suite and =org-babel-detangle= round-trip pass with zero regressions.

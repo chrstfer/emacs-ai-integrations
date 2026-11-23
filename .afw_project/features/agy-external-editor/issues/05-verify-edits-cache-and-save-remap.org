@@ -1,0 +1,18 @@
+#+TITLE: Issue 05: Verify Persistent Edits Cache, C-x C-s Save, and Org Draft Round-Trips
+
+* Verify Persistent =edits/= Files, =C-x C-s= Save, and Org Draft Symmetry
+:PROPERTIES:
+:ID: agy-ed-05
+:FEATURE_SLUG: agy-external-editor
+:TYPE: task
+:STATUS: ready-for-agent
+:DEPENDS_ON: agy-ed-02
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration.el, dist/bin/agy-emacs-editor
+:END:
+
+Confirm in a live =Ctrl+g= session that staging =.org= files persist under =~/.cache/ai-integration/agy/edits/=, buffers dissociate cleanly as =*agy:<project>*=, =C-x C-s= saves mid-edit snapshots, and Org draft headings shift =+1= on open and =-1= on commit.
+
+** Acceptance Criteria
+- [ ] Buffer opens dissociated as =*agy:<project>*= with =default-directory= scoped strictly to that buffer.
+- [ ] Pressing =C-x C-s= writes current edits to =~/.cache/ai-integration/agy/edits/<file>.org= without closing the frame.
+- [ ] Committing trims leading and trailing whitespace, reduces heading levels by 1, and re-opening via =Ctrl+g= increases them by 1.

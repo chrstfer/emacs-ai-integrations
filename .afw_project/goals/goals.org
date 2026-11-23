@@ -16,30 +16,51 @@ Maintain the companion Python 3.14 package =agent-org-documents= managed by =uv=
 :PROPERTIES:
 :SLUG: agy-external-editor
 :STATUS: active
+:SPEC: [[file:../features/agy-external-editor/spec.org][Editor Integration Spec]]
 :END:
 
 Integrate the Antigravity CLI (=agy=) =Ctrl+g= external editor workflow with GNU Emacs:
 - Open a TTY Emacs frame via =emacsclient -c -nw +LINE= with default =fill-column= 120.
-- Activate derived major mode =ai-integration-agy-org-mode= strictly via =auto-mode-alist= (zero global =org-mode-hook= or =server-visit-hook= listeners).
-- Scope =default-directory= to =agy='s working directory strictly for the staging buffer (never leaking to unrelated buffers in the frame).
+- Activate derived major mode =ai-integration-agy-org-mode= strictly via =auto-mode-alist= (zero global =org-mode-hook= or =server-visit-hook= listeners) and register with =kirigami-fold-list= when loaded.
+- Scope =default-directory= to =agy='s working directory strictly for the staging buffer.
+- Persist staging =.org= files with descriptive names under =~/.cache/ai-integration/agy/edits/=, dissociate the buffer on open, name it =*agy:<project>*=, remap =C-x C-s= to save edits back, and save again on commit.
 - Configure per-file Org folding (=#+STARTUP: show2levels hidedrawers=) so =* Last Agent Message='s child subheadings and property drawer start folded while =* Input= starts open with point positioned inside it.
-- Support prompt template management from a configured directory or literate =.org= file with configurable default and minor-mode keybindings.
-- Reduce nested heading levels inside =* Input= by 1 on commit (since =* Input= is not returned to =agy=).
+- Enable =visual-line-mode= and =visual-wrap-prefix-mode= when =ai-integration-agy-edit-mode= activates.
+- Provide navigation commands to read =* Last Agent Message= subheadings and toggle between it and =* Input=.
+- Support prompt templates from a configured directory or literate =.org= file with configurable default and minor-mode keybindings.
+- Symmetrically increase existing Org draft headings by +1 on open and reduce nested heading levels by -1 on commit (stripping leading and trailing whitespace before writing to =agy='s =.txt= file).
 - Close TTY client frames via =(server-buffer-done buf)= with =server-raise-frame= bound to =nil= so no GUI Emacs frame raises over the terminal.
-- Provide =my-utilities.el= (window-width minus 4 =fill-column= helper) and =frame-param-handlers.el= (general declarative frame parameter dispatcher) as separately tangled Emacs packages.
-- Include complete =use-package= setup documentation and late-2026 best practices appendices in both literate notebooks.
+- Provide =dist/lisp/my-utilities.el= and =dist/lisp/frame-param-handlers.el= as separately tangled Emacs packages.
+- Maintain =use-package= setup docs, late-2026 best-practices appendices, an Emacs tips appendix, and an external-tool usage guide in =agent-doc-transforms.org=.
+- Refactor =ai-integration= into a generic editor core plus =agy= adapter organized as subpackages under =dist/lisp/ai-integration/= (dedicated edit subpackage with session object push/pop/pop-all stack, navigation subpackage, templates subpackage with ={{token}}= placeholders, and fix for =C-c '= / =org-edit-special= saving).
+- Organize persistent edits per session under =edits/<session-id>/=, delete untouched edits on abort, and expose optional age pruning.
+- Force UTF-8 encoding (=# -*- coding: utf-8; -*-=), normalize emojis to idiomatic ASCII/Org characters, and transform detected grilling rounds into =*Q#* - <preview>= subtrees with =Q= and =A= child subtrees.
 
-** Feature 2: =agent-org-documents= Deep-Module Architecture Rewrite
+** Feature 2: =agent-doc-transforms= Deep-Module Architecture Rewrite
 :PROPERTIES:
-:SLUG: agent-org-documents-rewrite
+:SLUG: agent-doc-transforms
 :STATUS: planned
-:SPEC: [[file:../features/agent-org-documents-rewrite/spec.org][Rewrite Specification]]
+:SPEC: [[file:../features/agent-doc-transforms/spec.org][Rewrite Specification]]
+:ADDENDUM: [[file:../features/agent-doc-transforms/spec-addendum.org][Vertical-Slice IR Addendum]]
 :END:
 
-Rewrite =agent-org-documents= for high reusability, modularity, and separation of concerns:
-- Immutable Org AST data models mirroring GNU Emacs =org-element-ast.el=.
-- Dedicated =org_parser= submodule closely following =org-element.el= (=~/devel/repos/emacs-packages/org-mode/=).
-- Separate Org emitter and composable =OrgData -> OrgData= transformation passes.
-- Markdown front-end adapter emitting =OrgData= AST directly.
-- =TranscriptAdapter= protocol seam decoupling =agy= from future AI CLI harnesses.
-- Dedicated agent-forward resources submodule (=.agents=).
+Rewrite =agent-org-documents= around a pure canonical IR (=ir/=), vertical format slices (=formats/<format>/=), an isolated impure AI adapter layer (=ai/=), and composition pipelines (=pipelines.py=) inside a parallel package directory until parity verification passes.
+Subfeature: [[file:../features/agent-doc-transforms/experimental-cloud-ai/spec.org][experimental-cloud-ai]] (optional Google AI API enrichment with swarm-parallel task design and credit guards).
+
+** Feature 3: Convert GFM Tables to =table.el= Grid Tables
+:PROPERTIES:
+:SLUG: gfm-table-el-conversion
+:STATUS: planned
+:SPEC: [[file:../features/gfm-table-el-conversion/spec.org][table.el Conversion Spec]]
+:END:
+
+Convert GFM tables in the last agent message to GNU Emacs =table.el= grid tables (=+---+= borders with width-aware multi-line cell wrapping, overflowing link footnotes, and =min(tput cols - 4, fill_column)= fallback =100= width seam) in the current working =dist/src/agent_org_documents/= Python package and =agent-doc-transforms.org=.
+
+** Feature 4: Emacs Package Refactor and Submodule Split
+:PROPERTIES:
+:SLUG: emacs-package-submodules
+:STATUS: planned
+:SPEC: [[file:../features/emacs-package-submodules/spec.org][Emacs Submodules Spec]]
+:END:
+
+Split monolithic =dist/lisp/ai-integration.el= into cohesive subpackages under =dist/lisp/ai-integration/= following GNU Emacs core Lisp library and Org-mode conventions (=Public API= single-hyphen vs =Internal= double-hyphen, =;;;###autoload= cookies, acyclic =require=, and one-block-per-file or canonical complex subtree layout).

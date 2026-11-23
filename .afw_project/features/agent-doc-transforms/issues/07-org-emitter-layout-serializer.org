@@ -1,0 +1,23 @@
+#+TITLE: Issue 07: Style-Governed Org Layout Emitter
+
+* Implement Style-Governed Org Emitter (=org_emitter.py=)
+:PROPERTIES:
+:ID: aod-rewrite-07
+:TYPE: task
+:STATUS: blocked
+:DEPENDS_ON: aod-rewrite-02, aod-rewrite-03
+:WRITABLE_PATHS: dist/src/agent_org_documents_rewrite/org_emitter.py, tests/rewrite/test_org_emitter.py
+:END:
+
+Implement a pure serializer converting any =OrgData= tree into canonical Org-mode text governed by an immutable =OrgStyle= configuration.
+
+** Isolation Caveat
+- Implement strictly inside =dist/src/agent_org_documents_rewrite/=; do not touch =dist/src/agent_org_documents/=.
+
+** Deliverables
+- Define =OrgStyle= dataclass specifying subtree spacing (0 blank lines after headings/drawers, 0 between empty-body parent and first child, 1 between siblings, 2 across level transitions, 1 between paragraphs and lists, 0 between list items).
+- Implement =emit_org(doc: OrgData, style: OrgStyle | None = None) -> str= rendering keywords, headlines, drawers, blocks (with official Org comma-escaping), aligned tables, lists, paragraphs, and inline objects.
+
+** Acceptance Criteria
+- [ ] =uv run pytest tests/rewrite/test_org_emitter.py= verifies every spacing rule, table alignment, and comma-escaping invariant.
+- [ ] =uv run mypy src tests= and =uv run ruff check src tests= pass cleanly.

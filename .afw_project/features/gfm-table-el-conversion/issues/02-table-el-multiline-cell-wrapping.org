@@ -1,0 +1,22 @@
+#+TITLE: Issue 02: Width-Aware Multi-Line Cell Wrapping for table.el
+
+* Add Multi-Line Cell Wrapping to =table.el= Renderer
+:PROPERTIES:
+:ID: gfm-tbl-02
+:FEATURE_SLUG: gfm-table-el-conversion
+:TYPE: task
+:STATUS: blocked
+:DEPENDS_ON: gfm-tbl-01
+:WRITABLE_PATHS: dist/src/agent_org_documents/markdown_to_org.py, tests/test_markdown_to_org.py
+:END:
+
+Wrap wide cell contents across multiple lines inside =table.el= grid rows so wide LLM Markdown tables stay readable inside a 120-column Emacs TTY frame.
+
+** Deliverables
+- Add =max_table_width: int = 116= (optional =None= for unwrapped) to =ConvertOptions=.
+- Allocate column widths proportionally when total width exceeds =max_table_width=, wrapping long cell values via =textwrap.wrap= without breaking Org links or inline verbatim tokens mid-token when avoidable.
+- Pad multi-line cells evenly so every physical line in a row aligns cleanly with the =+---+= grid borders.
+
+** Acceptance Criteria
+- [ ] =uv run pytest tests/test_markdown_to_org.py= verifies multi-line wrapping, uniform row border lengths, and total line width <= =max_table_width= on wide GFM tables.
+- [ ] =uv run ruff check src tests= and =uv run mypy src tests= pass.

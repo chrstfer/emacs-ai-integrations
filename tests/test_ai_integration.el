@@ -18,18 +18,20 @@
                   ":PROPERTIES:\n"
                   ":MODEL: gemini-test\n"
                   ":END:\n"
-                  "** Child Heading\n"
-                  "Hidden child body.\n\n\n"
+                  "** Child Heading One\n"
+                  "Hidden child body one.\n\n"
+                  "** Child Heading Two\n"
+                  "Hidden child body two.\n\n\n"
                   "* Input\n%s")
           target cwd body))
 
-(ert-deftest test-ai-derived-mode-isolates-cwd-and-folds-last-message ()
-  "Opening an agy staging file activates derived mode without leaking cwd to other Org files."
+(ert-deftest test-ai-derived-mode-isolates-cwd-dissociates-and-wraps ()
+  "Staging buffer dissociates, renames with project, enables visual wrapping, and isolates cwd."
   (let* ((tmp-dir (make-temp-file "ai-test-" t))
          (target (expand-file-name "agy.txt" tmp-dir))
-         (staging (expand-file-name "ai-integration-agy-1234.org" tmp-dir))
+         (staging (expand-file-name "ai-integration-agy-work-20261123.org" tmp-dir))
          (other-org (expand-file-name "notes.org" tmp-dir))
-         (cwd (expand-file-name "work" tmp-dir)))
+         (cwd (expand-file-name "my-cool-project" tmp-dir)))
     (unwind-protect
         (progn
           (make-directory cwd t)
@@ -45,19 +47,32 @@
                   (with-current-buffer buf
                     (should (eq major-mode 'ai-integration-agy-org-mode))
                     (should ai-integration-agy-edit-mode)
+                    (should visual-line-mode)
+                    (when (fboundp 'visual-wrap-prefix-mode)
+                      (should visual-wrap-prefix-mode))
+                    (should (null buffer-file-name))
+                    (should (equal ai-integration-agy--edit-file staging))
+                    (should (string-prefix-p "*agy:my-cool-project*" (buffer-name)))
                     (should (equal default-directory (file-name-as-directory cwd)))
                     (should (= fill-column 120))
-                    (should-not make-backup-files)
-                    (should-not auto-save-default)
+                    (should (file-exists-p staging))
                     (should (string= (buffer-substring-no-properties
                                       (line-beginning-position) (line-end-position))
                                      "Existing draft"))
+                    ;; Save mid-edit persists edits back to staging file in edits/
+                    (insert " + saved mid-edit")
+                    (ai-integration-agy-save-edit)
+                    (should-not (buffer-modified-p))
+                    (should (string-match-p "saved mid-edit"
+                                            (with-temp-buffer
+                                              (insert-file-contents staging)
+                                              (buffer-string))))
                     ;; Verify property drawer and child heading body are folded
                     (save-excursion
                       (goto-char (point-min))
                       (should (search-forward ":MODEL: gemini-test" nil t))
                       (should (org-fold-folded-p (point)))
-                      (should (search-forward "Hidden child body." nil t))
+                      (should (search-forward "Hidden child body one." nil t))
                       (should (org-fold-folded-p (point)))))
                   ;; Regular Org file must NOT inherit agy mode or agy cwd
                   (with-current-buffer other-buf
@@ -70,8 +85,8 @@
                   (kill-buffer b))))))
       (delete-directory tmp-dir t))))
 
-(ert-deftest test-ai-commit-reduces-heading-levels-and-suppresses-raise ()
-  "Commit reduces heading levels under `* Input' by 1 (skipping src blocks) and never raises frames."
+(ert-deftest test-ai-commit-trims-whitespace-reduces-headings-and-saves-edit ()
+  "Commit saves edit snapshot, trims whitespace, reduces headings by 1, and never raises frames."
   (let* ((tmp-dir (make-temp-file "ai-commit-" t))
          (target (expand-file-name "agy.txt" tmp-dir))
          (staging (expand-file-name "ai-integration-agy-commit.org" tmp-dir))
@@ -84,7 +99,7 @@
           (write-region
            (test-ai--make-staging
             target tmp-dir
-            (concat "Prompt line 1\n\n"
+            (concat "\n   Prompt line 1\n\n"
                     "** Top Section\n"
                     "Details here.\n\n"
                     "*** Nested Section\n"
@@ -95,6 +110,8 @@
           (ai-integration-agy-enable)
           (let ((buf (find-file-noselect staging)))
             (with-current-buffer buf
+              (goto-char (point-max))
+              (insert "\nFinal line   \n\n")
               (setq-local server-buffer-clients (list 'fake-client))
               (cl-letf (((symbol-function 'server-buffer-done)
                          (lambda (b)
@@ -109,6 +126,12 @@
             (should (null raise-flag-seen))
             (should-not switch-called)
             (should-not (buffer-live-p buf))
+            ;; Persistent edit file updated on commit
+            (should (string-match-p "Final line"
+                                    (with-temp-buffer
+                                      (insert-file-contents staging)
+                                      (buffer-string))))
+            ;; Target .txt has leading/trailing whitespace stripped and headings reduced
             (should (string= (with-temp-buffer
                                (insert-file-contents target)
                                (buffer-string))
@@ -118,7 +141,46 @@
                                      "** Nested Section\n"
                                      "#+begin_src org\n"
                                      "** Keep stars inside src block\n"
-                                     "#+end_src\n")))))
+                                     "#+end_src\n\n"
+                                     "Final line")))))
+      (delete-directory tmp-dir t))))
+
+(ert-deftest test-ai-navigation-between-message-and-input ()
+  "Navigation commands jump between Last Agent Message subheadings and Input preserving position."
+  (let* ((tmp-dir (make-temp-file "ai-nav-" t))
+         (target (expand-file-name "agy.txt" tmp-dir))
+         (staging (expand-file-name "ai-integration-agy-nav.org" tmp-dir)))
+    (unwind-protect
+        (progn
+          (write-region "" nil target nil 'silent)
+          (write-region (test-ai--make-staging target tmp-dir "My draft line\n")
+                        nil staging nil 'silent)
+          (ai-integration-agy-enable)
+          (let ((buf (find-file-noselect staging)))
+            (unwind-protect
+                (with-current-buffer buf
+                  ;; Starts in Input
+                  (should (ai-integration-agy--in-section-p "Input"))
+                  (let ((orig-input-pt (point)))
+                    ;; Toggle jumps to Last Agent Message
+                    (ai-integration-agy-toggle-section)
+                    (should (ai-integration-agy--in-section-p "Last Agent Message"))
+                    ;; Step through child headings
+                    (ai-integration-agy-next-message-heading)
+                    (should (string= (org-get-heading t t t t) "Child Heading One"))
+                    (ai-integration-agy-next-message-heading)
+                    (should (string= (org-get-heading t t t t) "Child Heading Two"))
+                    (ai-integration-agy-previous-message-heading)
+                    (should (string= (org-get-heading t t t t) "Child Heading One"))
+                    ;; Toggle back restores Input point
+                    (ai-integration-agy-toggle-section)
+                    (should (= (point) orig-input-pt))
+                    ;; Toggle again restores Child Heading One reading spot
+                    (ai-integration-agy-toggle-section)
+                    (should (string= (org-get-heading t t t t) "Child Heading One"))))
+              (when (buffer-live-p buf)
+                (with-current-buffer buf (set-buffer-modified-p nil))
+                (kill-buffer buf)))))
       (delete-directory tmp-dir t))))
 
 (ert-deftest test-ai-templates-directory-org-file-and-default ()
@@ -158,7 +220,7 @@
                                             (ai-integration-agy-extract-input)))
                     (ai-integration-agy-replace-input-with-template "bugfix")
                     (should (string= (ai-integration-agy-extract-input)
-                                     "Describe reproduction steps.\n")))
+                                     "Describe reproduction steps.")))
                 (when (buffer-live-p buf)
                   (with-current-buffer buf (set-buffer-modified-p nil))
                   (kill-buffer buf))))))
@@ -186,15 +248,22 @@
       (should (= (my-utilities-set-fill-column-to-window-width) expected))
       (should (= fill-column expected)))))
 
-(ert-deftest test-ai-keybindings-preserve-org-ctrl-c-ctrl-c ()
-  "Minor mode binds commit, abort, templates, and fill-column without overriding C-c C-c."
+(ert-deftest test-ai-keybindings-preserve-org-ctrl-c-ctrl-c-and-remap-save ()
+  "Minor mode binds commit, save, navigation, templates, and preserves C-c C-c."
   (with-temp-buffer
     (org-mode)
     (ai-integration-agy-edit-mode 1)
     (should (eq (key-binding (kbd "C-c C-]")) #'ai-integration-agy-commit))
     (should (eq (key-binding (kbd "C-c C-k")) #'ai-integration-agy-abort))
     (should (eq (command-remapping #'server-edit) #'ai-integration-agy-commit))
+    (should (eq (command-remapping #'save-buffer) #'ai-integration-agy-save-edit))
+    (should (eq (key-binding (kbd "C-c C-x j")) #'ai-integration-agy-toggle-section))
+    (should (eq (key-binding (kbd "C-c C-x i")) #'ai-integration-agy-jump-to-input))
+    (should (eq (key-binding (kbd "C-c C-x h")) #'ai-integration-agy-jump-to-last-message))
+    (should (eq (key-binding (kbd "C-c C-x n")) #'ai-integration-agy-next-message-heading))
+    (should (eq (key-binding (kbd "C-c C-x N")) #'ai-integration-agy-previous-message-heading))
     (should (eq (key-binding (kbd "C-c C-x t")) #'ai-integration-agy-insert-template))
+    (should (eq (key-binding (kbd "C-c C-x k")) #'ai-integration-agy-insert-default-template))
     (should (eq (key-binding (kbd "C-c C-x w"))
                 #'my-utilities-set-fill-column-to-window-width))
     (should (eq (key-binding (kbd "C-c C-c")) #'org-ctrl-c-ctrl-c))))
@@ -203,7 +272,7 @@
   "Edits made in tangled files propagate back into ai-integration.org via org-babel-detangle."
   (let* ((tmp-dir (make-temp-file "ai-detangle-" t))
          (org-copy (expand-file-name "ai-integration.org" tmp-dir))
-         (el-copy (expand-file-name "lisp/ai-integration.el" tmp-dir)))
+         (el-copy (expand-file-name "dist/lisp/ai-integration.el" tmp-dir)))
     (unwind-protect
         (progn
           (copy-file (expand-file-name "ai-integration.org" default-directory)
@@ -211,8 +280,8 @@
           (let ((default-directory tmp-dir))
             (org-babel-tangle-file org-copy)
             (should (file-exists-p el-copy))
-            (should (file-exists-p (expand-file-name "lisp/my-utilities.el" tmp-dir)))
-            (should (file-exists-p (expand-file-name "lisp/frame-param-handlers.el" tmp-dir)))
+            (should (file-exists-p (expand-file-name "dist/lisp/my-utilities.el" tmp-dir)))
+            (should (file-exists-p (expand-file-name "dist/lisp/frame-param-handlers.el" tmp-dir)))
             (with-current-buffer (find-file-noselect el-copy)
               (unwind-protect
                   (progn

@@ -1,0 +1,23 @@
+#+TITLE: Issue 14: Agent-Forward =.agents= Resources Submodule
+
+* Create Agent-Forward Resources Submodule (=_agents/= and =.agents/=)
+:PROPERTIES:
+:ID: aod-rewrite-14
+:TYPE: task
+:STATUS: blocked
+:DEPENDS_ON: aod-rewrite-01, aod-rewrite-02
+:WRITABLE_PATHS: dist/src/agent_org_documents_rewrite/_agents/, tests/rewrite/test_agent_resources.py, pyproject.toml
+:END:
+
+Bundle machine-readable Org AST invariants, transformation contracts, and agent usage references in a dedicated agent-forward resources submodule accessible via =importlib.resources=.
+
+** Isolation Caveat
+- Implement strictly inside =dist/src/agent_org_documents_rewrite/=; do not touch =dist/src/agent_org_documents/=.
+
+** Deliverables
+- Create =dist/src/agent_org_documents_rewrite/_agents/= containing ATE-01 Org-mode reference contracts (=org-ast-contract.org=, =transform-invariants.org=, =cli-contract.org=) plus a Python loader helper (=load_resource(name)=, =list_resources()=).
+- Configure =hatchling= package data so resources ship inside built wheels and load cleanly via =importlib.resources.files=.
+
+** Acceptance Criteria
+- [ ] =uv run pytest tests/rewrite/test_agent_resources.py= loads and validates every packaged resource via =importlib.resources=.
+- [ ] =uv run mypy src tests= and =uv run ruff check src tests= pass cleanly.

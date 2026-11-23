@@ -1,0 +1,16 @@
+#+TITLE: Issue 02: Persistent Edits Cache, Navigation, Wrapping, and Org Draft Symmetry
+
+* Persistent =edits/= Cache, Section Navigation, Wrapping, and Org Draft Heading Shift
+:PROPERTIES:
+:ID: agy-ed-02
+:TYPE: task
+:STATUS: done
+:DEPENDS_ON: agy-ed-01
+:WRITABLE_PATHS: ai-integration.org, agent-doc-transforms.org, dist/lisp/ai-integration.el, dist/src/agent_org_documents/, dist/bin/agy-emacs-editor, tests/
+:END:
+
+Persist staging =.org= files under =~/.cache/ai-integration/agy/edits/=, dissociate buffer with descriptive =*agy:<project>*= name, remap =C-x C-s= to =ai-integration-agy-save-edit=, enable =visual-line-mode= and =visual-wrap-prefix-mode=, add navigation between =* Last Agent Message= and =* Input=, register derived mode with =kirigami-fold-list=, strip leading/trailing whitespace on commit, increase existing Org draft headings by +1 on open, add Emacs tips appendix, and add external-tool usage docs to =agent-doc-transforms.org=.
+
+** Acceptance Criteria
+- [X] =uv run pytest=, =ruff check=, =mypy=, byte-compile, ERT, and E2E wrapper tests pass.
+- [X] Persistent =.org= files remain under =~/.cache/ai-integration/agy/edits/= and update on =C-x C-s= and commit.

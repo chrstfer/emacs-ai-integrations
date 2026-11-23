@@ -1,0 +1,50 @@
+#+TITLE: Feature Specification: GFM Tables to table.el Grid Tables
+#+PROPERTY: STATUS planned
+#+PROPERTY: SLUG gfm-table-el-conversion
+
+* Overview
+:PROPERTIES:
+:ID: feat-gfm-table-el-conversion
+:FEATURE_SLUG: gfm-table-el-conversion
+:PACKAGE: agent-org-documents
+:TARGET_DIR: dist/src/agent_org_documents/
+:CREATED: 2026-11-23
+:END:
+
+Convert GitHub-Flavored Markdown (GFM) tables in the last agent message into GNU Emacs =table.el= grid tables inside the current working Python package (=dist/src/agent_org_documents/= and =agent-doc-transforms.org=).
+
+* Format Specification (Verified in GNU Emacs 31.1)
+:PROPERTIES:
+:CATEGORY: format
+:END:
+
+Emacs =table.el= (and Org-mode =org-element= =:type 'table.el=) expects closed ASCII grid borders:
+
+#+BEGIN_EXAMPLE
++----------+----------+
+| Header 1 | Header 2 |
++----------+----------+
+| Cell A   | Cell B   |
+| wrapped  |          |
++----------+----------+
+#+END_EXAMPLE
+
+- Top, inter-row, and bottom borders use =+= at column corners and =-= across each column width (including 1 space of horizontal padding on each side).
+- Data lines begin and end with =|= and separate cells with =|=.
+- Multi-line wrapped cells keep all wrapped lines between the same top and bottom =+---+= row borders, padded to uniform column widths.
+
+* Granular Ticket DAG
+
+| Feature Slug              | ID           | Single Feature Scope                                              | Depends On   |
+|---------------------------+--------------+-------------------------------------------------------------------+--------------|
+| =gfm-table-el-conversion= | =gfm-tbl-01= | =table.el= grid renderer and =ConvertOptions.table_format= switch | none         |
+| =gfm-table-el-conversion= | =gfm-tbl-02= | Width-aware multi-line cell wrapping for =table.el= rows          | =gfm-tbl-01= |
+| =gfm-table-el-conversion= | =gfm-tbl-03= | Staging default, CLI flag, literate sync, and Emacs verification  | =gfm-tbl-02= |
+| =gfm-table-el-conversion= | =gfm-tbl-04= | Overflowing Org link footnote extraction (=[fn:N]=)               | =gfm-tbl-02= |
+| =gfm-table-el-conversion= | =gfm-tbl-05= | Wrapper =min(tput cols - 4, fill_column)= fallback =100= seam     | =gfm-tbl-03= |
+
+* Acceptance Criteria
+
+- [ ] =uv run ruff check src tests=, =uv run mypy src tests=, and =uv run pytest= pass.
+- [ ] =emacs --batch= confirms =org-element-at-point= recognizes emitted tables as =table.el= type and =table-recognize= parses them cleanly.
+- [ ] =agent-doc-transforms.org= tangles and detangles cleanly.

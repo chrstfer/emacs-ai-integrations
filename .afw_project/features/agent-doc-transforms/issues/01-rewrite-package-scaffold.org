@@ -1,0 +1,25 @@
+#+TITLE: Issue 01: Isolated Rewrite Package Scaffold
+
+* Scaffold Isolated =agent_org_documents_rewrite= Package
+:PROPERTIES:
+:ID: aod-rewrite-01
+:TYPE: task
+:STATUS: ready-for-agent
+:DEPENDS_ON: none
+:WRITABLE_PATHS: dist/src/agent_org_documents_rewrite/__init__.py, dist/src/agent_org_documents_rewrite/py.typed, tests/rewrite/test_scaffold.py, pyproject.toml
+:END:
+
+Create the parallel Python 3.14 package directory =dist/src/agent_org_documents_rewrite/= and test namespace =tests/rewrite/= so all rewrite development runs alongside the live =dist/src/agent_org_documents/= package without breaking =agy= integration.
+
+** Isolation Caveat
+- Do not modify any file under =dist/src/agent_org_documents/= or =dist/bin/=.
+
+** Deliverables
+- Create =dist/src/agent_org_documents_rewrite/__init__.py= and empty PEP 561 marker =py.typed=.
+- Register =dist/src/agent_org_documents_rewrite= in =pyproject.toml= wheel packages temporarily during rewrite development.
+- Add smoke test =tests/rewrite/test_scaffold.py= verifying package import and zero third-party runtime dependencies.
+
+** Acceptance Criteria
+- [ ] =uv sync --all-groups --offline= installs both packages cleanly.
+- [ ] =uv run pytest tests/rewrite/test_scaffold.py= and full existing =uv run pytest= pass.
+- [ ] =uv run ruff check src tests= and =uv run mypy src tests= pass.

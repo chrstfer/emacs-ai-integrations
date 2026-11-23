@@ -1,0 +1,17 @@
+#+TITLE: Issue 04: Verify Live agy Hooks and Transcript Cache Wiring
+
+* Verify Live =agy= Lifecycle Hooks and =statusLine= Cache Wiring
+:PROPERTIES:
+:ID: agy-ed-04
+:FEATURE_SLUG: agy-external-editor
+:TYPE: task
+:STATUS: ready-for-agent
+:DEPENDS_ON: agy-ed-02
+:WRITABLE_PATHS: examples/hooks.json, ai-integration.org, dist/bin/agy-hook-cache, dist/bin/agy-statusline-cache
+:END:
+
+Confirm in a live =agy= session that =Stop= / =SessionStart= hooks (and optional =statusLine= piping) populate =~/.cache/ai-integration/agy/by-cwd/= and =latest.json= accurately.
+
+** Acceptance Criteria
+- [ ] Running one turn in =agy= updates =~/.cache/ai-integration/agy/latest.json= and the workspace hash file under =by-cwd/=.
+- [ ] Pressing =Ctrl+g= loads the latest assistant reply from the cached =transcript_full.jsonl=.

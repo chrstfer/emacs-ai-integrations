@@ -1,0 +1,24 @@
+#+TITLE: 0005: ai-integration Subpackage Architecture and Session-Scoped Edit History
+#+AUTHOR: chrstfer
+#+DATE: 2026-11-23
+#+PROPERTY: TYPE adr
+#+PROPERTY: STATUS accepted
+#+PROPERTY: CATEGORY architecture
+#+PROPERTY: SUBCATEGORY emacs
+#+OPTIONS: toc:nil num:nil
+
+* Context
+=ai-integration= is growing beyond a single =agy= external editor file into templates, navigation, a session cut/push stack, and future multi-harness support.
+Storing all persistent edit snapshots flat under =~/.cache/ai-integration/agy/edits/= mixes files from unrelated conversations and leaves untouched aborted edits on disk.
+
+* Decision
+1. Abstract a generic editor-session core from harness-specific adapters (=agy= as the first adapter) rather than coupling all features to =agy=-prefixed symbols.
+2. Organize Emacs Lisp sources under a dedicated package directory =dist/lisp/ai-integration/= split into logical subpackages (following GNU Emacs / Org-mode conventions), including dedicated edit and navigation subpackages.
+3. Require every harness adapter to supply a session identifier (e.g., =agy= conversation ID) and store persistent edit files under per-session subdirectories: =edits/<session-id>/<filename>.org=.
+4. Support lightweight ={{token}}= session placeholder expansion (=project=, =cwd=, =date=, =model=, =conversation_id=) when inserting prompt templates, saving full buffer content on =C-x C-s= and commit.
+5. Delete an =edits/= file on abort (=C-c C-k=) only when =* Input= was never modified; retain modified or committed edits indefinitely by default with an optional =max_age_days= pruning knob.
+
+* Consequences
+- Clean separation between generic Org editing mechanics and harness-specific adapters enables plugging in additional AI CLIs without duplicating Emacs code.
+- Session-grouped =edits/<session-id>/= directories keep conversation edit histories easy to browse and archive.
+- Moving files into =dist/lisp/ai-integration/= requires updating =use-package :load-path= and literate tangling targets once during implementation.

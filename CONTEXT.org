@@ -7,10 +7,18 @@
 :GLOSSARY: [[file:GLOSSARY.org][Domain Glossary]]
 :END:
 
-This workspace develops the =ai-integration= Emacs package suite (=lisp/ai-integration.el=, =lisp/frame-param-handlers.el=, =lisp/my-utilities.el=), its shell wrappers (=bin/=), and the zero-dependency Python 3.14 package =agent-org-documents= (=src/agent_org_documents/=).
-Both the Emacs suite and the Python package are maintained in literate Org-mode notebooks (=ai-integration.org= and =agent-org-documents.org=) supporting =org-babel-detangle=.
+This workspace develops the =ai-integration= Emacs package suite (=dist/lisp/ai-integration.el=, =dist/lisp/frame-param-handlers.el=, =dist/lisp/my-utilities.el=), its shell wrappers and hook installers (=dist/bin/=), and the zero-dependency Python 3.14 package =agent-org-documents= (=dist/src/agent_org_documents/=).
+Both the Emacs suite and the Python package are maintained in literate Org-mode notebooks (=ai-integration.org= and =agent-doc-transforms.org=) that tangle into =dist/= and support =org-babel-detangle=.
 The workspace runs a Git repository on branch =main=.
 The =afw= CLI binary is broken, so manual Org tracking replaces CLI commands.
+
+* Project Tracking Conventions
+:PROPERTIES:
+:CATEGORY: workflow
+:END:
+
+- Every issue ticket in every feature group covers one single specific feature or verification area.
+- Every emitted ticket or frontier table includes the canonical =<feature-slug>= column alongside ticket IDs and links.
 
 * Installed Toolchain
 :PROPERTIES:
@@ -39,6 +47,10 @@ The =afw= CLI binary is broken, so manual Org tracking replaces CLI commands.
 - =emacsclient -c -nw --eval= exits immediately without blocking; =emacsclient -c -nw +LINE FILE= blocks synchronously until =server-buffer-done= or =kill-buffer= finishes the buffer.
 - =define-derived-mode ai-integration-agy-org-mode org-mode= paired with =auto-mode-alist= eliminates global =org-mode-hook= and =server-visit-hook= listeners and prevents =default-directory= leakage to unrelated buffers in the created frame.
 - =org-babel-detangle= scans tangled files for =org-link-bracket-re= (=\\[\\[...\\]\\[...\\]\\]=), so Python code emitting Org links avoids raw literal bracket-link sequences.
+- Verified in Emacs 31.1: =org-element-at-point= recognizes closed =+---+= / =| ... |= grids as =type=table, :type=table.el=.
+- Verified in Emacs 31.1: =table.el= (=table--probe-cell=) rejects =+===+= header borders and rejects ragged raw-character rows; every row must use =+---+= borders and identical raw character column widths.
+- Known bug (=agy-ed-07=): =C-c '= (=org-edit-special=) fails to save inside dissociated staging buffers because =org-edit-src-save= attempts to save the parent buffer whose =buffer-file-name= is =nil=.
+- Architectural Decision Records live under [[file:docs/adr/][docs/adr/]] (=0001= through =0005=).
 
 * Antigravity CLI (=agy=) Facts
 :PROPERTIES:
@@ -51,4 +63,5 @@ The =afw= CLI binary is broken, so manual Org tracking replaces CLI commands.
 - Visible assistant replies in =transcript_full.jsonl= are JSON lines with ="source": "MODEL"=, ="type": "PLANNER_RESPONSE"=, and a non-empty string ="content"= field.
 - Lifecycle hooks in =hooks.json= receive camelCase JSON on =stdin= (=conversationId=, =transcriptPath=, =workspacePaths=, =cwd=) and must print valid JSON (={}=) on =stdout=.
 - =statusLine= scripts receive snake_case JSON telemetry on =stdin= (including =transcript_path= and =workspace=).
-- Workspace transcript caches live under =${XDG_CACHE_HOME:-~/.cache}/ai-integration/agy/=.
+- Workspace transcript caches live under =${XDG_CACHE_HOME:-~/.cache}/ai-integration/agy/= using session-scoped =by-session/<sha256(tmux:$TMUX_PANE|tty:<path>)>.json= (verified against workspace =cwd=) and exact =by-cwd/= (with session conflict rejection and no cross-=.git= walkup). Blind =latest.json= and newest-transcript fallbacks are removed.
+- Feature =agent-doc-transforms= (renamed from =agent-org-documents-rewrite=) holds [[file:.afw_project/features/agent-doc-transforms/spec-addendum.org][spec-addendum.org]] (pure canonical IR + vertical format slices + isolated =ai/= boundary) and subfeature =experimental-cloud-ai=.

@@ -1,0 +1,30 @@
+#+TITLE: Bug Diagnosis: Cross-Session Last Agent Message Contamination
+#+DATE: 2026-11-23
+#+PROPERTY: TYPE bug-diagnosis
+#+PROPERTY: FEATURE_SLUG agy-external-editor
+#+PROPERTY: STATUS fixed
+
+* Symptom
+Opening the external editor via =Ctrl+g= populated =* Last Agent Message= with another =agy= session's assistant reply instead of the current session's reply.
+
+* Root Causes Reproduced
+All four mechanisms reproduced deterministically against =dist/src/agent_org_documents/transcript.py=:
+
+1. *Substring mention pollution in =_discover_from_brain_dir=*:
+   Scanning =if cwd_str in text:= across the full =transcript_full.jsonl= matched incidental mentions inside tool outputs (for example, Session A reading a =/tmp/= file mentioning Session B's workspace path hijacked Session B).
+2. *Blind newest-transcript fallback*:
+   When no transcript matched =cwd=, =_discover_from_brain_dir= returned =candidates[0]= (newest mtime across all sessions on the host).
+3. *Blind =latest.json= fallback*:
+   When =by-cwd= and =brain_dir= missed, =resolve_transcript_path= fell back to =latest.json=, returning whichever other session last triggered a hook.
+4. *Missing per-pane/terminal session key and ancestor walkup leakage*:
+   Keying the cache only by =sha256(cwd)= caused concurrent sessions in the same directory to overwrite each other, and walking up parent directories leaked parent-folder sessions into nested repositories.
+
+* Verified Fix
+- Added direct =ANTIGRAVITY_CONVERSATION_ID= resolution as Priority 1.
+- Added session-scoped caching (=by-session/<sha256(session_key)>.json=) keyed by =tmux:$TMUX_PANE= (shared across =agy= TUI, =statusLine=, hooks, and =dist/bin/agy-emacs-editor=) or =tty:<path>=, validated against workspace =cwd= compatibility.
+- Guarded =by-cwd= lookups against crossing nested =.git= boundaries and rejected records owned by a different known =session_key=.
+- Removed both =latest.json= and blind =candidates[0]= fallbacks completely.
+- Restricted =_discover_from_brain_dir= strictly to majority workspace ownership computed from =tool_calls= file =Path= arguments (never scanning tool output text).
+
+* Regression Verification
+- Added failing regression tests in =tests/test_transcript.py= (=test_isolation_prevents_cross_session_leaks=, =test_same_cwd_sessions_isolated_by_session_key=, =test_direct_env_conversation_id_takes_priority=), confirmed red failure before fix, applied fix, and verified green pass.

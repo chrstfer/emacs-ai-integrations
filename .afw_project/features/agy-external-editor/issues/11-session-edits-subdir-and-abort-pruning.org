@@ -1,0 +1,21 @@
+#+TITLE: Issue 11: Per-Session =edits/<session-id>/= Subfolders and Abort Pruning
+
+* Organize =edits/<session-id>/= Subdirectories and Prune Untouched Aborts
+:PROPERTIES:
+:ID: agy-ed-11
+:FEATURE_SLUG: agy-external-editor
+:TYPE: task
+:STATUS: blocked
+:DEPENDS_ON: agy-ed-08
+:WRITABLE_PATHS: agent-doc-transforms.org, dist/src/agent_org_documents/staging.py, ai-integration.org, dist/lisp/ai-integration/, tests/
+:END:
+
+Store persistent edit files under per-session subdirectories (=edits/<session-id>/<filename>.org=), delete the edit file on abort (=C-c C-k=) only when =* Input= was never modified, and expose an optional =max_age_days= pruning knob (default =nil=, keep all; see =ADR-0005=).
+
+** Deliverables
+- Update =create_edit_file_path= to place files under =edits/<session-id>/=.
+- Track whether =* Input= was modified or saved via =C-x C-s=; on abort, remove the edit file only when untouched.
+- Add optional pruning helper respecting =max_age_days=.
+
+** Acceptance Criteria
+- [ ] Python and ERT tests verify per-session directory layout, untouched-abort cleanup, modified-abort retention, and optional age pruning.

@@ -1,0 +1,17 @@
+#+TITLE: Issue 06: Extract ai-integration-agy.el Adapter and Entry Facade
+
+* Extract =ai-integration-agy.el= Adapter and =ai-integration.el= Facade
+:PROPERTIES:
+:ID: elisp-mod-06
+:FEATURE_SLUG: emacs-package-submodules
+:TYPE: task
+:STATUS: blocked
+:DEPENDS_ON: elisp-mod-02, elisp-mod-04, elisp-mod-05
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-agy.el, dist/lisp/ai-integration/ai-integration.el, tests/test_ai_integration.el
+:END:
+
+Extract the =agy=-specific harness adapter, derived major mode, =auto-mode-alist= entry, and =kirigami= bridge into =dist/lisp/ai-integration/ai-integration-agy.el=, expose the top-level =dist/lisp/ai-integration/ai-integration.el= entry point, and generate autoloads via =loaddefs-generate=.
+
+** Acceptance Criteria
+- [ ] All subpackages under =dist/lisp/ai-integration/= byte-compile with zero warnings and pass =loaddefs-generate=.
+- [ ] Full ERT suite and =org-babel-detangle= round-trip pass cleanly.

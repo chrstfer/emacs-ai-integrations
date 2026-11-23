@@ -1,0 +1,17 @@
+#+TITLE: Issue 01: Extract ai-integration-core.el Foundation
+
+* Extract =dist/lisp/ai-integration/ai-integration-core.el=
+:PROPERTIES:
+:ID: elisp-mod-01
+:FEATURE_SLUG: emacs-package-submodules
+:TYPE: task
+:STATUS: ready-for-agent
+:DEPENDS_ON: none
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-core.el, tests/test_ai_integration.el
+:END:
+
+Extract the generic session lifecycle, buffer setup, dissociation, focus-safe teardown, and harness adapter contract from =ai-integration.el= into =dist/lisp/ai-integration/ai-integration-core.el= using the canonical complex-subpackage Org subtree layout.
+
+** Acceptance Criteria
+- [ ] =dist/lisp/ai-integration/ai-integration-core.el= passes =byte-compile-error-on-warn t=.
+- [ ] Public symbols use single hyphen (=ai-integration-core-=) and private helpers use double hyphen (=ai-integration-core--=).

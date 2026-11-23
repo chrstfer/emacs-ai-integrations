@@ -1,0 +1,21 @@
+#+TITLE: Issue 07: Fix org-edit-special (C-c ') Save Error in Dissociated Staging Buffers
+
+* Fix =org-edit-special= (=C-c '=) Saving Inside Dissociated Staging Buffers
+:PROPERTIES:
+:ID: agy-ed-07
+:FEATURE_SLUG: agy-external-editor
+:TYPE: task
+:STATUS: ready-for-agent
+:DEPENDS_ON: agy-ed-02
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration.el, tests/test_ai_integration.el
+:END:
+
+Fix the bug where editing a source block via =C-c '= (=org-edit-special=) fails when saving in the edit buffer because the parent staging buffer has =buffer-file-name= set to =nil=.
+
+** Deliverables
+- Handle =org-edit-src-save= (or =save-buffer= invoked on behalf of the parent buffer during =org-src-mode=) by delegating parent persistence to =ai-integration-agy-save-edit= cleanly.
+- Add an ERT regression test opening a =#+begin_src= block with =org-edit-special=, modifying it, saving it, and exiting back to the staging buffer without error.
+
+** Acceptance Criteria
+- [ ] =C-c '= edit -> =C-x C-s= -> =C-c '= round-trips cleanly and updates the persistent =edits/= file.
+- [ ] =emacs --batch= byte-compile and ERT tests pass with zero warnings.

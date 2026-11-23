@@ -1,0 +1,18 @@
+#+TITLE: Issue 06: Verify Prompt Templates, Visual Wrapping, and Section Navigation
+
+* Verify Prompt Templates, Visual Wrapping, and Section Navigation
+:PROPERTIES:
+:ID: agy-ed-06
+:FEATURE_SLUG: agy-external-editor
+:TYPE: task
+:STATUS: ready-for-agent
+:DEPENDS_ON: agy-ed-02
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration.el
+:END:
+
+Confirm in a live =Ctrl+g= session that prompt templates load from directory and literate Org sources, =visual-line-mode= and =visual-wrap-prefix-mode= activate cleanly, and section navigation bindings work as intended.
+
+** Acceptance Criteria
+- [ ] =C-c C-x t=, =C-c C-x T=, and =C-c C-x k= insert and replace templates cleanly without clobbering Org bindings.
+- [ ] =C-c C-x j=, =C-c C-x i=, =C-c C-x h=, =C-c C-x n=, and =C-c C-x N= navigate between =* Last Agent Message= and =* Input= preserving cursor markers.
+- [ ] Both =visual-line-mode= and =visual-wrap-prefix-mode= start active in the staging buffer.

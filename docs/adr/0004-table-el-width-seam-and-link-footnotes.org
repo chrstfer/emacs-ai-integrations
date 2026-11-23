@@ -1,0 +1,24 @@
+#+TITLE: 0004: table.el Width Seam and Overflowing Org Link Footnotes
+#+AUTHOR: chrstfer
+#+DATE: 2026-11-23
+#+PROPERTY: TYPE adr
+#+PROPERTY: STATUS accepted
+#+PROPERTY: CATEGORY architecture
+#+PROPERTY: SUBCATEGORY formatting
+#+OPTIONS: toc:nil num:nil
+
+* Context
+GNU Emacs 31.1's =table.el= (=table--probe-cell=) requires closed =+---+= grid borders and exact raw-character column alignment on every physical line.
+With =visual-line-mode= active in the staging buffer, any table wider than the TTY frame soft-wraps and breaks ASCII grid borders visually.
+Org links such as =[[file:/abs/path/to/file.org][file.org]]= have long raw character lengths that inflate column widths even though Org displays only the short description.
+
+* Decision
+1. Compute both initial =fill-column= and =--max-table-width= in =dist/bin/agy-emacs-editor= as =min(terminal_cols - 4, fill_column)= with a fallback width of =100= columns.
+2. Render GFM tables using closed =+---+= borders (=table.el= format) by default in =prepare-staging= (=* Last Agent Message=), while keeping native Org pipe tables (=org=) as the default in standalone =convert-md= (with =--table-format {org,table.el}= supported on both commands).
+3. When an Org link inside a =table.el= cell exceeds its column width budget in raw characters, extract the link into an Org footnote (=[fn:N]= inside the cell, =[fn:N] [[url][label]]= directly below the table) while keeping short links inline.
+
+* Consequences
+- Emitted =table.el= grids remain valid under =table-recognize= and =org-element-at-point= (=:type 'table.el=).
+- Tables fit inside TTY frames without visual border breakage under =visual-line-mode=.
+- Long URLs stay clickable directly beneath the table without distorting column widths.
+- Footnote numbering must remain scoped or collision-free when multiple tables appear in one message.

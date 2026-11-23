@@ -12,14 +12,14 @@
 :END:
 
 Integrate the Antigravity CLI (=agy=) =Ctrl+g= external editor invocation with GNU Emacs.
-Maintain the Emacs Lisp packages (=lisp/ai-integration.el=, =lisp/frame-param-handlers.el=, =lisp/my-utilities.el=) and shell wrapper scripts in literate Org-mode (=ai-integration.org=) with =org-babel-detangle= support.
-Maintain the Markdown-to-Org transformation and transcript helper as the zero-dependency Python 3.14 package =agent-org-documents= under =src/agent_org_documents/= tangled from =agent-org-documents.org=.
+Maintain the Emacs Lisp packages (=dist/lisp/ai-integration.el=, =dist/lisp/frame-param-handlers.el=, =dist/lisp/my-utilities.el=) and shell wrapper/hook scripts (=dist/bin/=) in literate Org-mode (=ai-integration.org=) with =org-babel-detangle= support.
+Maintain the Markdown-to-Org transformation and session-isolated transcript helper as the zero-dependency Python 3.14 package =agent-org-documents= under =dist/src/agent_org_documents/= tangled from =agent-doc-transforms.org=.
 
 * Requirements
 
-** Emacs Package (=lisp/ai-integration.el=)
+** Emacs Package (=dist/lisp/ai-integration.el=)
 :PROPERTIES:
-:TANGLE_TARGET: lisp/ai-integration.el
+:TANGLE_TARGET: dist/lisp/ai-integration.el
 :END:
 
 1. Define derived major mode =ai-integration-agy-org-mode= (via =auto-mode-alist=) and minor mode =ai-integration-agy-edit-mode= without global =org-mode-hook= or =server-visit-hook= listeners.
@@ -31,7 +31,7 @@ Maintain the Markdown-to-Org transformation and transcript helper as the zero-de
 7. Provide focus-safe commit (=C-c C-]=, =[remap server-edit]=) and abort (=C-c C-k=) via =(server-buffer-done buf)= with =server-raise-frame= bound to =nil=.
 8. Preserve =C-c C-c= in =org-mode=.
 
-** Python 3.14 Module (=src/agent_org_documents/=)
+** Python 3.14 Module (=dist/src/agent_org_documents/=)
 :PROPERTIES:
 :RUNTIME_DEPS: none
 :PYTHON: >=3.14
@@ -54,14 +54,14 @@ Maintain the Markdown-to-Org transformation and transcript helper as the zero-de
 :TANGLE_SOURCE: ai-integration.org
 :END:
 
-1. =bin/agy-emacs-editor=: Invoked by =agy= on =Ctrl+g= with the target =.txt= file path. Creates a private staging =.org= file (mode 600), calls the Python module via the local =.venv= to populate it, runs =emacsclient -c -nw -F ...=, and deletes the staging file on exit.
-2. =bin/agy-hook-cache=: Invoked by =agy= =Stop= / =SessionStart= hooks via =hooks.json=. Reads camelCase hook JSON on =stdin=, updates the workspace cache via Python, and outputs ={}=.
-3. =bin/agy-statusline-cache=: Helper callable from a custom =statusLine= script. Reads snake_case JSON on =stdin= and updates the workspace cache.
+1. =dist/bin/agy-emacs-editor=: Invoked by =agy= on =Ctrl+g= with the target =.txt= file path. Creates a private staging =.org= file (mode 600), calls the Python module via the local =.venv= to populate it, runs =emacsclient -c -nw -F ...=, and deletes the staging file on exit.
+2. =dist/bin/agy-hook-cache=: Invoked by =agy= =Stop= / =SessionStart= hooks via =hooks.json=. Reads camelCase hook JSON on =stdin=, updates the workspace cache via Python, and outputs ={}=.
+3. =dist/bin/agy-statusline-cache=: Helper callable from a custom =statusLine= script. Reads snake_case JSON on =stdin= and updates the workspace cache.
 
 * Acceptance Criteria
 
 - [X] =uv run pytest= passes with full unit coverage of Markdown-to-Org rules, transcript extraction, cache resolution, and staging generation.
 - [X] =uv run ruff check=, =uv run ruff format --check=, and =uv run mypy src tests= pass with zero errors.
-- [X] =emacs --batch= tangles =ai-integration.org= and =agent-org-documents.org= cleanly and byte-compiles all =.el= files with zero warnings.
+- [X] =emacs --batch= tangles =ai-integration.org= and =agent-doc-transforms.org= cleanly and byte-compiles all =.el= files with zero warnings.
 - [X] =emacs --batch= passes ERT tests for derived mode, =default-directory= isolation, templates, heading reduction, commit, abort, focus-safe teardown, =frame-param-handlers=, =my-utilities=, and =org-babel-detangle= round-trip.
 - [X] End-to-end shell wrapper test validates =agy= target file round-trip and staging cleanup.

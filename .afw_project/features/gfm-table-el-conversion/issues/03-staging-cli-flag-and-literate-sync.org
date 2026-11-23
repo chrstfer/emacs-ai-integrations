@@ -1,0 +1,24 @@
+#+TITLE: Issue 03: Staging Default, CLI Flag, Literate Sync, and Emacs table.el Verification
+
+* Wire =table.el= Default in Staging, Add CLI Flag, Sync Literate Notebook, and Verify in Emacs
+:PROPERTIES:
+:ID: gfm-tbl-03
+:FEATURE_SLUG: gfm-table-el-conversion
+:TYPE: task
+:STATUS: blocked
+:DEPENDS_ON: gfm-tbl-02
+:WRITABLE_PATHS: dist/src/agent_org_documents/staging.py, dist/src/agent_org_documents/cli.py, agent-doc-transforms.org, tests/test_staging_and_cli.py, tests/test_ai_integration.el
+:END:
+
+Enable =table.el= as the default table format for =* Last Agent Message= in =staging.py=, expose =--table-format= on the CLI, synchronize =agent-doc-transforms.org=, and verify native Emacs recognition.
+
+** Deliverables
+- Default =render_staging_org= to =ConvertOptions(table_format="table.el")=.
+- Add =--table-format {org,table.el}= and =--max-table-width= options to =prepare-staging= and =convert-md= in =cli.py=.
+- Update =agent-doc-transforms.org= and verify =org-babel-tangle= and =org-babel-detangle=.
+- Add an Emacs batch/ERT check confirming =org-element-at-point= reports =:type 'table.el= and =table-recognize= succeeds on emitted tables.
+
+** Acceptance Criteria
+- [ ] =uv run pytest=, =uv run ruff check src tests=, and =uv run mypy src tests= pass.
+- [ ] =emacs --batch= confirms =org-element-at-point= recognizes emitted tables as =table.el= and all ERT tests pass.
+- [ ] =agent-doc-transforms.org= tangles and detangles cleanly.

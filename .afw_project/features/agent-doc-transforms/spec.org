@@ -1,0 +1,78 @@
+#+TITLE: Feature Specification: agent-doc-transforms (Architecture Rewrite of agent-org-documents)
+#+PROPERTY: STATUS planned
+#+PROPERTY: SLUG agent-doc-transforms
+
+* Overview
+:PROPERTIES:
+:ID: feat-agent-doc-transforms
+:PACKAGE: agent-doc-transforms
+:REWRITE_STAGING_PKG: agent_doc_transforms
+:PYTHON:   >=3.14
+:RUNTIME_DEPS: none
+:CREATED: 2026-11-23
+:UPDATED: 2026-11-23
+:END:
+
+Refactor =agent-org-documents= into a deep-module, reusable Python 3.14 library centered on a first-class Emacs Org-mode AST and parser modeled after =org-element.el= and =org-element-ast.el= (reference repository: =[[file+git:~/devel/repos/emacs-packages/org-mode/]]=).
+
+* Non-Negotiable Isolation Caveat
+:PROPERTIES:
+:CATEGORY: constraint
+:END:
+
+- Develop and test the entire rewrite inside a separate parallel package directory, =dist/src/agent_doc_transforms/= (with tests under =tests/doc_transforms/=), until full behavioral parity passes.
+- Do not modify =dist/src/agent_org_documents/= or =dist/bin/= during tickets =01= through =14= so the live =agy= Emacs editor integration continues working uninterrupted.
+- Refactor all references to the old =agent_org_documents/= module cleanly to =agent_doc_transforms/= in the final cutover ticket (currently =15=) and not before, leaving zero legacy compatibility shims.
+
+* Design Vocabulary & Deep-Module Seams
+:PROPERTIES:
+:CATEGORY: architecture
+:END:
+Apply deep-module separation of concerns across cohesive single-purpose modules inside =src/agent_doc_transforms/=:
+1. *=org_ast=* (Data Models & Traversal):
+   Immutable frozen dataclasses mirroring =org-element-ast.el= (=OrgData=, =Headline=, =Section=, =PropertyDrawer=, =NodeProperty=, =Keyword=, =Paragraph=, =PlainList=, =ListItem=, =SrcBlock=, =QuoteBlock=, =Table=, =TableRow=, =TableCell=, inline objects, secondary-string headline titles) plus pure functional tree utilities.
+2. *=org_parser=* (Org Parser Submodule):
+   Deep interface (=parse_org=, =parse_objects=) mirroring =org-element.el= precedence across headlines, drawers, blocks, lists, tables, and inline objects.
+3. *=org_emitter=* (Org Layout Serializer):
+   Deep interface (=emit_org(doc, style)=) owning all Org-mode whitespace, subtree spacing, and verbatim comma-escaping invariants.
+4. *=transforms=* (Composable Middleware Pipelines):
+   Provides a middleware transform pipeline paradigm (=(input__last_message =custom_gfm_to_org_transform=> "Last Agent Message") + (input__existing_editor_input =editor_input_transform=> "Input") => tmp__edit_session_intermediate =final__edit_session_transform=> final_edit_session_file=), organized into nested submodules: =transforms/from_gfm=, =transforms/from_org=, and =transforms/from_user_input= (unstructured, fuzzy, fault-tolerant transforms).
+5. *=markdown=* (Markdown Front-End Adapter):
+   Maps GFM blocks and inline spans directly into =OrgData= / =OrgObject= AST nodes so all layout normalization and emission reuse =transforms= and =org_emitter=.
+6. *=transcripts=* (Transcript Seam & Adapters):
+   Defines =@runtime_checkable class TranscriptAdapter(Protocol)=, atomic XDG cache storage, and =AgyTranscriptAdapter=.
+7. *=staging=* & *=cli=*:
+   Thin composition shell wiring transcript adapters, Markdown parser, Org transforms, Org emitter, persistent =edits/= path creation, and CLI entry points.
+8. *Agent-Forward Resources Submodule (=_agents/= / =.agents/=)*:
+   Dedicated submodule exposing machine-readable Org AST contracts, transformation invariants, and agent rules via =importlib.resources=.
+
+* Granular Ticket DAG
+
+| Ticket | Single Feature Scope                                | Depends On             |
+|--------+-----------------------------------------------------+------------------------|
+| =01=   | Isolated =agent_doc_transforms= scaffold        | none                   |
+| =02=   | Immutable Org AST node data models                  | =01=                   |
+| =03=   | Pure functional Org AST traversal and updates       | =02=                   |
+| =04=   | Org parser: headlines, sections, keywords, drawers  | =02=, =03=             |
+| =05=   | Org parser: blocks, plain lists, and tables         | =04=                   |
+| =06=   | Org parser: inline objects and secondary strings    | =02=, =04=             |
+| =07=   | Style-governed Org layout emitter                   | =02=, =03=             |
+| =08=   | Pure =OrgData -> OrgData= AST transformation passes | =02=, =03=             |
+| =09=   | Markdown block parser targeting =OrgData= AST       | =02=, =08=             |
+| =10=   | Markdown inline parser targeting =OrgObject= nodes  | =02=, =09=             |
+| =11=   | =TranscriptAdapter= protocol and atomic cache store | =01=                   |
+| =12=   | =AgyTranscriptAdapter= implementation               | =11=                   |
+| =13=   | Staging renderer and CLI composition in rewrite pkg | =07=, =08=, =10=, =12= |
+| =14=   | Agent-forward =.agents= resources submodule         | =01=, =02=             |
+| =15=   | Parity verification, cutover, and literate sync     | =05=, =06=, =13=, =14= |
+
+* Verification Standard
+
+Every ticket closes only when all quality gates pass:
+- =uv run ruff check src tests=
+- =uv run ruff format --check src tests=
+- =uv run mypy src tests=
+- =uv run pytest=
+- Zero =from __future__ import annotations= imports.
+- Zero third-party runtime dependencies in =pyproject.toml=.
+- Live =dist/src/agent_org_documents/= remains untouched until ticket =15=.

@@ -1,0 +1,17 @@
+#+TITLE: Issue 02: Extract ai-integration-edit.el Subpackage
+
+* Extract =dist/lisp/ai-integration/ai-integration-edit.el=
+:PROPERTIES:
+:ID: elisp-mod-02
+:FEATURE_SLUG: emacs-package-submodules
+:TYPE: task
+:STATUS: blocked
+:DEPENDS_ON: elisp-mod-01
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-edit.el, tests/test_ai_integration.el
+:END:
+
+Move commit, abort, =save-edit=, heading-level reduction, whitespace trimming, and the =C-c '= (=org-edit-special=) parent-save bridge into =dist/lisp/ai-integration/ai-integration-edit.el=.
+
+** Acceptance Criteria
+- [ ] =dist/lisp/ai-integration/ai-integration-edit.el= passes =byte-compile-error-on-warn t=.
+- [ ] ERT tests verify commit, abort, =C-x C-s=, and =C-c '= save round-trips.

@@ -1,0 +1,22 @@
+#+TITLE: Issue 05: Wrapper Terminal Width Seam for table.el and Fill Column
+
+* Compute =min(tput cols - 4, fill_column)= Width Seam in =dist/bin/agy-emacs-editor=
+:PROPERTIES:
+:ID: gfm-tbl-05
+:FEATURE_SLUG: gfm-table-el-conversion
+:TYPE: task
+:STATUS: blocked
+:DEPENDS_ON: gfm-tbl-03
+:WRITABLE_PATHS: ai-integration.org, dist/bin/agy-emacs-editor, tests/test_ai_integration.el
+:END:
+
+Compute effective editing width in =dist/bin/agy-emacs-editor= as =min(terminal_cols - 4, fill_column)= with fallback =100=, and pass that width both to =agent-org-documents prepare-staging --max-table-width= and to Emacs via =(ai-integration-fill-column . <width>)= (see =ADR-0004=).
+
+** Deliverables
+- Add terminal width detection (=tput cols= / =$COLUMNS=) in =dist/bin/agy-emacs-editor= with fallback =100=.
+- Pass =--max-table-width "$EFFECTIVE_WIDTH"= to =prepare-staging= and =raw:ai-integration-fill-column=${EFFECTIVE_WIDTH}= in =build_frame_params=.
+- Update default =ai-integration-agy-default-fill-column= fallback to =100=.
+
+** Acceptance Criteria
+- [ ] =bash -n dist/bin/agy-emacs-editor= and E2E wrapper test confirm width computation and fallback =100=.
+- [ ] =emacs --batch= byte-compile and ERT tests pass with zero warnings.

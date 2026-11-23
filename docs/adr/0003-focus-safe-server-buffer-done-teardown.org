@@ -1,0 +1,22 @@
+#+TITLE: 0003: Focus-Safe TTY Client Teardown via server-buffer-done
+#+AUTHOR: chrstfer
+#+DATE: 2026-11-23
+#+PROPERTY: TYPE adr
+#+PROPERTY: STATUS accepted
+#+PROPERTY: CATEGORY architecture
+#+PROPERTY: SUBCATEGORY emacs
+#+OPTIONS: toc:nil num:nil
+
+* Context
+In GNU Emacs 31.1's =server.el=, invoking =server-edit= (=C-x #=) calls =server-switch-buffer=, which executes =(when server-raise-frame (select-frame-set-input-focus (window-frame)))= after deleting the TTY client frame.
+In a desktop environment with an existing GUI Emacs frame, that raises the GUI Emacs window over the terminal instead of returning focus to =agy=.
+Similarly, =server-edit-abort= signals an error to all =server-clients= rather than only the current buffer's client.
+
+* Decision
+Implement =ai-integration-agy--finish-session= by binding =(server-raise-frame nil)= and invoking =(server-buffer-done buf)= directly without calling =server-switch-buffer= or =server-edit-abort=.
+Remap =<remap> <server-edit>= in =ai-integration-agy-edit-mode-map= to =ai-integration-agy-commit= so pressing =C-x #= uses the focus-safe teardown path.
+
+* Consequences
+- Committing or aborting closes only the TTY client frame, terminal, and socket while keeping the terminal window focused on top.
+- Unrelated Emacs server clients remain untouched on abort.
+- Any future Emacs server changes to =server-buffer-done= must remain covered by ERT regression tests.

@@ -1,0 +1,22 @@
+#+TITLE: 0002: Derived Org Major Mode and auto-mode-alist Instead of Global Hooks
+#+AUTHOR: chrstfer
+#+DATE: 2026-11-23
+#+PROPERTY: TYPE adr
+#+PROPERTY: STATUS accepted
+#+PROPERTY: CATEGORY architecture
+#+PROPERTY: SUBCATEGORY emacs
+#+OPTIONS: toc:nil num:nil
+
+* Context
+Detecting =agy= staging buffers via global =org-mode-hook= and =server-visit-hook= ran setup checks on every normal Org buffer and every =emacsclient= session.
+Combining global =org-mode-hook= with frame-parameter fallbacks also leaked =agy='s =default-directory= and minor mode onto unrelated Org files opened inside the same TTY frame.
+
+* Decision
+Define =ai-integration-agy-org-mode= via =define-derived-mode= inheriting from =org-mode=, and bind strictly =/ai-integration-agy-[^/]+\.org\'= in =auto-mode-alist=.
+Read target file and working directory strictly from buffer keywords (=#+AI_INTEGRATION_TARGET:= and =#+AI_INTEGRATION_CWD:=) inside the derived mode setup, never from frame parameters.
+Bridge third-party packages that check explicit mode symbol lists (such as =kirigami-fold-list=) via =with-eval-after-load=.
+
+* Consequences
+- Zero hooks run for unrelated Org files or normal =emacsclient= calls.
+- =default-directory= stays strictly scoped to the staging buffer while still inheriting =org-mode-hook=.
+- Third-party packages that do not use =derived-mode-p= require explicit lightweight registration (as added for =kirigami=).

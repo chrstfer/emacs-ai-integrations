@@ -1,0 +1,17 @@
+#+TITLE: Issue 03: Verify Kirigami Derived-Mode Backend and Cursor-to-Front Fold Advice
+
+* Verify Kirigami Derived-Mode Backend and Cursor Placement
+:PROPERTIES:
+:ID: agy-ed-03
+:FEATURE_SLUG: agy-external-editor
+:TYPE: task
+:STATUS: ready-for-agent
+:DEPENDS_ON: agy-ed-02
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration.el
+:END:
+
+Confirm in a live Emacs TTY session that =kirigami-toggle-fold= recognizes =ai-integration-agy-org-mode= as an =org-mode= backend and moves point to column 0 of the headline when folding from inside body text.
+
+** Acceptance Criteria
+- [ ] =kirigami-fold-list= includes =ai-integration-agy-org-mode= alongside =org-mode=.
+- [ ] Invoking =kirigami-toggle-fold= from inside a subtree body folds the subtree and leaves point at column 0 of the headline.

@@ -3,15 +3,20 @@
 import io
 import json
 import sys
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from agent_org_documents.cli import main
-from agent_org_documents.staging import find_input_body_line, render_staging_org
+from agent_org_documents.staging import (
+    create_edit_file_path,
+    find_input_body_line,
+    increase_org_heading_levels,
+    is_org_formatted,
+    render_staging_org,
+)
 from agent_org_documents.transcript import AssistantMessage
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     import pytest
 
 
@@ -47,6 +52,7 @@ def test_render_staging_org_with_metadata_and_draft(tmp_path: Path) -> None:
         message=msg,
     )
 
+    assert rendered.startswith("# -*- coding: utf-8; -*-\n")
     assert "#+STARTUP: show2levels hidedrawers" in rendered
     assert f"#+AI_INTEGRATION_TARGET: {target}" in rendered
     assert f"#+AI_INTEGRATION_CWD: {cwd}" in rendered
@@ -60,6 +66,75 @@ def test_render_staging_org_with_metadata_and_draft(tmp_path: Path) -> None:
 
     input_line = find_input_body_line(rendered)
     assert rendered.splitlines()[input_line - 1] == "Draft prompt line 1"
+
+
+def test_org_draft_increases_heading_levels_outside_src_blocks(tmp_path: Path) -> None:
+    draft = (
+        "* Existing Top\n"
+        "Body text.\n\n"
+        "** Existing Child\n"
+        "#+begin_src org\n"
+        "* Keep literal star in code block\n"
+        "#+end_src"
+    )
+    assert is_org_formatted(draft)
+    shifted = increase_org_heading_levels(draft, delta=1)
+    assert shifted == (
+        "** Existing Top\n"
+        "Body text.\n\n"
+        "*** Existing Child\n"
+        "#+begin_src org\n"
+        "* Keep literal star in code block\n"
+        "#+end_src"
+    )
+
+    rendered = render_staging_org(
+        target_file=tmp_path / "agy.txt",
+        cwd=tmp_path / "demo-project",
+        draft_text=draft,
+        message=None,
+    )
+    assert "* Input\n** Existing Top\nBody text." in rendered
+    assert "*** Existing Child\n#+begin_src org\n* Keep literal star" in rendered
+
+
+def test_create_edit_file_path_and_cli_print_edit_meta(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cache_dir = tmp_path / "cache"
+    cwd = tmp_path / "cool-project"
+    cwd.mkdir()
+    target = tmp_path / "agy.txt"
+    target.write_text("* Heading\nDraft", encoding="utf-8")
+
+    preview = create_edit_file_path(
+        cwd, conversation_id="abcdef123456", cache_dir=cache_dir
+    )
+    assert preview.parent == cache_dir / "edits"
+    assert preview.name.startswith("ai-integration-agy-cool-project-")
+    assert "abcdef12" in preview.name
+
+    rc = main(
+        [
+            "prepare-staging",
+            "--target",
+            str(target),
+            "--cwd",
+            str(cwd),
+            "--cache-dir",
+            str(cache_dir),
+            "--brain-dir",
+            str(tmp_path / "empty"),
+            "--print-edit-meta",
+        ]
+    )
+    assert rc == 0
+    edit_path_str, line_str = capsys.readouterr().out.strip().split("\t")
+    edit_path = Path(edit_path_str)
+    assert edit_path.is_file()
+    assert edit_path.parent == cache_dir / "edits"
+    lines = edit_path.read_text(encoding="utf-8").splitlines()
+    assert lines[int(line_str) - 1] == "** Heading"
 
 
 def test_cli_prepare_staging_and_cache_hook(

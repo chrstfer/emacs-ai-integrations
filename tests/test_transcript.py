@@ -159,8 +159,30 @@ def test_brain_dir_fallback_matches_cwd(tmp_path: Path) -> None:
 
     t_a = brain_dir / "conv-a" / ".system_generated" / "logs" / "transcript_full.jsonl"
     t_b = brain_dir / "conv-b" / ".system_generated" / "logs" / "transcript_full.jsonl"
-    _write_jsonl(t_a, [{"content": f"working in {ws_a}"}])
-    _write_jsonl(t_b, [{"content": f"working in {ws_b}"}])
+    _write_jsonl(
+        t_a,
+        [
+            {
+                "source": "MODEL",
+                "type": "PLANNER_RESPONSE",
+                "tool_calls": [
+                    {"name": "read_file", "args": {"Path": str(ws_a / "README.org")}}
+                ],
+            }
+        ],
+    )
+    _write_jsonl(
+        t_b,
+        [
+            {
+                "source": "MODEL",
+                "type": "PLANNER_RESPONSE",
+                "tool_calls": [
+                    {"name": "read_file", "args": {"Path": str(ws_b / "README.org")}}
+                ],
+            }
+        ],
+    )
 
     # Make t_b newer than t_a
     os.utime(t_a, (1000, 1000))
@@ -171,3 +193,172 @@ def test_brain_dir_fallback_matches_cwd(tmp_path: Path) -> None:
     )
     assert resolved == (t_a, "conv-a")
     assert extract_conversation_id(t_a) == "conv-a"
+
+
+def test_isolation_prevents_cross_session_leaks(tmp_path: Path) -> None:
+    ws_a = tmp_path / "proj-a"
+    ws_b = tmp_path / "proj-b"
+    ws_c = tmp_path / "proj-c"
+    ws_child = ws_a / "nested-repo"
+    for d in (ws_a, ws_b, ws_c, ws_child):
+        d.mkdir(parents=True)
+    (ws_child / ".git").mkdir()
+
+    cache_dir = tmp_path / "cache"
+    brain_dir = tmp_path / "brain"
+
+    t_a = brain_dir / "conv-a" / ".system_generated" / "logs" / "transcript_full.jsonl"
+    t_b = brain_dir / "conv-b" / ".system_generated" / "logs" / "transcript_full.jsonl"
+
+    # Session B genuinely works in ws_b (older mtime)
+    _write_jsonl(
+        t_b,
+        [
+            {
+                "source": "MODEL",
+                "type": "PLANNER_RESPONSE",
+                "tool_calls": [
+                    {"name": "read_file", "args": {"Path": str(ws_b / "app.py")}}
+                ],
+            }
+        ],
+    )
+    # Session A works in ws_a (newer mtime) and merely mentions ws_b in tool output
+    _write_jsonl(
+        t_a,
+        [
+            {
+                "source": "MODEL",
+                "type": "PLANNER_RESPONSE",
+                "tool_calls": [
+                    {"name": "read_file", "args": {"Path": str(ws_a / "main.py")}}
+                ],
+            },
+            {
+                "source": "MODEL",
+                "type": "GENERIC",
+                "content": f"Read tmp file mentioning {ws_b}",
+            },
+        ],
+    )
+    os.utime(t_b, (1000, 1000))
+    os.utime(t_a, (2000, 2000))
+
+    # 1. Substring mention in output must NOT hijack ws_b
+    assert resolve_transcript_path(ws_b, cache_dir=cache_dir, brain_dir=brain_dir) == (
+        t_b,
+        "conv-b",
+    )
+
+    # 2. Unrelated ws_c must NOT fall back to newest transcript conv-a
+    assert (
+        resolve_transcript_path(ws_c, cache_dir=cache_dir, brain_dir=brain_dir) is None
+    )
+
+    # 3. latest.json must NOT leak conv-a into ws_c
+    update_cache_from_payload(
+        {"conversationId": "conv-a", "transcriptPath": str(t_a), "cwd": str(ws_a)},
+        cache_dir=cache_dir,
+    )
+    assert (
+        resolve_transcript_path(
+            ws_c, cache_dir=cache_dir, brain_dir=tmp_path / "empty-brain"
+        )
+        is None
+    )
+
+    # 4. Separate nested git repo must NOT inherit parent ws_a's cached session
+    assert (
+        resolve_transcript_path(
+            ws_child, cache_dir=cache_dir, brain_dir=tmp_path / "empty-brain"
+        )
+        is None
+    )
+
+
+def test_same_cwd_sessions_isolated_by_session_key(tmp_path: Path) -> None:
+    shared_ws = tmp_path / "shared-ws"
+    shared_ws.mkdir()
+    cache_dir = tmp_path / "cache"
+    brain_dir = tmp_path / "empty-brain"
+
+    t_5 = (
+        tmp_path
+        / "brain"
+        / "conv-5"
+        / ".system_generated"
+        / "logs"
+        / "transcript_full.jsonl"
+    )
+    t_8 = (
+        tmp_path
+        / "brain"
+        / "conv-8"
+        / ".system_generated"
+        / "logs"
+        / "transcript_full.jsonl"
+    )
+    _write_jsonl(t_5, [{"step_index": 1}])
+    _write_jsonl(t_8, [{"step_index": 1}])
+
+    update_cache_from_payload(
+        {"conversationId": "conv-5", "transcriptPath": str(t_5), "cwd": str(shared_ws)},
+        cache_dir=cache_dir,
+        session_key="tmux:%5",
+    )
+    update_cache_from_payload(
+        {"conversationId": "conv-8", "transcriptPath": str(t_8), "cwd": str(shared_ws)},
+        cache_dir=cache_dir,
+        session_key="tmux:%8",
+    )
+
+    assert resolve_transcript_path(
+        shared_ws, cache_dir=cache_dir, brain_dir=brain_dir, session_key="tmux:%5"
+    ) == (t_5, "conv-5")
+    assert resolve_transcript_path(
+        shared_ws, cache_dir=cache_dir, brain_dir=brain_dir, session_key="tmux:%8"
+    ) == (t_8, "conv-8")
+    # Third pane in same cwd with no cache must NOT receive pane %8's session!
+    assert (
+        resolve_transcript_path(
+            shared_ws, cache_dir=cache_dir, brain_dir=brain_dir, session_key="tmux:%9"
+        )
+        is None
+    )
+
+    # Reusing pane %5 in a DIFFERENT workspace must NOT return shared_ws's session!
+    other_ws = tmp_path / "other-ws"
+    other_ws.mkdir()
+    assert (
+        resolve_transcript_path(
+            other_ws, cache_dir=cache_dir, brain_dir=brain_dir, session_key="tmux:%5"
+        )
+        is None
+    )
+
+
+def test_direct_env_conversation_id_takes_priority(tmp_path: Path) -> None:
+    app_dir = tmp_path / "app-data"
+    conv_id = "env-conv-999"
+    t_env = (
+        app_dir
+        / "brain"
+        / conv_id
+        / ".system_generated"
+        / "logs"
+        / "transcript_full.jsonl"
+    )
+    _write_jsonl(t_env, [{"step_index": 1}])
+
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    os.environ["ANTIGRAVITY_CONVERSATION_ID"] = conv_id
+    os.environ["ANTIGRAVITY_APP_DATA_DIR"] = str(app_dir)
+    try:
+        resolved = resolve_transcript_path(
+            ws, cache_dir=tmp_path / "empty-cache", brain_dir=None
+        )
+        assert resolved == (t_env, conv_id)
+    finally:
+        os.environ.pop("ANTIGRAVITY_CONVERSATION_ID", None)
+        os.environ.pop("ANTIGRAVITY_APP_DATA_DIR", None)

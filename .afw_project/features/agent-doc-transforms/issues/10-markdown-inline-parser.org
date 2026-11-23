@@ -1,0 +1,25 @@
+#+TITLE: Issue 10: Markdown Inline Parser Targeting OrgObject Nodes
+
+* Parse GFM Markdown Inline Spans into =OrgObject= Nodes (=markdown/inline.py=)
+:PROPERTIES:
+:ID: aod-rewrite-10
+:TYPE: task
+:STATUS: blocked
+:DEPENDS_ON: aod-rewrite-02, aod-rewrite-09
+:WRITABLE_PATHS: dist/src/agent_org_documents_rewrite/markdown/inline.py, dist/src/agent_org_documents_rewrite/markdown/__init__.py, tests/rewrite/test_markdown_inline.py
+:END:
+
+Parse inline Markdown markup into typed =OrgObject= nodes and expose =parse_markdown(text, options) -> OrgData=.
+
+** Isolation Caveat
+- Implement strictly inside =dist/src/agent_org_documents_rewrite/=; do not touch =dist/src/agent_org_documents/=.
+
+** Deliverables
+- Parse paired backtick code spans (single and multi-backtick) into =Verbatim= nodes (rendered as ==equals==).
+- Parse Markdown links and images into =Link= nodes, normalizing =file:///path#L<n>= URLs to =file:/path::<n>=.
+- Parse bold (=**= / =__=), italic (=*= / boundary-safe =_=), bold-italic (=***=), and strikethrough (=~~=) without mangling code spans, URLs, or =snake_case= identifiers.
+- Wire inline parsing into =parse_markdown= for paragraphs, headline secondary strings, list tags, and table cells.
+
+** Acceptance Criteria
+- [ ] =uv run pytest tests/rewrite/test_markdown_inline.py= covers all inline precedence and edge cases.
+- [ ] =uv run mypy src tests= and =uv run ruff check src tests= pass cleanly.

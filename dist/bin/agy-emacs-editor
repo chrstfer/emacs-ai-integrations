@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# [[file:../../ai-integration.org::*External Editor Wrapper (=bin/agy-emacs-editor=)][External Editor Wrapper (=bin/agy-emacs-editor=):1]]
+set -euo pipefail
+
+if [[ $# -lt 1 ]]; then
+    echo "Usage: agy-emacs-editor <temp-file>" >&2
+    exit 2
+fi
+
+TARGET_FILE="$1"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+SESSION_CWD="$PWD"
+DEFAULT_FILL_COLUMN="${AI_INTEGRATION_FILL_COLUMN:-120}"
+
+run_python() {
+    if [[ -x "$PROJECT_ROOT/.venv/bin/python" ]]; then
+        "$PROJECT_ROOT/.venv/bin/python" -m agent_org_documents "$@"
+    elif command -v uv >/dev/null 2>&1; then
+        uv run --project "$PROJECT_ROOT" python -m agent_org_documents "$@"
+    else
+        PYTHONPATH="$PROJECT_ROOT/dist/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_org_documents "$@"
+    fi
+}
+
+elisp_escape() {
+    local val="$1"
+    val="${val//\\/\\\\}"
+    val="${val//\"/\\\"}"
+    printf '%s' "$val"
+}
+
+# Build an Emacs Lisp frame-parameter alist from typed "type:key=value" specs.
+# Supported types: str (quoted string), raw (verbatim Lisp atom/number/boolean).
+build_frame_params() {
+    local pairs=()
+    local spec type rest key val escaped
+    for spec in "$@"; do
+        type="${spec%%:*}"
+        rest="${spec#*:}"
+        key="${rest%%=*}"
+        val="${rest#*=}"
+        case "$type" in
+            str)
+                escaped="$(elisp_escape "$val")"
+                pairs+=("(${key} . \"${escaped}\")")
+                ;;
+            raw)
+                pairs+=("(${key} . ${val})")
+                ;;
+            *)
+                echo "build_frame_params: unsupported type '$type'" >&2
+                return 2
+                ;;
+        esac
+    done
+    local IFS=' '
+    printf '(%s)' "${pairs[*]}"
+}
+
+detect_session_key() {
+    if [[ -n "${AI_INTEGRATION_SESSION_KEY:-}" ]]; then
+        printf '%s' "$AI_INTEGRATION_SESSION_KEY"
+    elif [[ -n "${TMUX_PANE:-}" ]]; then
+        printf 'tmux:%s' "$TMUX_PANE"
+    elif tty_path="$(tty 2>/dev/null)" && [[ "$tty_path" == /* ]]; then
+        printf 'tty:%s' "$tty_path"
+    fi
+}
+
+SESSION_KEY="$(detect_session_key)"
+
+PREP_ARGS=(
+    prepare-staging
+    --target "$TARGET_FILE"
+    --cwd "$SESSION_CWD"
+    --print-edit-meta
+)
+if [[ -n "$SESSION_KEY" ]]; then
+    PREP_ARGS+=(--session-key "$SESSION_KEY")
+fi
+if [[ -n "${AI_INTEGRATION_TRANSCRIPT:-}" ]]; then
+    PREP_ARGS+=(--transcript "$AI_INTEGRATION_TRANSCRIPT")
+fi
+if [[ -n "${AI_INTEGRATION_CACHE_DIR:-}" ]]; then
+    PREP_ARGS+=(--cache-dir "$AI_INTEGRATION_CACHE_DIR")
+fi
+if [[ -n "${AI_INTEGRATION_BRAIN_DIR:-}" ]]; then
+    PREP_ARGS+=(--brain-dir "$AI_INTEGRATION_BRAIN_DIR")
+fi
+
+OLD_UMASK="$(umask)"
+umask 0077
+META_OUT="$(run_python "${PREP_ARGS[@]}")"
+umask "$OLD_UMASK"
+
+IFS=$'\t' read -r STAGING_FILE INPUT_LINE <<<"$META_OUT"
+
+FRAME_PARAMS="$(build_frame_params \
+    "str:name=agy-editor" \
+    "raw:ai-integration-fill-column=${DEFAULT_FILL_COLUMN}")"
+
+set +e
+if [[ "$INPUT_LINE" =~ ^[0-9]+$ ]]; then
+    "${EMACSCLIENT:-emacsclient}" -c -nw -F "$FRAME_PARAMS" "+${INPUT_LINE}" "$STAGING_FILE"
+    EDITOR_STATUS=$?
+else
+    "${EMACSCLIENT:-emacsclient}" -c -nw -F "$FRAME_PARAMS" "$STAGING_FILE"
+    EDITOR_STATUS=$?
+fi
+set -e
+exit "$EDITOR_STATUS"
+# External Editor Wrapper (=bin/agy-emacs-editor=):1 ends here

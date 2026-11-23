@@ -1,0 +1,23 @@
+#+TITLE: Issue 09: Session Cut/Push/Pop Stack in Edit Subpackage
+
+* Implement Session-Specific Object Push/Pop Stack in =ai-integration-edit.el=
+:PROPERTIES:
+:ID: agy-ed-09
+:FEATURE_SLUG: agy-external-editor
+:TYPE: task
+:STATUS: blocked
+:DEPENDS_ON: agy-ed-08
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-edit.el, tests/test_ai_integration.el
+:END:
+
+Add a session-specific Org object cut/push stack inside the edit subpackage with =push=, =pop=, and =pop-all= commands.
+
+** Deliverables
+- =push=: Detect the Org element at point via =org-element-at-point= (headline -> entire subtree, list item -> item and all sub-items, block -> full block, paragraph -> full paragraph), cut it cleanly from the buffer, and push it onto the buffer/session stack.
+- =pop=: Pop and insert the top stack item at point.
+- =pop-all=: Pop and insert all remaining stack items in LIFO (or configurable) order at point.
+- Bind commands in the minor-mode keymap without clobbering Org-mode keys.
+
+** Acceptance Criteria
+- [ ] ERT tests verify pushing a headline subtree, a nested list item, popping single items, and =pop-all=.
+- [ ] Byte-compilation passes with zero warnings.

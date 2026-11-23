@@ -1,0 +1,36 @@
+#+TITLE: Feature Stub: Experimental Cloud AI Utilities (Google AI API)
+#+PROPERTY: STATUS stub
+#+PROPERTY: SLUG cloud-ai-experimental
+
+* Overview
+:PROPERTIES:
+:ID: feat-cloud-ai-experimental
+:FEATURE_SLUG: cloud-ai-experimental
+:MODULE_PATH: dist/src/agent_org_documents/utils/cloud/ai/experimental/
+:PUBLIC_REEXPORT: dist/src/agent_org_documents/utils/cloud/ai/
+:BUDGET: $10 Google Cloud credit + $10 Google AI Studio credit
+:CREATED: 2026-11-23
+:END:
+
+Explore optional, opt-in LLM-assisted document enrichment using the Google AI API (for example, generating concise semantic titles for grilling question headings instead of truncated plain-text previews).
+All cloud AI calls and experimental integrations remain strictly encapsulated under =.utils.cloud.ai.experimental= and re-exported through =.utils.cloud.ai=, preserving zero runtime cloud dependencies for offline core transforms.
+
+* Swarm Parallelism & Task Design Directive
+:PROPERTIES:
+:CATEGORY: execution-strategy
+:END:
+
+Structure the eventual ticket graph for maximum agent swarm parallelism with minimal cross-ticket dependencies:
+- Isolate the HTTP client/auth seam (=urllib.request= or optional provider adapter) from prompt templates, response caching, rate/budget guards, and transform middleware hooks.
+- Ensure every experimental task has disjoint writable files so multiple swarm workers execute in parallel.
+- Enforce hard budget/token ceilings and local disk response caching so repeated runs never burn through the $10 AI Studio / $10 Cloud credits.
+- Degrade gracefully to deterministic local fallbacks (such as truncated plain-text previews) when offline, unconfigured, or over budget.
+
+* Preliminary Unknowns (Handoff to Dedicated Grilling Session)
+- Which auth/endpoint takes priority first: Google AI Studio API key (=generativelanguage.googleapis.com=) or Vertex AI (Google Cloud credit)?
+- Should the client stay pure standard-library (=urllib.request= + =json=) to honor zero third-party runtime dependencies, or live in an optional =[project.optional-dependencies] cloud-ai= extra (e.g., =google-genai=)?
+- Which Gemini model tier (e.g., Flash-Lite for sub-second low-cost heading summaries) and per-call timeout / fallback policy should govern synchronous =Ctrl+g= invocations?
+- Where should response cache and spend/call ledger live (e.g., =~/.cache/ai-integration/cloud-ai/=)?
+
+* Next Step
+Run a dedicated =/afw:grill-with-docs= session against =cloud-ai-experimental= after settling the preliminary handoff questions in Round 2 of the current grilling session.

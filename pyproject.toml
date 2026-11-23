@@ -20,7 +20,12 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/agent_org_documents"]
+packages = ["dist/src/agent_org_documents"]
+dev-mode-dirs = ["dist/src"]
+only-include = ["dist/src/agent_org_documents"]
+
+[tool.hatch.build.targets.wheel.sources]
+"dist/src" = ""
 
 [tool.ruff]
 target-version = "py314"
@@ -44,6 +49,7 @@ indent-style = "space"
 
 [tool.mypy]
 python_version = "3.14"
+mypy_path = "dist/src"
 strict = true
 disallow_untyped_defs = true
 disallow_any_generics = true

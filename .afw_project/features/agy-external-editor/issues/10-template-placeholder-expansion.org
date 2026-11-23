@@ -1,0 +1,21 @@
+#+TITLE: Issue 10: Dynamic Placeholder Expansion in Prompt Templates
+
+* Add ={{token}}= Session Placeholder Expansion to Templates
+:PROPERTIES:
+:ID: agy-ed-10
+:FEATURE_SLUG: agy-external-editor
+:TYPE: task
+:STATUS: blocked
+:DEPENDS_ON: agy-ed-08
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-templates.el, tests/test_ai_integration.el
+:END:
+
+Expand documented session placeholders (={{project}}=, ={{cwd}}=, ={{date}}=, ={{model}}=, ={{conversation_id}}=) when inserting prompt templates while preserving user Org subheadings and properties verbatim on save and commit (see =ADR-0005=).
+
+** Deliverables
+- Read session metadata from the buffer keywords and =* Last Agent Message= =:PROPERTIES:= drawer.
+- Expand recognized ={{token}}= placeholders cleanly during template insertion, leaving unrecognized tokens intact.
+
+** Acceptance Criteria
+- [ ] ERT tests verify expansion of all 5 documented tokens and preservation of unknown tokens.
+- [ ] Byte-compilation passes with zero warnings.

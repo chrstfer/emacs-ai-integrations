@@ -1,0 +1,51 @@
+
+* Update:
+Scratch all specifics i have given before about the structure of the module.
+- Anti-Pattern: Horizontal Layering :: grouping by technical role rather than domain unit. Creates three specific friction points:
+- Scattered cohesion (shotgun surgery) :: Everything about `doctypeX` is split across three separate subtrees. Adding `doctypeZ` or changing a schema field forces edits across `models`, `document_parsing`, and `transforms` simultaneously.
+- Missing Intermediate Representation (IR) :: Having `.transforms.from_X` and `.transforms.from_Y` suggests direct format-to-format or ad-hoc transforms. Without a canonical IR, supporting $N$ input formats and $M$ output targets scales at $O(N \times M)$ instead of $O(N + M)$.
+- Naming asymmetry and over-nesting :: `doctypeX` in two places vs. `from_X` in the third breaks predictability. `.models.doctypes` also adds an extra directory level unless you have a large set of non-doctype models sitting alongside it.
+
+** Corrected Module Structure example:
+#+CAPTION: Restructure around three explicit boundaries: a **pure canonical core (IR)**, **vertical slices per format**, and an **isolated I/O adapter layer** for AI calls.
+#+begin_example
+  agent_doc_transforms/
+  ├── ir/                      # Pure core: canonical document AST/models, shared types
+  │   ├── nodes.py             # Value types / immutable document structures
+  │   └── transforms.py        # Pure IR -> IR transformations
+  ├── formats/                 # Vertical slices (one package per format/doctype)
+  │   ├── doctype_x/
+  │   │   ├── schema.py        # Raw/wire models specific to X
+  │   │   ├── parse.py         # Raw text -> X schema -> IR
+  │   │   └── emit.py          # (Optional) IR -> X
+  │   └── doctype_y/
+  │       ├── schema.py
+  │       └── parse.py
+  ...
+#+end_example
+
+** AI tools
+We also will have the .ai submodule, tentatively a top-level submodule (i am not convinced that it will stay there. Perhaps under .inference.ai_apis or something):
+#+BEGIN_EXAMPLE
+  ...
+  ├── ai/                      # Impure boundary (ideally an optional extra: libA[ai])
+  │   ├── protocols.py         # Structural interfaces (e.g., Enricher, Classifier)
+  │   ├── prompts.py           # Pure prompt construction & response parsing (no I/O)
+  │   └── clients/             # Concrete HTTP/SDK wrappers (OpenAI, Anthropic, etc.)
+  └── pipelines.py             # Composition layer wiring formats, IR, and optional AI stages
+#+end_example
+
+** Notes
+- text parsing and transformation are *pure, deterministic, CPU-bound* operations
+- AI API calls are *impure, non-deterministic, network-bound* I/O with auth, retries, rate limits, and heavy SDK dependencies.
+- Burying impure I/O inside `utils` violates the boundary between the functional core and imperative shell, and makes it easy for pure submodules to accidentally import network code
+
+** Key Rules to Enforce
+
+- Strict Acyclic Dependency Graph ::
+  - `ir` imports nothing from `formats` or `ai`.
+  - `formats/*` imports only from `ir` (never from sibling formats, and never from `ai`).
+  - `ai` imports from `ir` (so it can accept/return canonical nodes), never the reverse.
+- Separate Prompt Logic from Network I/O :: Inside `ai/`, keep prompt rendering and structured-output parsing pure (`prompts.py`). Isolate actual HTTP calls, retries, and API keys in `clients/`. This lets you unit-test 90% of your AI integration without mocking network sockets.
+- Invert the Dependency for AI Features :: If a transform needs AI enrichment (e.g., summarizing a section or classifying an ambiguous block), do not import an AI client inside `formats/` or `ir/`. Pass a callable or `Protocol` implementation into the pipeline step so the core library remains testable with deterministic fakes.
+- Optional Packaging :: Put AI SDKs (`httpx`, `openai`, etc.) under `[project.optional-dependencies]` in `pyproject.toml` so users who only need deterministic parsing don't pay the dependency tax.

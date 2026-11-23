@@ -12,18 +12,20 @@
 This literate Org-mode notebook tangles to three modular Emacs Lisp packages and three executable shell scripts.
 Every functional source block carries =:comments link= so edits in tangled files round-trip cleanly into this notebook through =org-babel-detangle=.
 
-The companion Python 3.14 package (=agent-org-documents=) is documented in its own literate notebook ([[file:agent-org-documents.org][agent-org-documents.org]]) and lives under =src/agent_org_documents/=.
+The companion Python 3.14 package (=agent-org-documents=) is documented in its own literate notebook ([[file:agent-doc-transforms.org][agent-doc-transforms.org]]) and tangles under =dist/src/agent_org_documents/=.
 
 ** Tangled Artifacts
 
-| Target File                     | Purpose                                                                          |
-|---------------------------------+----------------------------------------------------------------------------------|
-| =lisp/my-utilities.el=          | General buffer utilities including dynamic window-width =fill-column= sizing.    |
-| =lisp/frame-param-handlers.el=  | Declarative frame parameter dispatcher running per-parameter handler functions.  |
-| =lisp/ai-integration.el=        | Derived Org major mode, minor mode, templates, heading reduction, commit/abort.  |
-| =bin/agy-emacs-editor=          | Wrapper invoked by =agy= on =Ctrl+g= launching =emacsclient -c -nw +LINE=.       |
-| =bin/agy-hook-cache=            | Hook command for =agy= =Stop= and =SessionStart= events.                         |
-| =bin/agy-statusline-cache=      | Helper callable from a custom =agy= =statusLine= script.                         |
+| Target File                          | Purpose                                                                          |
+|--------------------------------------+----------------------------------------------------------------------------------|
+| =dist/lisp/my-utilities.el=          | General buffer utilities including dynamic window-width =fill-column= sizing.    |
+| =dist/lisp/frame-param-handlers.el=  | Declarative frame parameter dispatcher running per-parameter handler functions.  |
+| =dist/lisp/ai-integration.el=        | Derived Org major mode, minor mode, templates, heading reduction, commit/abort.  |
+| =dist/bin/agy-emacs-editor=          | Wrapper invoked by =agy= on =Ctrl+g= launching =emacsclient -c -nw +LINE=.       |
+| =dist/bin/agy-hook-cache=            | Hook command for =agy= =Stop= and =SessionStart= events.                         |
+| =dist/bin/agy-statusline-cache=      | Helper callable from a custom =agy= =statusLine= script.                         |
+| =dist/bin/agy-install-hooks=         | Idempotently installs =ai-integration-transcript-cache= into =hooks.json=.       |
+| =dist/bin/agy-uninstall-hooks=       | Removes =ai-integration-transcript-cache= cleanly from =hooks.json=.             |
 
 * Setup and Configuration
 :PROPERTIES:
@@ -32,32 +34,35 @@ The companion Python 3.14 package (=agent-org-documents=) is documented in its o
 
 ** Emacs Configuration (=use-package=)
 
-Load the three tangled packages from the repository directory using built-in =use-package= (standard in Emacs 29+ and Emacs 31).
+Load the three tangled packages from =dist/lisp/= using built-in =use-package= (standard in Emacs 29+ and Emacs 31).
 This configuration registers zero global =org-mode-hook= or =server-visit-hook= callbacks for staging detection because =ai-integration-agy-org-mode= activates strictly via =auto-mode-alist=.
 
 #+BEGIN_SRC emacs-lisp :tangle no
-(use-package my-utilities
-  :load-path "/home/chrstfer/devel/one-off-sessions/agy-editor-emacs-integration/lisp"
-  :commands (my-utilities-set-fill-column-to-window-width))
+  ;; TODO: convert these to use straight (and thus clone into .emacs.d/straight/repos)
 
-(use-package frame-param-handlers
-  :load-path "/home/chrstfer/devel/one-off-sessions/agy-editor-emacs-integration/lisp"
-  :config
-  (frame-param-handlers-mode 1))
+  (use-package my-utilities
+    :load-path "/home/chrstfer/devel/one-off-sessions/agy-editor-emacs-integration/dist/lisp"
+    :commands (my-utilities-set-fill-column-to-window-width))
 
-(use-package ai-integration
-  :load-path "/home/chrstfer/devel/one-off-sessions/agy-editor-emacs-integration/lisp"
-  :after (org frame-param-handlers)
-  :mode ("/ai-integration-agy-[^/]+\\.org\\'" . ai-integration-agy-org-mode)
-  :custom
-  (ai-integration-agy-default-fill-column 120)
-  (ai-integration-agy-reduce-input-headings t)
-  ;; Optional template sources (set either or both):
-  ;; (ai-integration-agy-template-directory "~/org/ai-templates/")
-  ;; (ai-integration-agy-template-file "~/org/ai-templates.org")
-  ;; (ai-integration-agy-default-template "default")
-  :config
-  (ai-integration-agy-enable))
+  (use-package frame-param-handlers
+    :load-path "/home/chrstfer/devel/one-off-sessions/agy-editor-emacs-integration/dist/lisp"
+    :config
+    (frame-param-handlers-mode 1))
+
+  (use-package ai-integration
+    :load-path "/home/chrstfer/devel/one-off-sessions/agy-editor-emacs-integration/dist/lisp"
+    :after (org frame-param-handlers)
+    :mode ("/ai-integration-agy-[^/]+\\.org\\'" . ai-integration-agy-org-mode)
+    :custom
+    (ai-integration-agy-default-fill-column 120)
+    (ai-integration-agy-reduce-input-headings t)
+    ;; Optional template sources (set either or both):
+    ;; (ai-integration-agy-template-directory "~/org/edit_templates/ai_integrations/")
+    ;; TODO: write a template file to disk if none exists
+    (ai-integration-agy-template-file "~/org/edit_templates/ai_integrations.org")
+    ;; (ai-integration-agy-default-template "default")
+    :config
+    (ai-integration-agy-enable))
 #+END_SRC
 
 ** Antigravity CLI (=agy=) Editor Setting
@@ -66,13 +71,178 @@ Set ="editor"= in =~/.gemini/antigravity-cli/settings.json= (or export =$VISUAL=
 
 #+BEGIN_SRC json :tangle no
 {
-  "editor": "/home/chrstfer/devel/one-off-sessions/agy-editor-emacs-integration/bin/agy-emacs-editor"
+  "editor": "/home/chrstfer/devel/one-off-sessions/agy-editor-emacs-integration/dist/bin/agy-emacs-editor"
 }
 #+END_SRC
 
 ** Antigravity Lifecycle Hook (=hooks.json=)
 
-Merge =examples/hooks.json= into =~/.gemini/config/hooks.json= (or workspace =.agents/hooks.json=).
+Install or remove the =ai-integration-transcript-cache= entry in =~/.gemini/config/hooks.json= (global default) or =.agents/hooks.json= (workspace-local) without clobbering any other user hooks.
+
+#+BEGIN_SRC bash :tangle no
+# Install globally (~/.gemini/config/hooks.json)
+./dist/bin/agy-install-hooks
+
+# Install only in the current workspace (.agents/hooks.json)
+./dist/bin/agy-install-hooks --scope workspace
+
+# Install into an explicit hooks.json path
+./dist/bin/agy-install-hooks --target /path/to/hooks.json
+
+# Uninstall cleanly
+./dist/bin/agy-uninstall-hooks
+./dist/bin/agy-uninstall-hooks --scope workspace
+#+END_SRC
+
+*** Install Hook Script (=dist/bin/agy-install-hooks=)
+
+#+BEGIN_SRC bash :tangle dist/bin/agy-install-hooks :shebang "#!/usr/bin/env bash" :tangle-mode (identity #o755) :comments link :padline yes
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HOOK_CMD="${SCRIPT_DIR}/agy-hook-cache"
+HOOK_NAME="ai-integration-transcript-cache"
+SCOPE="global"
+TARGET=""
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --scope)
+            SCOPE="${2:?--scope requires global or workspace}"
+            shift 2
+            ;;
+        --target)
+            TARGET="${2:?--target requires a file path}"
+            shift 2
+            ;;
+        -h|--help)
+            echo "Usage: agy-install-hooks [--scope global|workspace] [--target PATH]"
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $1" >&2
+            exit 2
+            ;;
+    esac
+done
+
+if [[ -z "$TARGET" ]]; then
+    case "$SCOPE" in
+        global) TARGET="${HOME}/.gemini/config/hooks.json" ;;
+        workspace) TARGET="${PWD}/.agents/hooks.json" ;;
+        *)
+            echo "Unsupported --scope: ${SCOPE} (expected global or workspace)" >&2
+            exit 2
+            ;;
+    esac
+fi
+
+python3 - "$TARGET" "$HOOK_NAME" "$HOOK_CMD" <<'PY'
+import json
+import os
+import sys
+from pathlib import Path
+
+target = Path(sys.argv[1]).expanduser()
+hook_name = sys.argv[2]
+hook_cmd = sys.argv[3]
+
+data: dict[str, object] = {}
+if target.is_file():
+    raw = target.read_text(encoding="utf-8").strip()
+    if raw:
+        parsed = json.loads(raw)
+        if not isinstance(parsed, dict):
+            raise SystemExit(f"Expected JSON object in {target}")
+        data = parsed
+
+data[hook_name] = {
+    "SessionStart": [{"type": "command", "command": hook_cmd, "timeout": 5}],
+    "Stop": [{"type": "command", "command": hook_cmd, "timeout": 5}],
+}
+
+target.parent.mkdir(parents=True, exist_ok=True)
+tmp = target.with_suffix(f".{os.getpid()}.tmp")
+tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+tmp.replace(target)
+print(f"Installed hook '{hook_name}' in {target}")
+PY
+#+END_SRC
+
+*** Uninstall Hook Script (=dist/bin/agy-uninstall-hooks=)
+
+#+BEGIN_SRC bash :tangle dist/bin/agy-uninstall-hooks :shebang "#!/usr/bin/env bash" :tangle-mode (identity #o755) :comments link :padline yes
+set -euo pipefail
+
+HOOK_NAME="ai-integration-transcript-cache"
+SCOPE="global"
+TARGET=""
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --scope)
+            SCOPE="${2:?--scope requires global or workspace}"
+            shift 2
+            ;;
+        --target)
+            TARGET="${2:?--target requires a file path}"
+            shift 2
+            ;;
+        -h|--help)
+            echo "Usage: agy-uninstall-hooks [--scope global|workspace] [--target PATH]"
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $1" >&2
+            exit 2
+            ;;
+    esac
+done
+
+if [[ -z "$TARGET" ]]; then
+    case "$SCOPE" in
+        global) TARGET="${HOME}/.gemini/config/hooks.json" ;;
+        workspace) TARGET="${PWD}/.agents/hooks.json" ;;
+        *)
+            echo "Unsupported --scope: ${SCOPE} (expected global or workspace)" >&2
+            exit 2
+            ;;
+    esac
+fi
+
+python3 - "$TARGET" "$HOOK_NAME" <<'PY'
+import json
+import os
+import sys
+from pathlib import Path
+
+target = Path(sys.argv[1]).expanduser()
+hook_name = sys.argv[2]
+
+if not target.is_file():
+    print(f"No hooks file found at {target}; nothing to remove.")
+    raise SystemExit(0)
+
+raw = target.read_text(encoding="utf-8").strip()
+if not raw:
+    print(f"Empty hooks file at {target}; nothing to remove.")
+    raise SystemExit(0)
+
+data = json.loads(raw)
+if not isinstance(data, dict):
+    raise SystemExit(f"Expected JSON object in {target}")
+
+if hook_name not in data:
+    print(f"Hook '{hook_name}' not present in {target}.")
+    raise SystemExit(0)
+
+del data[hook_name]
+tmp = target.with_suffix(f".{os.getpid()}.tmp")
+tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+tmp.replace(target)
+print(f"Removed hook '{hook_name}' from {target}")
+PY
+#+END_SRC
 
 * General Utilities (=utils/my-general-utilities.el=)
 
@@ -80,7 +250,7 @@ Merge =examples/hooks.json= into =~/.gemini/config/hooks.json= (or workspace =.a
 
 ** my-utilities.el
 :PROPERTIES:
-:HEADER-ARGS:emacs-lisp: :tangle lisp/my-utilities.el :comments link :padline yes
+:HEADER-ARGS:emacs-lisp: :tangle dist/lisp/my-utilities.el :comments link :padline yes
 :END:
 
 *** Header
@@ -145,7 +315,7 @@ as a floor and returns the new `fill-column' value."
 
 ** Frame Parameter Handler System (=frame-param-handlers.el=)
 :PROPERTIES:
-:HEADER-ARGS:emacs-lisp: :tangle lisp/frame-param-handlers.el :comments link :padline yes
+:HEADER-ARGS:emacs-lisp: :tangle dist/lisp/frame-param-handlers.el :comments link :padline yes
 :END:
 
 GNU Emacs provides =after-make-frame-functions= and =server-after-make-frame-hook= as low-level hooks, but includes no built-in declarative alist mapping arbitrary frame parameter names to per-parameter handler functions.
@@ -278,9 +448,9 @@ both trigger registered handlers."
 ;;; frame-param-handlers.el ends here
 #+END_SRC
 
-* Emacs Lisp Package (=lisp/ai-integration.el=)
+* Emacs Lisp Package (=dist/lisp/ai-integration.el=)
 :PROPERTIES:
-:HEADER-ARGS:emacs-lisp: :tangle lisp/ai-integration.el :comments link :padline yes
+:HEADER-ARGS:emacs-lisp: :tangle dist/lisp/ai-integration.el :comments link :padline yes
 :END:
 
 ** Package Header and Dependencies
@@ -307,10 +477,13 @@ Place the =lexical-binding= cookie on line 1 using =:comments no= so Org does no
 ;;; Code:
 
 (require 'org)
+(require 'seq)
 (require 'server)
 (require 'subr-x)
 (require 'frame-param-handlers)
 (require 'my-utilities)
+
+(defvar kirigami-fold-list)
 #+END_SRC
 
 ** Customization Group and Session Variables
@@ -334,7 +507,7 @@ All session metadata variables are buffer-local so other buffers opened inside t
   :group 'ai-integration)
 
 (defcustom ai-integration-agy-header-line
-  "agy prompt: C-c C-] / C-x # commit, C-c C-k abort, C-c C-x t template"
+  "agy: C-c C-] / C-x # commit, C-x C-s save edit, C-c C-k abort, C-c C-x j toggle"
   "Header line displayed in `ai-integration-agy-edit-mode' buffers.
 Set to nil to disable the header line."
   :type '(choice (const :tag "Disabled" nil) string)
@@ -376,11 +549,20 @@ or `ai-integration-agy-template-file'.  Set to nil to start blank."
 (defvar-local ai-integration-agy--target-file nil
   "Absolute path to the temporary `.txt' file owned by `agy'.")
 
+(defvar-local ai-integration-agy--edit-file nil
+  "Absolute path to the persistent `.org' edit file under `edits/'.")
+
 (defvar-local ai-integration-agy--cwd nil
   "Working directory of the invoking `agy' process for this staging buffer.")
 
 (defvar-local ai-integration-agy--initialized nil
   "Non-nil after `ai-integration-agy--setup-buffer' completes in this buffer.")
+
+(defvar-local ai-integration-agy--last-message-pos nil
+  "Marker recording the last reading position inside `* Last Agent Message'.")
+
+(defvar-local ai-integration-agy--input-pos nil
+  "Marker recording the user's last editing position inside `* Input'.")
 #+END_SRC
 
 ** Frame Parameter Handler Integration
@@ -411,7 +593,6 @@ and updates the current buffer when it uses `ai-integration-agy-org-mode'."
 #+END_SRC
 
 ** Buffer-Scoped Metadata Readers
-
 Read =#+AI_INTEGRATION_TARGET:= and =#+AI_INTEGRATION_CWD:= strictly from the staging buffer itself.
 Never fall back to frame parameters for target or working directory so other buffers opened inside the same TTY frame remain completely unaffected.
 
@@ -529,6 +710,7 @@ leading asterisk (for example `** Topic' becomes `* Topic')."
 
 (defun ai-integration-agy-extract-input ()
   "Extract the body of the level-1 `* Input' subtree without its heading line.
+Strips leading and trailing whitespace before returning the transformed text.
 When `ai-integration-agy-reduce-input-headings' is non-nil, reduce all
 nested Org heading levels inside the extracted text by 1."
   (save-excursion
@@ -544,14 +726,143 @@ nested Org heading levels inside the extracted text by 1."
                (raw (if (< body-start subtree-end)
                         (buffer-substring-no-properties body-start subtree-end)
                       ""))
-               (trimmed (string-trim-right raw "[\r\n]+"))
+               (trimmed (string-trim raw))
                (processed (if (and ai-integration-agy-reduce-input-headings
                                    (not (string-empty-p trimmed)))
                               (ai-integration-agy--reduce-heading-levels trimmed)
                             trimmed)))
-          (if (string-empty-p processed)
-              ""
-            (concat processed "\n")))))))
+          (string-trim processed))))))
+
+(defun ai-integration-agy--section-bounds (title)
+  "Return cons cell (START . END) of level-1 section TITLE, or nil."
+  (save-excursion
+    (save-restriction
+      (widen)
+      (when (ai-integration-agy--goto-level1-heading title)
+        (cons (point) (save-excursion (org-end-of-subtree t t) (point)))))))
+
+(defun ai-integration-agy--in-section-p (title)
+  "Return non-nil when point currently lies inside level-1 section TITLE."
+  (when-let* ((bounds (ai-integration-agy--section-bounds title)))
+    (and (>= (point) (car bounds))
+         (<= (point) (cdr bounds)))))
+
+(defun ai-integration-agy--record-section-position ()
+  "Save point into the buffer-local marker for the current section."
+  (cond
+   ((ai-integration-agy--in-section-p ai-integration-agy-input-heading)
+    (setq-local ai-integration-agy--input-pos (copy-marker (point))))
+   ((ai-integration-agy--in-section-p ai-integration-agy-last-message-heading)
+    (setq-local ai-integration-agy--last-message-pos (copy-marker (point))))))
+
+;;;###autoload
+(defun ai-integration-agy-jump-to-input ()
+  "Jump to the `* Input' section, restoring the last editing position if known."
+  (interactive)
+  (ai-integration-agy--record-section-position)
+  (let ((bounds (ai-integration-agy--section-bounds ai-integration-agy-input-heading)))
+    (unless bounds
+      (user-error "Cannot find top-level heading `* %s'"
+                  ai-integration-agy-input-heading))
+    (if (and (markerp ai-integration-agy--input-pos)
+             (eq (marker-buffer ai-integration-agy--input-pos) (current-buffer))
+             (>= (marker-position ai-integration-agy--input-pos) (car bounds))
+             (<= (marker-position ai-integration-agy--input-pos) (cdr bounds)))
+        (progn
+          (goto-char ai-integration-agy--input-pos)
+          (org-fold-show-context 'canonical))
+      (ai-integration-agy--position-cursor-in-input))))
+
+;;;###autoload
+(defun ai-integration-agy-jump-to-last-message ()
+  "Jump to `* Last Agent Message', restoring the saved reading position."
+  (interactive)
+  (ai-integration-agy--record-section-position)
+  (let ((bounds (ai-integration-agy--section-bounds
+                 ai-integration-agy-last-message-heading)))
+    (unless bounds
+      (user-error "Cannot find top-level heading `* %s'"
+                  ai-integration-agy-last-message-heading))
+    (if (and (markerp ai-integration-agy--last-message-pos)
+             (eq (marker-buffer ai-integration-agy--last-message-pos) (current-buffer))
+             (>= (marker-position ai-integration-agy--last-message-pos) (car bounds))
+             (<= (marker-position ai-integration-agy--last-message-pos) (cdr bounds)))
+        (progn
+          (goto-char ai-integration-agy--last-message-pos)
+          (org-fold-show-context 'canonical))
+      (goto-char (car bounds))
+      (org-fold-show-entry)
+      (org-fold-hide-drawer-all))))
+
+;;;###autoload
+(defun ai-integration-agy-toggle-section ()
+  "Toggle point between `* Last Agent Message' and `* Input'."
+  (interactive)
+  (if (ai-integration-agy--in-section-p ai-integration-agy-input-heading)
+      (ai-integration-agy-jump-to-last-message)
+    (ai-integration-agy-jump-to-input)))
+
+;;;###autoload
+(defun ai-integration-agy-next-message-heading ()
+  "Move to the next subheading inside `* Last Agent Message' and reveal it."
+  (interactive)
+  (let ((bounds (ai-integration-agy--section-bounds
+                 ai-integration-agy-last-message-heading)))
+    (unless bounds
+      (user-error "Cannot find top-level heading `* %s'"
+                  ai-integration-agy-last-message-heading))
+    (let ((search-start (if (and (>= (point) (car bounds))
+                                 (< (point) (cdr bounds)))
+                            (line-end-position)
+                          (car bounds)))
+          (found nil))
+      (save-excursion
+        (goto-char search-start)
+        (while (and (not found)
+                    (re-search-forward "^\\*\\*+ " (cdr bounds) t))
+          (goto-char (line-beginning-position))
+          (unless (org-in-src-block-p)
+            (setq found (point)))
+          (unless found
+            (forward-line 1))))
+      (if found
+          (progn
+            (goto-char found)
+            (org-fold-show-entry)
+            (org-fold-show-children)
+            (ai-integration-agy--record-section-position))
+        (message "No further subheadings in `* %s'"
+                 ai-integration-agy-last-message-heading)))))
+
+;;;###autoload
+(defun ai-integration-agy-previous-message-heading ()
+  "Move to the previous subheading inside `* Last Agent Message' and reveal it."
+  (interactive)
+  (let ((bounds (ai-integration-agy--section-bounds
+                 ai-integration-agy-last-message-heading)))
+    (unless bounds
+      (user-error "Cannot find top-level heading `* %s'"
+                  ai-integration-agy-last-message-heading))
+    (let ((search-start (if (and (> (point) (car bounds))
+                                 (<= (point) (cdr bounds)))
+                            (line-beginning-position)
+                          (cdr bounds)))
+          (found nil))
+      (save-excursion
+        (goto-char search-start)
+        (while (and (not found)
+                    (re-search-backward "^\\*\\*+ " (car bounds) t))
+          (goto-char (line-beginning-position))
+          (unless (org-in-src-block-p)
+            (setq found (point)))))
+      (if found
+          (progn
+            (goto-char found)
+            (org-fold-show-entry)
+            (org-fold-show-children)
+            (ai-integration-agy--record-section-position))
+        (message "No earlier subheadings in `* %s'"
+                 ai-integration-agy-last-message-heading)))))
 #+END_SRC
 
 ** Prompt Template Management
@@ -560,116 +871,116 @@ Load prompt templates from =ai-integration-agy-template-directory= (one template
 When both are set, headings in =ai-integration-agy-template-file= take precedence on duplicate names.
 
 #+BEGIN_SRC emacs-lisp
-(defun ai-integration-agy--read-templates-from-directory (dir)
-  "Return an alist of (NAME . CONTENT) templates from files in DIR."
-  (when (and dir (file-directory-p dir))
-    (let ((files (directory-files dir t "\\.\\(?:org\\|txt\\)\\'"))
-          (templates nil))
-      (dolist (file files)
-        (when (file-regular-p file)
-          (let ((name (file-name-sans-extension (file-name-nondirectory file)))
-                (content (with-temp-buffer
-                           (insert-file-contents file)
-                           (buffer-string))))
-            (push (cons name content) templates))))
-      (nreverse templates))))
+  (defun ai-integration-agy--read-templates-from-directory (dir)
+    "Return an alist of (NAME . CONTENT) templates from files in DIR."
+    (when (and dir (file-directory-p dir))
+      (let ((files (directory-files dir t "\\.\\(?:org\\|txt\\)\\'"))
+            (templates nil))
+        (dolist (file files)
+          (when (file-regular-p file)
+            (let ((name (file-name-sans-extension (file-name-nondirectory file)))
+                  (content (with-temp-buffer
+                             (insert-file-contents file)
+                             (buffer-string))))
+              (push (cons name content) templates))))
+        (nreverse templates))))
 
-(defun ai-integration-agy--strip-leading-drawer (text)
-  "Remove a leading Org `:PROPERTIES: ... :END:' drawer from TEXT, if present."
-  (if (string-match
-       "\\`[ \t]*:PROPERTIES:[ \t]*\n\\(?:.*\n\\)*?[ \t]*:END:[ \t]*\n?"
-       text)
-      (substring text (match-end 0))
-    text))
+  (defun ai-integration-agy--strip-leading-drawer (text)
+    "Remove a leading Org `:PROPERTIES: ... :END:' drawer from TEXT, if present."
+    (if (string-match
+         "\\`[ \t]*:PROPERTIES:[ \t]*\n\\(?:.*\n\\)*?[ \t]*:END:[ \t]*\n?"
+         text)
+        (substring text (match-end 0))
+      text))
 
-(defun ai-integration-agy--read-templates-from-org-file (file)
-  "Return an alist of (NAME . CONTENT) templates from level-1 headings in FILE."
-  (when (and file (file-readable-p file))
-    (with-temp-buffer
-      (insert-file-contents file)
-      (delay-mode-hooks (org-mode))
-      (let ((templates nil))
-        (goto-char (point-min))
-        (while (re-search-forward "^\\* " nil t)
-          (goto-char (line-beginning-position))
-          (when (and (not (org-in-src-block-p))
-                     (= (org-outline-level) 1))
-            (let* ((name (org-get-heading t t t t))
-                   (end (save-excursion (org-end-of-subtree t t) (point)))
-                   (start (save-excursion (forward-line 1) (point)))
-                   (raw (if (< start end)
-                            (buffer-substring-no-properties start end)
-                          ""))
-                   (body (string-trim-left
-                          (ai-integration-agy--strip-leading-drawer raw)
-                          "[\r\n]+")))
-              (push (cons name body) templates)))
-          (forward-line 1))
-        (nreverse templates)))))
+  (defun ai-integration-agy--read-templates-from-org-file (file)
+    "Return an alist of (NAME . CONTENT) templates from level-1 headings in FILE."
+    (when (and file (file-readable-p file))
+      (with-temp-buffer
+        (insert-file-contents file)
+        (delay-mode-hooks (org-mode))
+        (let ((templates nil))
+          (goto-char (point-min))
+          (while (re-search-forward "^\\* " nil t)
+            (goto-char (line-beginning-position))
+            (when (and (not (org-in-src-block-p))
+                       (= (org-outline-level) 1))
+              (let* ((name (org-get-heading t t t t))
+                     (end (save-excursion (org-end-of-subtree t t) (point)))
+                     (start (save-excursion (forward-line 1) (point)))
+                     (raw (if (< start end)
+                              (buffer-substring-no-properties start end)
+                            ""))
+                     (body (string-trim-left
+                            (ai-integration-agy--strip-leading-drawer raw)
+                            "[\r\n]+")))
+                (push (cons name body) templates)))
+            (forward-line 1))
+          (nreverse templates)))))
 
-(defun ai-integration-agy-list-templates ()
-  "Return an alist of all configured `(NAME . CONTENT)' prompt templates."
-  (let ((from-dir (ai-integration-agy--read-templates-from-directory
-                   ai-integration-agy-template-directory))
-        (from-file (ai-integration-agy--read-templates-from-org-file
-                    ai-integration-agy-template-file))
-        (merged nil))
-    (dolist (entry (append from-dir from-file))
-      (setq merged (assoc-delete-all (car entry) merged))
-      (push entry merged))
-    (nreverse merged)))
+  (defun ai-integration-agy-list-templates ()
+    "Return an alist of all configured `(NAME . CONTENT)' prompt templates."
+    (let ((from-dir (ai-integration-agy--read-templates-from-directory
+                     ai-integration-agy-template-directory))
+          (from-file (ai-integration-agy--read-templates-from-org-file
+                      ai-integration-agy-template-file))
+          (merged nil))
+      (dolist (entry (append from-dir from-file))
+        (setq merged (assoc-delete-all (car entry) merged))
+        (push entry merged))
+      (nreverse merged)))
 
-(defun ai-integration-agy--prompt-template-name ()
-  "Prompt interactively for a configured template name via `completing-read'."
-  (let ((templates (ai-integration-agy-list-templates)))
-    (unless templates
-      (user-error "No templates configured; set `ai-integration-agy-template-directory' or `ai-integration-agy-template-file'"))
-    (completing-read "AI prompt template: " (mapcar #'car templates) nil t)))
+  (defun ai-integration-agy--prompt-template-name ()
+    "Prompt interactively for a configured template name via `completing-read'."
+    (let ((templates (ai-integration-agy-list-templates)))
+      (unless templates
+        (user-error "No templates configured; set `ai-integration-agy-template-directory' or `ai-integration-agy-template-file'"))
+      (completing-read "AI prompt template: " (mapcar #'car templates) nil t)))
 
-;;;###autoload
-(defun ai-integration-agy-insert-template (name)
-  "Insert prompt template NAME at point."
-  (interactive (list (ai-integration-agy--prompt-template-name)))
-  (let ((entry (assoc name (ai-integration-agy-list-templates))))
-    (unless entry
-      (user-error "Unknown AI prompt template: %s" name))
-    (insert (cdr entry))))
+  ;;;###autoload
+  (defun ai-integration-agy-insert-template (name)
+    "Insert prompt template NAME at point."
+    (interactive (list (ai-integration-agy--prompt-template-name)))
+    (let ((entry (assoc name (ai-integration-agy-list-templates))))
+      (unless entry
+        (user-error "Unknown AI prompt template: %s" name))
+      (insert (cdr entry))))
 
-;;;###autoload
-(defun ai-integration-agy-replace-input-with-template (name)
-  "Replace the `* Input' subtree body with prompt template NAME."
-  (interactive (list (ai-integration-agy--prompt-template-name)))
-  (let ((entry (assoc name (ai-integration-agy-list-templates))))
-    (unless entry
-      (user-error "Unknown AI prompt template: %s" name))
-    (unless (ai-integration-agy--goto-level1-heading
-             ai-integration-agy-input-heading)
-      (user-error "Cannot find top-level heading `* %s'"
-                  ai-integration-agy-input-heading))
-    (org-fold-show-subtree)
-    (let ((subtree-end (save-excursion (org-end-of-subtree t t) (point)))
-          (body-start (save-excursion (forward-line 1) (point))))
-      (delete-region body-start subtree-end)
-      (goto-char body-start)
-      (insert (cdr entry))
-      (unless (bolp)
-        (insert "\n")))))
+  ;;;###autoload
+  (defun ai-integration-agy-replace-input-with-template (name)
+    "Replace the `* Input' subtree body with prompt template NAME."
+    (interactive (list (ai-integration-agy--prompt-template-name)))
+    (let ((entry (assoc name (ai-integration-agy-list-templates))))
+      (unless entry
+        (user-error "Unknown AI prompt template: %s" name))
+      (unless (ai-integration-agy--goto-level1-heading
+               ai-integration-agy-input-heading)
+        (user-error "Cannot find top-level heading `* %s'"
+                    ai-integration-agy-input-heading))
+      (org-fold-show-subtree)
+      (let ((subtree-end (save-excursion (org-end-of-subtree t t) (point)))
+            (body-start (save-excursion (forward-line 1) (point))))
+        (delete-region body-start subtree-end)
+        (goto-char body-start)
+        (insert (cdr entry))
+        (unless (bolp)
+          (insert "\n")))))
 
-;;;###autoload
-(defun ai-integration-agy-insert-default-template ()
-  "Insert `ai-integration-agy-default-template' at point."
-  (interactive)
-  (unless ai-integration-agy-default-template
-    (user-error "No default template set (`ai-integration-agy-default-template' is nil)"))
-  (ai-integration-agy-insert-template ai-integration-agy-default-template))
+  ;;;###autoload
+  (defun ai-integration-agy-insert-default-template ()
+    "Insert `ai-integration-agy-default-template' at point."
+    (interactive)
+    (unless ai-integration-agy-default-template
+      (user-error "No default template set (`ai-integration-agy-default-template' is nil)"))
+    (ai-integration-agy-insert-template ai-integration-agy-default-template))
 
-(defun ai-integration-agy--maybe-apply-default-template ()
-  "Populate an empty `* Input' body with `ai-integration-agy-default-template'."
-  (when (and ai-integration-agy-default-template
-             (string-empty-p (string-trim (ai-integration-agy-extract-input))))
-    (when-let* ((entry (assoc ai-integration-agy-default-template
-                              (ai-integration-agy-list-templates))))
-      (ai-integration-agy-replace-input-with-template (car entry)))))
+  (defun ai-integration-agy--maybe-apply-default-template ()
+    "Populate an empty `* Input' body with `ai-integration-agy-default-template'."
+    (when (and ai-integration-agy-default-template
+               (string-empty-p (string-trim (ai-integration-agy-extract-input))))
+      (when-let* ((entry (assoc ai-integration-agy-default-template
+                                (ai-integration-agy-list-templates))))
+        (ai-integration-agy-replace-input-with-template (car entry)))))
 #+END_SRC
 
 ** Focus-Safe Server Teardown, Commit, and Abort
@@ -692,13 +1003,33 @@ Calling =(server-buffer-done buf)= directly with =server-raise-frame= bound to =
       (kill-buffer buf))))
 
 ;;;###autoload
+(defun ai-integration-agy-save-edit ()
+  "Persist the current staging buffer (including edits and templates) to disk.
+Writes to `ai-integration-agy--edit-file' under the cache `edits/' directory
+and clears the buffer's modified flag."
+  (interactive)
+  (let ((edit-file ai-integration-agy--edit-file))
+    (unless edit-file
+      (user-error "No persistent edit file associated with this buffer"))
+    (make-directory (file-name-directory edit-file) t)
+    (save-restriction
+      (widen)
+      (write-region (point-min) (point-max) edit-file nil 'silent))
+    (set-buffer-modified-p nil)
+    (when (called-interactively-p 'interactive)
+      (message "Saved agy edit to %s" edit-file))
+    edit-file))
+
+;;;###autoload
 (defun ai-integration-agy-commit ()
-  "Write the `* Input' subtree body to `agy''s temporary file and close the frame."
+  "Save the edit file, write `* Input' to `agy''s temp file, and close frame."
   (interactive)
   (let ((target (or ai-integration-agy--target-file
                     (ai-integration-agy--read-buffer-keyword "AI_INTEGRATION_TARGET"))))
     (unless target
       (user-error "No agy target file associated with this buffer"))
+    (when ai-integration-agy--edit-file
+      (ai-integration-agy-save-edit))
     (let ((input-text (ai-integration-agy-extract-input)))
       (write-region input-text nil target nil 'silent))
     (ai-integration-agy--finish-session)))
@@ -720,34 +1051,63 @@ Normal Org buffers and normal =emacsclient= invocations never run any =ai-integr
   :doc "Keymap active in `ai-integration-agy-edit-mode' buffers."
   "C-c C-]" #'ai-integration-agy-commit
   "<remap> <server-edit>" #'ai-integration-agy-commit
+  "<remap> <save-buffer>" #'ai-integration-agy-save-edit
   "C-c C-k" #'ai-integration-agy-abort
+  "C-c C-x i" #'ai-integration-agy-jump-to-input
+  "C-c C-x h" #'ai-integration-agy-jump-to-last-message
+  "C-c C-x j" #'ai-integration-agy-toggle-section
+  "C-c C-x n" #'ai-integration-agy-next-message-heading
+  "C-c C-x N" #'ai-integration-agy-previous-message-heading
   "C-c C-x t" #'ai-integration-agy-insert-template
   "C-c C-x T" #'ai-integration-agy-replace-input-with-template
-  "C-c C-x d" #'ai-integration-agy-insert-default-template
+  "C-c C-x k" #'ai-integration-agy-insert-default-template
   "C-c C-x w" #'my-utilities-set-fill-column-to-window-width)
 
 ;;;###autoload
 (define-minor-mode ai-integration-agy-edit-mode
-  "Minor mode providing commit, abort, and template commands for `agy' prompts."
+  "Minor mode for commit, save, navigation, and template commands in `agy'."
   :lighter " AgyEdit"
   :keymap ai-integration-agy-edit-mode-map
   :group 'ai-integration
   (if ai-integration-agy-edit-mode
-      (when ai-integration-agy-header-line
-        (setq-local header-line-format ai-integration-agy-header-line))
+      (progn
+        (when ai-integration-agy-header-line
+          (setq-local header-line-format ai-integration-agy-header-line))
+        (visual-line-mode 1)
+        (when (fboundp 'visual-wrap-prefix-mode)
+          (visual-wrap-prefix-mode 1)))
     (kill-local-variable 'header-line-format)))
+
+(defun ai-integration-agy--descriptive-buffer-name (cwd)
+  "Construct a descriptive buffer name using the project directory in CWD."
+  (let ((project (and cwd
+                      (not (string-empty-p cwd))
+                      (file-name-nondirectory (directory-file-name cwd)))))
+    (if (and project (not (string-empty-p project)))
+        (format "*agy:%s*" project)
+      "*agy-prompt*")))
 
 (defun ai-integration-agy--setup-buffer ()
   "Configure the current `ai-integration-agy-org-mode' staging buffer."
   (unless ai-integration-agy--initialized
     (let ((target (ai-integration-agy--read-buffer-keyword "AI_INTEGRATION_TARGET"))
-          (cwd (ai-integration-agy--read-buffer-keyword "AI_INTEGRATION_CWD")))
+          (cwd (ai-integration-agy--read-buffer-keyword "AI_INTEGRATION_CWD"))
+          (edit-file buffer-file-name))
       (setq-local ai-integration-agy--target-file target)
+      (setq-local ai-integration-agy--edit-file edit-file)
       (setq-local ai-integration-agy--cwd cwd)
       (setq-local ai-integration-agy--initialized t)
       (setq-local make-backup-files nil)
       (setq-local auto-save-default nil)
       (setq-local fill-column (ai-integration-agy--resolve-fill-column))
+      ;; Dissociate buffer from the persistent edits/ file (keeping it on disk)
+      ;; without triggering `set-visited-file-name' mode resets, and give the
+      ;; buffer a descriptive project-scoped name.
+      (when edit-file
+        (unlock-buffer)
+        (setq buffer-file-name nil
+              buffer-file-truename nil)
+        (rename-buffer (ai-integration-agy--descriptive-buffer-name cwd) t))
       (when (and cwd (file-directory-p cwd))
         (setq-local default-directory (file-name-as-directory cwd)))
       (ai-integration-agy-edit-mode 1)
@@ -764,6 +1124,20 @@ session setup, initial folding, optional default template insertion, and
 `ai-integration-agy-edit-mode'."
   :group 'ai-integration
   (ai-integration-agy--setup-buffer))
+
+;; Register `ai-integration-agy-org-mode' with `kirigami' when installed so
+;; `kirigami-toggle-fold' uses the `org-mode' backend in derived buffers.
+(with-eval-after-load 'kirigami
+  (when (boundp 'kirigami-fold-list)
+    (let ((org-entry (seq-find
+                      (lambda (entry)
+                        (and (listp (car entry))
+                             (memq 'org-mode (car entry))))
+                      kirigami-fold-list)))
+      (when (and org-entry
+                 (not (memq 'ai-integration-agy-org-mode (car org-entry))))
+        (setcar org-entry
+                (cons 'ai-integration-agy-org-mode (car org-entry)))))))
 
 ;;;###autoload
 (add-to-list 'auto-mode-alist
@@ -799,7 +1173,7 @@ session setup, initial folding, optional default template insertion, and
 Configure =agy= (=~/.gemini/antigravity-cli/settings.json= ="editor"= or =$VISUAL= / =$EDITOR=) to invoke this script.
 The script builds a private temporary =.org= staging file, runs =agent-org-documents= to populate the last assistant reply and draft text, constructs frame parameters via =build_frame_params= (including default =fill-column= 120), passes =+LINE= so point lands inside =* Input=, runs =emacsclient -c -nw=, and deletes the staging file on exit.
 
-#+BEGIN_SRC bash :tangle bin/agy-emacs-editor :shebang "#!/usr/bin/env bash" :tangle-mode (identity #o755) :comments link :padline yes
+#+BEGIN_SRC bash :tangle dist/bin/agy-emacs-editor :shebang "#!/usr/bin/env bash" :tangle-mode (identity #o755) :comments link :padline yes
 set -euo pipefail
 
 if [[ $# -lt 1 ]]; then
@@ -809,7 +1183,7 @@ fi
 
 TARGET_FILE="$1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 SESSION_CWD="$PWD"
 DEFAULT_FILL_COLUMN="${AI_INTEGRATION_FILL_COLUMN:-120}"
 
@@ -819,7 +1193,7 @@ run_python() {
     elif command -v uv >/dev/null 2>&1; then
         uv run --project "$PROJECT_ROOT" python -m agent_org_documents "$@"
     else
-        PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_org_documents "$@"
+        PYTHONPATH="$PROJECT_ROOT/dist/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_org_documents "$@"
     fi
 }
 
@@ -858,28 +1232,27 @@ build_frame_params() {
     printf '(%s)' "${pairs[*]}"
 }
 
-OLD_UMASK="$(umask)"
-umask 0077
-STAGING_FILE="$(mktemp "${TMPDIR:-/tmp}/ai-integration-agy-XXXXXX.org")"
-umask "$OLD_UMASK"
-
-EDITOR_STATUS=1
-cleanup() {
-    if [[ "$EDITOR_STATUS" -eq 0 ]]; then
-        rm -f "$STAGING_FILE"
-    else
-        echo "agy-emacs-editor: editor exited with status ${EDITOR_STATUS}; preserved staging file at ${STAGING_FILE}" >&2
+detect_session_key() {
+    if [[ -n "${AI_INTEGRATION_SESSION_KEY:-}" ]]; then
+        printf '%s' "$AI_INTEGRATION_SESSION_KEY"
+    elif [[ -n "${TMUX_PANE:-}" ]]; then
+        printf 'tmux:%s' "$TMUX_PANE"
+    elif tty_path="$(tty 2>/dev/null)" && [[ "$tty_path" == /* ]]; then
+        printf 'tty:%s' "$tty_path"
     fi
 }
-trap cleanup EXIT INT TERM
+
+SESSION_KEY="$(detect_session_key)"
 
 PREP_ARGS=(
     prepare-staging
     --target "$TARGET_FILE"
-    --output "$STAGING_FILE"
     --cwd "$SESSION_CWD"
-    --print-input-line
+    --print-edit-meta
 )
+if [[ -n "$SESSION_KEY" ]]; then
+    PREP_ARGS+=(--session-key "$SESSION_KEY")
+fi
 if [[ -n "${AI_INTEGRATION_TRANSCRIPT:-}" ]]; then
     PREP_ARGS+=(--transcript "$AI_INTEGRATION_TRANSCRIPT")
 fi
@@ -890,7 +1263,12 @@ if [[ -n "${AI_INTEGRATION_BRAIN_DIR:-}" ]]; then
     PREP_ARGS+=(--brain-dir "$AI_INTEGRATION_BRAIN_DIR")
 fi
 
-INPUT_LINE="$(run_python "${PREP_ARGS[@]}")"
+OLD_UMASK="$(umask)"
+umask 0077
+META_OUT="$(run_python "${PREP_ARGS[@]}")"
+umask "$OLD_UMASK"
+
+IFS=$'\t' read -r STAGING_FILE INPUT_LINE <<<"$META_OUT"
 
 FRAME_PARAMS="$(build_frame_params \
     "str:name=agy-editor" \
@@ -913,11 +1291,11 @@ exit "$EDITOR_STATUS"
 Invoke from =agy= =Stop= and =SessionStart= hooks in =hooks.json=.
 Updates the workspace-to-transcript cache and always prints ={}= to =stdout=.
 
-#+BEGIN_SRC bash :tangle bin/agy-hook-cache :shebang "#!/usr/bin/env bash" :tangle-mode (identity #o755) :comments link :padline yes
+#+BEGIN_SRC bash :tangle dist/bin/agy-hook-cache :shebang "#!/usr/bin/env bash" :tangle-mode (identity #o755) :comments link :padline yes
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 run_python() {
     if [[ -x "$PROJECT_ROOT/.venv/bin/python" ]]; then
@@ -925,13 +1303,18 @@ run_python() {
     elif command -v uv >/dev/null 2>&1; then
         uv run --project "$PROJECT_ROOT" python -m agent_org_documents "$@"
     else
-        PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_org_documents "$@"
+        PYTHONPATH="$PROJECT_ROOT/dist/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_org_documents "$@"
     fi
 }
 
 CACHE_ARGS=(cache-hook)
 if [[ -n "${AI_INTEGRATION_CACHE_DIR:-}" ]]; then
     CACHE_ARGS+=(--cache-dir "$AI_INTEGRATION_CACHE_DIR")
+fi
+if [[ -n "${AI_INTEGRATION_SESSION_KEY:-}" ]]; then
+    CACHE_ARGS+=(--session-key "$AI_INTEGRATION_SESSION_KEY")
+elif [[ -n "${TMUX_PANE:-}" ]]; then
+    CACHE_ARGS+=(--session-key "tmux:${TMUX_PANE}")
 fi
 
 if ! run_python "${CACHE_ARGS[@]}"; then
@@ -942,11 +1325,11 @@ fi
 ** StatusLine Cache Helper (=bin/agy-statusline-cache=)
 Pipe the =statusLine= JSON payload into this script to keep the workspace transcript cache fresh on every TUI redraw.
 
-#+BEGIN_SRC bash :tangle bin/agy-statusline-cache :shebang "#!/usr/bin/env bash" :tangle-mode (identity #o755) :comments link :padline yes
+#+BEGIN_SRC bash :tangle dist/bin/agy-statusline-cache :shebang "#!/usr/bin/env bash" :tangle-mode (identity #o755) :comments link :padline yes
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 run_python() {
     if [[ -x "$PROJECT_ROOT/.venv/bin/python" ]]; then
@@ -954,13 +1337,18 @@ run_python() {
     elif command -v uv >/dev/null 2>&1; then
         uv run --project "$PROJECT_ROOT" python -m agent_org_documents "$@"
     else
-        PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_org_documents "$@"
+        PYTHONPATH="$PROJECT_ROOT/dist/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_org_documents "$@"
     fi
 }
 
 CACHE_ARGS=(cache-statusline)
 if [[ -n "${AI_INTEGRATION_CACHE_DIR:-}" ]]; then
     CACHE_ARGS+=(--cache-dir "$AI_INTEGRATION_CACHE_DIR")
+fi
+if [[ -n "${AI_INTEGRATION_SESSION_KEY:-}" ]]; then
+    CACHE_ARGS+=(--session-key "$AI_INTEGRATION_SESSION_KEY")
+elif [[ -n "${TMUX_PANE:-}" ]]; then
+    CACHE_ARGS+=(--session-key "tmux:${TMUX_PANE}")
 fi
 
 run_python "${CACHE_ARGS[@]}" || true
@@ -994,3 +1382,20 @@ run_python "${CACHE_ARGS[@]}" || true
 - *Modular multi-target tangling*: General utilities (=my-utilities.el=) and the reusable frame dispatcher (=frame-param-handlers.el=) tangle to independent files with clean =provide= boundaries.
 - *Executable permissions via Org header args*: Shell scripts declare =:shebang= and =:tangle-mode (identity #o755)= declaratively rather than relying on manual =chmod= steps.
 - *Automated tangle and detangle testing*: The ERT suite verifies both tangling and =org-babel-detangle= round-trips programmatically.
+
+** Appendix: Emacs Tips and Ideas to Explore Later
+:PROPERTIES:
+:CATEGORY: emacs-tips
+:END:
+
+A running list of built-in Emacs 31 features and config patterns worth exploring together in a dedicated Emacs config session:
+
+- *=ibuffer=* (=C-x C-b= remap): Filter, group by project/VC root (=ibuffer-vc= / =ibuffer-project=), mark, save, and batch-kill buffers instead of vanilla =list-buffers=.
+- *=visual-wrap-prefix-mode=* (built-in Emacs 30+): Indents wrapped continuation lines cleanly under Org list bullets and prose prefixes alongside =visual-line-mode=.
+- *=defvar-keymap=* and =<remap>=: Remapping commands (=<remap> <save-buffer>=, =<remap> <server-edit>=) adapts automatically to whatever keys you bind globally instead of hardcoding chords.
+- *=server-buffer-done= vs =server-edit=*: Understanding how Emacs server tracks client buffers vs frames, avoiding GUI frame-stealing when closing TTY =emacsclient= sessions.
+- *Derived major modes vs global hooks*: Using =define-derived-mode= + =auto-mode-alist= for scoped behavior without running hooks on unrelated files, and bridging third-party packages like =kirigami-fold-list= that match literal mode lists instead of =derived-mode-p=.
+- *=org-startup-folded= vs =org-hide-drawer-startup=*: Why ='showeverything= silently disables drawer folding and =:VISIBILITY:= properties globally.
+- *=setopt=* and built-in =use-package= (=:custom=, =:mode=, =:bind=): Triggering custom setters cleanly and keeping startup lazy.
+- *=repeat-mode=* (built-in): Chaining repeated navigation commands (such as stepping through =* Last Agent Message= subheadings) with a single final keystroke.
+- *=ediff= / =smerge= / =diff-hl= / =project.el=*: Built-in project switching and diff workflows that pair with =default-directory= scoping.

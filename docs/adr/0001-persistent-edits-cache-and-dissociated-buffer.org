@@ -1,0 +1,24 @@
+#+TITLE: 0001: Persistent Cache Edits Directory and Dissociated Staging Buffer
+#+AUTHOR: chrstfer
+#+DATE: 2026-11-23
+#+PROPERTY: TYPE adr
+#+PROPERTY: STATUS accepted
+#+PROPERTY: CATEGORY architecture
+#+PROPERTY: SUBCATEGORY storage
+#+OPTIONS: toc:nil num:nil
+
+* Context
+Editing =agy='s temporary =.txt= file in place risks leaking the assistant's last message into the user prompt on abort or crash.
+Creating ephemeral =/tmp/= staging files deleted via shell =trap= also caused draft loss when Emacs reloaded mid-edit, while =emacsclient --eval= returns immediately without blocking.
+
+* Decision
+Generate staging =.org= files with descriptive names (=ai-integration-agy-<project>-<timestamp>-<conv8>.org=, mode =0600=) inside =${XDG_CACHE_HOME:-~/.cache}/ai-integration/agy/edits/=.
+Launch =emacsclient -c -nw +LINE <edit-file>= so =emacsclient= blocks synchronously on the server buffer object.
+During buffer setup, record the path in buffer-local =ai-integration-agy--edit-file=, unlock and clear =buffer-file-name= / =buffer-file-truename= (avoiding =set-visited-file-name='s =fundamental-mode= reset), rename the buffer to =*agy:<project>*=, and remap =C-x C-s= (=save-buffer=) to =ai-integration-agy-save-edit=.
+Both =C-x C-s= and =ai-integration-agy-commit= write the full buffer back to the persistent =edits/= file, while =dist/bin/agy-emacs-editor= never deletes =edits/= files or =agy='s =.txt= target file.
+
+* Consequences
+- Every prompt edit gets crash-safe persistence and searchable Org history under =~/.cache/ai-integration/agy/edits/=.
+- =emacsclient= blocks reliably without keeping lockfiles or triggering =fundamental-mode= resets.
+- Aborting or killing the buffer leaves =agy='s =.txt= prompt file untouched.
+- Cache directory growth requires an explicit retention policy if edit volume becomes large.
