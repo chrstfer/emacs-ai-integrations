@@ -6,7 +6,7 @@
 :UPDATED: 2026-11-23
 :END:
 
-This workspace develops the =my-ai-integration= Emacs package, its Python 3.14 helper module, and shell wrapper scripts.
+This workspace develops the =my-ai-integration= Emacs package, its =agent-org-documents= Python 3.14 package, and shell wrapper scripts.
 The workspace has a local Git repository initialized on branch =main=.
 The =afw= CLI binary is broken, so manual directory management replaces automated CLI initialization.
 

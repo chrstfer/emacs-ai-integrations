@@ -7,11 +7,11 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 run_python() {
     if [[ -x "$PROJECT_ROOT/.venv/bin/python" ]]; then
-        "$PROJECT_ROOT/.venv/bin/python" -m my_ai_integration "$@"
+        "$PROJECT_ROOT/.venv/bin/python" -m agent_org_documents "$@"
     elif command -v uv >/dev/null 2>&1; then
-        uv run --project "$PROJECT_ROOT" python -m my_ai_integration "$@"
+        uv run --project "$PROJECT_ROOT" python -m agent_org_documents "$@"
     else
-        PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m my_ai_integration "$@"
+        PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_org_documents "$@"
     fi
 }
 

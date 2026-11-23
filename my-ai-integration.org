@@ -13,7 +13,7 @@ This literate Org-mode document tangles to the Emacs Lisp package (=my-ai-integr
 
 Every code block enables =:comments link= so edits made in tangled files round-trip cleanly via =org-babel-detangle=.
 
-The companion Python 3.14 package handles transcript resolution, cache updates, and zero-dependency Markdown-to-Org transformation.
+The companion Python 3.14 package (=agent-org-documents=, under =src/agent_org_documents/=) handles transcript resolution, cache updates, and zero-dependency Markdown-to-Org transformation.
 
 ** Tangled Artifacts
 | Target File                | Purpose                                                              |
@@ -299,11 +299,11 @@ SESSION_CWD="$PWD"
 
 run_python() {
     if [[ -x "$PROJECT_ROOT/.venv/bin/python" ]]; then
-        "$PROJECT_ROOT/.venv/bin/python" -m my_ai_integration "$@"
+        "$PROJECT_ROOT/.venv/bin/python" -m agent_org_documents "$@"
     elif command -v uv >/dev/null 2>&1; then
-        uv run --project "$PROJECT_ROOT" python -m my_ai_integration "$@"
+        uv run --project "$PROJECT_ROOT" python -m agent_org_documents "$@"
     else
-        PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m my_ai_integration "$@"
+        PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_org_documents "$@"
     fi
 }
 
@@ -362,11 +362,11 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 run_python() {
     if [[ -x "$PROJECT_ROOT/.venv/bin/python" ]]; then
-        "$PROJECT_ROOT/.venv/bin/python" -m my_ai_integration "$@"
+        "$PROJECT_ROOT/.venv/bin/python" -m agent_org_documents "$@"
     elif command -v uv >/dev/null 2>&1; then
-        uv run --project "$PROJECT_ROOT" python -m my_ai_integration "$@"
+        uv run --project "$PROJECT_ROOT" python -m agent_org_documents "$@"
     else
-        PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m my_ai_integration "$@"
+        PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_org_documents "$@"
     fi
 }
 
@@ -392,11 +392,11 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 run_python() {
     if [[ -x "$PROJECT_ROOT/.venv/bin/python" ]]; then
-        "$PROJECT_ROOT/.venv/bin/python" -m my_ai_integration "$@"
+        "$PROJECT_ROOT/.venv/bin/python" -m agent_org_documents "$@"
     elif command -v uv >/dev/null 2>&1; then
-        uv run --project "$PROJECT_ROOT" python -m my_ai_integration "$@"
+        uv run --project "$PROJECT_ROOT" python -m agent_org_documents "$@"
     else
-        PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m my_ai_integration "$@"
+        PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_org_documents "$@"
     fi
 }
 

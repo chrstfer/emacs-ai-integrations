@@ -23,12 +23,12 @@ The authoritative =.org= file (or module set) that tangles into source artifacts
 
 The executable script invoked by =agy= on =Ctrl+g= that prepares context via the Python module and invokes =emacsclient -c -nw=.
 
-** Markdown-to-Org Transformer
+** Markdown-to-Org Transformer (=agent-org-documents=)
 :PROPERTIES:
 :CATEGORY: component
 :END:
 
-The zero-dependency Python 3.14 package that extracts the latest assistant message and transforms its Markdown into structured Org-mode text.
+The zero-dependency Python 3.14 package (=src/agent_org_documents/=) that extracts the latest assistant message and transforms its Markdown into structured Org-mode text.
 
 ** Staging Buffer
 :PROPERTIES:

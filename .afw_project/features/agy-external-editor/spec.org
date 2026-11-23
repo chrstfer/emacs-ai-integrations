@@ -6,13 +6,13 @@
 :PROPERTIES:
 :ID: feat-agy-external-editor
 :PACKAGE: my-ai-integration
-:PYTHON_PACKAGE: my_ai_integration
+:PYTHON_PACKAGE: agent-org-documents
 :CREATED: 2026-11-23
 :END:
 
 Integrate the Antigravity CLI (=agy=) =Ctrl+g= external editor invocation with GNU Emacs.
 Maintain the Emacs Lisp package and shell wrapper scripts in literate Org-mode (=my-ai-integration.org=) with =org-babel-detangle= support.
-Maintain the Markdown-to-Org transformation and transcript helper as a zero-dependency Python 3.14 package under =src/my_ai_integration/=.
+Maintain the Markdown-to-Org transformation and transcript helper as the zero-dependency Python 3.14 package =agent-org-documents= under =src/agent_org_documents/=.
 
 * Requirements
 
@@ -37,7 +37,7 @@ Maintain the Markdown-to-Org transformation and transcript helper as a zero-depe
    - Do not disturb unrelated =server-clients= or raise any GUI Emacs frame.
 8. Do not shadow =C-c C-c= in =org-mode=.
 
-** Python 3.14 Module (=src/my_ai_integration/=)
+** Python 3.14 Module (=src/agent_org_documents/=)
 :PROPERTIES:
 :RUNTIME_DEPS: none
 :PYTHON: >=3.14

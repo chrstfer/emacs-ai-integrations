@@ -2,12 +2,12 @@
 
 from typing import TYPE_CHECKING
 
-from my_ai_integration.markdown_to_org import ConvertOptions, markdown_to_org
+from agent_org_documents.markdown_to_org import ConvertOptions, markdown_to_org
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from my_ai_integration.transcript import AssistantMessage
+    from agent_org_documents.transcript import AssistantMessage
 
 
 def _build_property_drawer(message: AssistantMessage | None) -> list[str]:

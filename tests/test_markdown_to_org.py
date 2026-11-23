@@ -1,6 +1,6 @@
 """Unit tests for the pure-Python Markdown-to-Org converter."""
 
-from my_ai_integration.markdown_to_org import ConvertOptions, markdown_to_org
+from agent_org_documents.markdown_to_org import ConvertOptions, markdown_to_org
 
 
 def test_heading_level_shift() -> None:

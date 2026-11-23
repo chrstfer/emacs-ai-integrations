@@ -5,9 +5,9 @@ import json
 import sys
 from typing import TYPE_CHECKING
 
-from my_ai_integration.cli import main
-from my_ai_integration.staging import render_staging_org
-from my_ai_integration.transcript import AssistantMessage
+from agent_org_documents.cli import main
+from agent_org_documents.staging import render_staging_org
+from agent_org_documents.transcript import AssistantMessage
 
 if TYPE_CHECKING:
     from pathlib import Path

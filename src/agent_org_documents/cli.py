@@ -1,4 +1,4 @@
-"""CLI entry points for my-ai-integration Python helpers."""
+"""CLI entry points for agent-org-documents Python helpers."""
 
 import argparse
 import json
@@ -6,9 +6,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from my_ai_integration.markdown_to_org import ConvertOptions, markdown_to_org
-from my_ai_integration.staging import render_staging_org
-from my_ai_integration.transcript import (
+from agent_org_documents.markdown_to_org import ConvertOptions, markdown_to_org
+from agent_org_documents.staging import render_staging_org
+from agent_org_documents.transcript import (
     extract_last_assistant_message,
     resolve_transcript_path,
     update_cache_from_payload,
@@ -90,7 +90,7 @@ def _cmd_convert_md(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     """Create the top-level argument parser."""
     parser = argparse.ArgumentParser(
-        prog="my-ai-integration-agy",
+        prog="agent-org-documents",
         description="Helpers for Antigravity CLI Emacs external editor integration.",
     )
     sub = parser.add_subparsers(dest="command", required=True)

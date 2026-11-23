@@ -3,14 +3,14 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "my-ai-integration"
+name = "agent-org-documents"
 version = "0.1.0"
 description = "Transcript helper and Markdown-to-Org transformer for Emacs AI tool integrations."
 requires-python = ">=3.14"
 dependencies = []
 
 [project.scripts]
-my-ai-integration-agy = "my_ai_integration.cli:main"
+agent-org-documents = "agent_org_documents.cli:main"
 
 [dependency-groups]
 dev = [
@@ -20,7 +20,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/my_ai_integration"]
+packages = ["src/agent_org_documents"]
 
 [tool.ruff]
 target-version = "py314"

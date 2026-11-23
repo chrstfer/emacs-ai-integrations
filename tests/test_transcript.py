@@ -4,7 +4,7 @@ import json
 import os
 from typing import TYPE_CHECKING
 
-from my_ai_integration.transcript import (
+from agent_org_documents.transcript import (
     extract_conversation_id,
     extract_last_assistant_message,
     resolve_transcript_path,
