@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# [[file:../my-ai-integration.org::*External Editor Wrapper (=bin/agy-emacs-editor=)][External Editor Wrapper (=bin/agy-emacs-editor=):1]]
+set -euo pipefail
+
+if [[ $# -lt 1 ]]; then
+    echo "Usage: agy-emacs-editor <temp-file>" >&2
+    exit 2
+fi
+
+TARGET_FILE="$1"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+SESSION_CWD="$PWD"
+
+run_python() {
+    if [[ -x "$PROJECT_ROOT/.venv/bin/python" ]]; then
+        "$PROJECT_ROOT/.venv/bin/python" -m my_ai_integration "$@"
+    elif command -v uv >/dev/null 2>&1; then
+        uv run --project "$PROJECT_ROOT" python -m my_ai_integration "$@"
+    else
+        PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m my_ai_integration "$@"
+    fi
+}
+
+elisp_escape() {
+    local val="$1"
+    val="${val//\\/\\\\}"
+    val="${val//\"/\\\"}"
+    printf '%s' "$val"
+}
+
+OLD_UMASK="$(umask)"
+umask 0077
+STAGING_FILE="$(mktemp "${TMPDIR:-/tmp}/my-ai-integration-agy-XXXXXX.org")"
+umask "$OLD_UMASK"
+
+cleanup() {
+    rm -f "$STAGING_FILE"
+}
+trap cleanup EXIT INT TERM
+
+PREP_ARGS=(
+    prepare-staging
+    --target "$TARGET_FILE"
+    --output "$STAGING_FILE"
+    --cwd "$SESSION_CWD"
+)
+if [[ -n "${MY_AI_INTEGRATION_TRANSCRIPT:-}" ]]; then
+    PREP_ARGS+=(--transcript "$MY_AI_INTEGRATION_TRANSCRIPT")
+fi
+if [[ -n "${MY_AI_INTEGRATION_CACHE_DIR:-}" ]]; then
+    PREP_ARGS+=(--cache-dir "$MY_AI_INTEGRATION_CACHE_DIR")
+fi
+if [[ -n "${MY_AI_INTEGRATION_BRAIN_DIR:-}" ]]; then
+    PREP_ARGS+=(--brain-dir "$MY_AI_INTEGRATION_BRAIN_DIR")
+fi
+
+run_python "${PREP_ARGS[@]}"
+
+ESC_TARGET="$(elisp_escape "$TARGET_FILE")"
+ESC_CWD="$(elisp_escape "$SESSION_CWD")"
+FRAME_PARAMS="((name . \"agy-editor\") (my-ai-integration-agy . t) (my-ai-integration-agy-target . \"${ESC_TARGET}\") (my-ai-integration-agy-cwd . \"${ESC_CWD}\"))"
+
+"${EMACSCLIENT:-emacsclient}" -c -nw -F "$FRAME_PARAMS" "$STAGING_FILE"
+# External Editor Wrapper (=bin/agy-emacs-editor=):1 ends here

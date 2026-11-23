@@ -1,0 +1,73 @@
+#+TITLE: Feature Specification: Antigravity CLI External Editor Integration
+#+PROPERTY: STATUS active
+#+PROPERTY: SLUG agy-external-editor
+
+* Overview
+:PROPERTIES:
+:ID: feat-agy-external-editor
+:PACKAGE: my-ai-integration
+:PYTHON_PACKAGE: my_ai_integration
+:CREATED: 2026-11-23
+:END:
+
+Integrate the Antigravity CLI (=agy=) =Ctrl+g= external editor invocation with GNU Emacs.
+Maintain the Emacs Lisp package and shell wrapper scripts in literate Org-mode (=my-ai-integration.org=) with =org-babel-detangle= support.
+Maintain the Markdown-to-Org transformation and transcript helper as a zero-dependency Python 3.14 package under =src/my_ai_integration/=.
+
+* Requirements
+
+** Emacs Package (=my-ai-integration.el=)
+:PROPERTIES:
+:TANGLE_TARGET: my-ai-integration.el
+:END:
+
+1. Define =my-ai-integration-agy-edit-mode= as a buffer-local minor mode layered over =org-mode=.
+2. Activate automatically when Emacs visits an =agy= staging =.org= buffer.
+3. Set buffer-local =default-directory= to the working directory of the invoking =agy= client.
+4. Disable backup files and auto-save files for the temporary staging buffer.
+5. Position point inside the =* Input= heading body and reveal the subtree.
+6. Provide =my-ai-integration-agy-commit= bound to =C-c C-]= and =[remap server-edit]= (=C-x #=).
+   - Extract the verbatim body of the top-level =* Input= subtree (excluding the =* Input= heading line itself).
+   - Write that body to the =agy= target =.txt= file.
+   - Finish the server client via =(server-buffer-done (current-buffer))= with =server-raise-frame= bound to =nil=.
+   - Do not raise any remaining GUI Emacs frame in the desktop environment.
+7. Provide =my-ai-integration-agy-abort= bound to =C-c C-k=.
+   - Leave the =agy= target =.txt= file untouched.
+   - Finish the server client via =(server-buffer-done (current-buffer))= with =server-raise-frame= bound to =nil=.
+   - Do not disturb unrelated =server-clients= or raise any GUI Emacs frame.
+8. Do not shadow =C-c C-c= in =org-mode=.
+
+** Python 3.14 Module (=src/my_ai_integration/=)
+:PROPERTIES:
+:RUNTIME_DEPS: none
+:PYTHON: >=3.14
+:END:
+
+1. Extract the latest visible assistant message from =transcript_full.jsonl= (last entry with =source="MODEL"=, =type="PLANNER_RESPONSE"=, and non-empty string =content=).
+2. Read and write workspace-keyed transcript caches updated by =agy= =Stop= hooks or =statusLine= scripts, falling back to scanning =~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript_full.jsonl=.
+3. Transform Markdown assistant messages into structured Org-mode without third-party runtime dependencies:
+   - Shift headings (=#[#...]=) down by 1 level so they nest under =* Last Agent Message=.
+   - Convert fenced code blocks (triple backticks or tildes, any length >= 3) to =#+begin_src <lang>= / =#+end_src=, comma-escaping lines starting with =*= or =#+= (or existing leading commas before them).
+   - Convert Markdown links =[text](url)= to Org links =[[resource-path][text]]=, normalizing =file:///path= (with optional =#L<n>= line anchors) to =file:/path= (and =file:/path::<n>=).
+   - Convert =**bold**= to =*bold*=, =*italic*= and boundary-safe =_italic_= to =/italic/=, =~~strike~~= to =+strike+=, and paired backticks (`code`) to paired equals (=code=).
+   - Convert GFM tables to Org tables (=|---+---|= separator rows), blockquotes (=>=) to =#+begin_quote=, horizontal rules (=---=) to =-----=, and task lists (=- [ ]= / =- [x]=) to =- [ ]= / =- [X]=.
+   - Convert list items (both unordered and ordered) starting with a bold lead-in and colon (e.g. =- **Term**: desc= or =1. **Term:** desc=) into un-bolded Org description syntax (=- Term :: desc= or =1. Term :: desc=).
+4. Populate a =:PROPERTIES:= drawer directly under =* Last Agent Message= with transcript metadata (=CONVERSATION_ID=, =STEP_INDEX=, =MODEL=, =CREATED_AT=, =STATUS=, =INPUT_TOKENS=, =CACHE_READ_TOKENS=, =OUTPUT_TOKENS=, =TRANSCRIPT_PATH=).
+5. Emit the staging =.org= buffer with =#+MY_AI_INTEGRATION_TARGET:= and =#+MY_AI_INTEGRATION_CWD:= keywords, =* Last Agent Message=, and sibling =* Input= seeded with the existing =agy= temporary =.txt= contents.
+
+** Shell Wrappers & Hooks
+:PROPERTIES:
+:TANGLE_SOURCE: my-ai-integration.org
+:END:
+
+1. =bin/agy-emacs-editor=: Invoked by =agy= on =Ctrl+g= with the target =.txt= file path. Creates a private staging =.org= file (mode 600), calls the Python module via the local =.venv= to populate it, runs =emacsclient -c -nw -F ...=, and deletes the staging file on exit.
+2. =bin/agy-hook-cache=: Invoked by =agy= =Stop= / =SessionStart= hooks via =hooks.json=. Reads camelCase hook JSON on =stdin=, updates the workspace cache via Python, and outputs ={}=.
+3. =bin/agy-statusline-cache=: Helper callable from a custom =statusLine= script. Reads snake_case JSON on =stdin= and updates the workspace cache.
+
+* Acceptance Criteria
+
+- [X] =uv run pytest= passes with full unit coverage of Markdown-to-Org rules, transcript extraction, cache resolution, and staging generation.
+- [X] =uv run ruff check=, =uv run ruff format --check=, and =uv run mypy src tests= pass with zero errors.
+- [X] =emacs --batch= tangles =my-ai-integration.org= cleanly and byte-compiles =my-ai-integration.el= with zero warnings.
+- [X] =emacs --batch= passes ERT tests for staging setup, =default-directory=, =* Input= extraction, commit, abort, focus-safe teardown, and =org-babel-detangle= round-trip.
+- [X] End-to-end shell wrapper test validates =agy= target file round-trip and staging cleanup.

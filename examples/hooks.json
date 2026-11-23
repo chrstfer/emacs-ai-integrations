@@ -1,0 +1,18 @@
+{
+  "my-ai-integration-transcript-cache": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "/home/chrstfer/devel/one-off-sessions/agy-editor-emacs-integration/bin/agy-hook-cache",
+        "timeout": 5
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "/home/chrstfer/devel/one-off-sessions/agy-editor-emacs-integration/bin/agy-hook-cache",
+        "timeout": 5
+      }
+    ]
+  }
+}

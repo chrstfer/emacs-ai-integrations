@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# [[file:../my-ai-integration.org::*Antigravity Lifecycle Hook Cache Updater (=bin/agy-hook-cache=)][Antigravity Lifecycle Hook Cache Updater (=bin/agy-hook-cache=):1]]
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+run_python() {
+    if [[ -x "$PROJECT_ROOT/.venv/bin/python" ]]; then
+        "$PROJECT_ROOT/.venv/bin/python" -m my_ai_integration "$@"
+    elif command -v uv >/dev/null 2>&1; then
+        uv run --project "$PROJECT_ROOT" python -m my_ai_integration "$@"
+    else
+        PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m my_ai_integration "$@"
+    fi
+}
+
+CACHE_ARGS=(cache-hook)
+if [[ -n "${MY_AI_INTEGRATION_CACHE_DIR:-}" ]]; then
+    CACHE_ARGS+=(--cache-dir "$MY_AI_INTEGRATION_CACHE_DIR")
+fi
+
+if ! run_python "${CACHE_ARGS[@]}"; then
+    printf '{}\n'
+fi
+# Antigravity Lifecycle Hook Cache Updater (=bin/agy-hook-cache=):1 ends here

@@ -1,0 +1,52 @@
+#+TITLE: Project Glossary
+
+* Domain Terms
+
+** =my-ai-integration=
+:PROPERTIES:
+:CATEGORY: package
+:END:
+
+The Emacs Lisp package housing integrations for Antigravity CLI (=agy=) and future AI tools.
+
+** Literate Org Source
+:PROPERTIES:
+:CATEGORY: architecture
+:END:
+
+The authoritative =.org= file (or module set) that tangles into source artifacts and accepts edits back via =org-babel-detangle=.
+
+** Editor Wrapper Script
+:PROPERTIES:
+:CATEGORY: component
+:END:
+
+The executable script invoked by =agy= on =Ctrl+g= that prepares context via the Python module and invokes =emacsclient -c -nw=.
+
+** Markdown-to-Org Transformer
+:PROPERTIES:
+:CATEGORY: component
+:END:
+
+The zero-dependency Python 3.14 package that extracts the latest assistant message and transforms its Markdown into structured Org-mode text.
+
+** Staging Buffer
+:PROPERTIES:
+:CATEGORY: component
+:END:
+
+The temporary Org-mode buffer shown in Emacs containing the last assistant message heading and the editable =Input= heading.
+
+** Target Temp File
+:PROPERTIES:
+:CATEGORY: component
+:END:
+
+The temporary =.txt= file created by =agy= whose final contents populate the CLI prompt box after the editor exits.
+
+** Transcript Cache
+:PROPERTIES:
+:CATEGORY: component
+:END:
+
+A lightweight local cache updated by =agy= hooks or =statusLine= so the wrapper script locates the active session transcript fast.

@@ -1,0 +1,42 @@
+#+TITLE: Project Context
+
+* Workspace Environment
+:PROPERTIES:
+:AFW_ROOT: /home/chrstfer/devel/one-off-sessions/agy-editor-emacs-integration
+:UPDATED: 2026-11-23
+:END:
+
+This workspace develops the =my-ai-integration= Emacs package, its Python 3.14 helper module, and shell wrapper scripts.
+The workspace has a local Git repository initialized on branch =main=.
+The =afw= CLI binary is broken, so manual directory management replaces automated CLI initialization.
+
+* Installed Toolchain
+:PROPERTIES:
+:CATEGORY: environment
+:END:
+
+| Tool        | Version / Path   |
+|-------------+------------------|
+| Emacs       | GNU Emacs 31.1   |
+| emacsclient | 31.1             |
+| jq          | 1.8.2            |
+| Python      | 3.14.10          |
+| uv          | 0.12.19          |
+| Git         | 2.56.1           |
+| pandoc      | /usr/bin/pandoc  |
+
+* Antigravity CLI (=agy=) Facts
+:PROPERTIES:
+:CATEGORY: external-runtime
+:END:
+
+- Configuration lives in =~/.gemini/antigravity-cli/settings.json=.
+- Pressing =Ctrl+g= launches the configured =editor= command (or =$VISUAL= / =$EDITOR=) on a temporary =.txt= file.
+- The temporary =.txt= file contains only the current user input draft.
+- Session transcripts live at =~/.gemini/antigravity-cli/brain/<conversation-id>/.system_generated/logs/transcript.jsonl= and =transcript_full.jsonl=.
+- =transcript.jsonl= truncates long fields and marks them in =truncated_fields=.
+- =transcript_full.jsonl= retains full untruncated step payloads.
+- Verified schema: visible assistant responses appear in =transcript_full.jsonl= as JSON lines with ="source": "MODEL"=, ="type": "PLANNER_RESPONSE"=, and a non-empty string ="content"= field.
+- Lifecycle hooks in =hooks.json= receive camelCase JSON on =stdin= containing =conversationId=, =transcriptPath=, =workspacePaths=, and =cwd=.
+- The =Stop= hook runs when an agent turn completes and control returns to the user.
+- The =statusLine= script receives snake_case JSON telemetry on =stdin=, including workspace context and =transcript_path=.
