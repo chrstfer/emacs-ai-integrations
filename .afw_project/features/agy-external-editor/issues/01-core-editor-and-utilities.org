@@ -3,10 +3,10 @@
 * Core =ai-integration=, =frame-param-handlers=, and =my-utilities=
 :PROPERTIES:
 :ID: agy-ed-01
+:FEATURE_SLUG: agy-external-editor
 :TYPE: task
 :STATUS: done
-:DEPENDS_ON: none
-:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration.el, dist/lisp/frame-param-handlers.el, dist/lisp/my-utilities.el, bin/
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration.el, dist/lisp/frame-param-handlers.el, dist/lisp/my-utilities.el, dist/bin/
 :END:
 
 Implement derived major mode =ai-integration-agy-org-mode=, minor mode =ai-integration-agy-edit-mode=, focus-safe teardown, template management, heading-level reduction on commit, =frame-param-handlers.el=, =my-utilities.el=, and shell wrappers under =dist/bin/=.

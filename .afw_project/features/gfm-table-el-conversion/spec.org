@@ -37,14 +37,14 @@ Emacs =table.el= (and Org-mode =org-element= =:type 'table.el=) expects closed A
 
 | Feature Slug              | ID           | Single Feature Scope                                              | Depends On   |
 |---------------------------+--------------+-------------------------------------------------------------------+--------------|
-| =gfm-table-el-conversion= | =gfm-tbl-01= | =table.el= grid renderer and =ConvertOptions.table_format= switch | none         |
-| =gfm-table-el-conversion= | =gfm-tbl-02= | Width-aware multi-line cell wrapping for =table.el= rows          | =gfm-tbl-01= |
-| =gfm-table-el-conversion= | =gfm-tbl-03= | Staging default, CLI flag, literate sync, and Emacs verification  | =gfm-tbl-02= |
-| =gfm-table-el-conversion= | =gfm-tbl-04= | Overflowing Org link footnote extraction (=[fn:N]=)               | =gfm-tbl-02= |
-| =gfm-table-el-conversion= | =gfm-tbl-05= | Wrapper =min(tput cols - 4, fill_column)= fallback =100= seam     | =gfm-tbl-03= |
+| =gfm-table-el-conversion= | =gfm-tbl-01= | =table.el= grid renderer and =ConvertOptions.table_format= switch | none                     |
+| =gfm-table-el-conversion= | =gfm-tbl-02= | Width-aware multi-line cell wrapping for =table.el= rows          | =gfm-tbl-01=             |
+| =gfm-table-el-conversion= | =gfm-tbl-04= | Overflowing Org link footnote extraction (=[fn:tbl-N]=)           | =gfm-tbl-02=             |
+| =gfm-table-el-conversion= | =gfm-tbl-03= | Staging default, CLI flag, literate sync, and Emacs verification  | =gfm-tbl-02=, =gfm-tbl-04= |
+| =gfm-table-el-conversion= | =gfm-tbl-05= | Wrapper =min(tput cols - 4, fill_column)= fallback =100= seam     | =gfm-tbl-03=             |
 
 * Acceptance Criteria
 
-- [ ] =uv run ruff check src tests=, =uv run mypy src tests=, and =uv run pytest= pass.
+- [ ] =uv run ruff check dist/src tests=, =uv run mypy dist/src tests=, and =uv run pytest= pass.
 - [ ] =emacs --batch= confirms =org-element-at-point= recognizes emitted tables as =table.el= type and =table-recognize= parses them cleanly.
 - [ ] =agent-doc-transforms.org= tangles and detangles cleanly.

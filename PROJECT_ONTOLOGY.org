@@ -1,0 +1,22 @@
+#+TITLE: Project Ontology
+#+AUTHOR: chrstfer
+#+DATE: 2026-11-23
+#+PROPERTY: TYPE ontology
+#+PROPERTY: STATUS canonical
+#+OPTIONS: toc:2 num:nil
+
+* Purpose
+:PROPERTIES:
+:CONTEXT: [[file:CONTEXT.org][Project Context]]
+:GLOSSARY: [[file:GLOSSARY.org][Domain Glossary]]
+:END:
+
+This document defines the canonical conceptual entities and relationships of this project.
+Align all new documentation, code comments, schemas, and symbol names with these terms.
+
+* Core Entities
+
+- *turn* :: A single external-editor interaction cycle (previously called an "edit session") pairing the last agent message with the user's composed input. Unify documentation, comments, database tables, and symbol names behind =turn=.
+- *session* :: An ordered or branching sequence of related =turn= records belonging to one agent conversation (identified by a harness session or conversation ID).
+- *harness* :: An external AI tool or CLI (such as Antigravity CLI =agy=) that invokes the editor for a =turn= and owns transcript state.
+- *inference provider* :: A pluggable backend conforming to the cross-language inference contract (Python protocol + Emacs =ai-integration-inference-provider.el=) supplying synchronous or asynchronous in-editor or pipeline LLM inference.

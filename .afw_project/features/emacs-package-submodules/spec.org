@@ -58,25 +58,35 @@ For complex subpackages, use this canonical Org subtree layout inside =ai-integr
 
 * Target Subpackage Architecture (=dist/lisp/ai-integration/=)
 
-| Subpackage File               | Single Responsibility                                                               | Depends On                       |
-|-------------------------------+-------------------------------------------------------------------------------------+----------------------------------|
-| =ai-integration-core.el=      | Generic harness contract, buffer setup, dissociation, focus-safe teardown, folding. | =org=, =server=, =frame-param-handlers= |
-| =ai-integration-edit.el=      | Commit, abort, =save-edit=, =org-edit-special= bridge, session cut/push/pop stack.  | =ai-integration-core=            |
-| =ai-integration-nav.el=       | Position-preserving jumps between =* Last Agent Message= and =* Input= headings.    | =ai-integration-core=            |
-| =ai-integration-templates.el= | Directory and Org-file template discovery, ={{token}}= expansion, insert/replace.   | =ai-integration-core=            |
-| =ai-integration-agy.el=       | Antigravity CLI (=agy=) harness adapter, derived mode, =auto-mode-alist=, kirigami. | =core=, =edit=, =nav=, =templates= |
-| =ai-integration.el=           | Package entry point, =use-package= facade, and autoloaded enable/disable commands.  | all subpackages                  |
+| Subpackage File                         | Single Responsibility                                                                            | Depends On                           |
+|-----------------------------------------+--------------------------------------------------------------------------------------------------+--------------------------------------|
+| =ai-integration-core.el=                | Generic turn and harness contract, buffer setup, dissociation, focus-safe teardown, folding.     | =org=, =server=, =frame-param-handlers= |
+| =ai-integration-ui.el=                  | Standard shared UI toolkit (list views, pickers, actions, transient menus) for all subpackages.  | =ai-integration-core=                |
+| =ai-integration-db.el=                  | Native Emacs SQLite interface storing metadata and file paths for all turn files.                | =ai-integration-core=, =sqlite=      |
+| =ai-integration-cache.el=               | Cache management, browsing, search/query UI tools, and future branching session nesting.         | =core=, =ui=, =db=                   |
+| =ai-integration-sessions.el=            | Session discovery and multi-session management across active and archived conversations.         | =core=, =ui=, =db=, =cache=          |
+| =ai-integration-edit.el=                | Commit, abort, =save-edit=, =C-c '= fix, turn object stack (cut, copy, pop, pop-all, sort/reorder). | =core=, =ui=                         |
+| =ai-integration-nav.el=                 | Position-preserving jumps between =* Last Agent Message= and =* Input= headings.                 | =ai-integration-core=                |
+| =ai-integration-templates.el=           | Directory and Org-file template discovery, ={{token}}= expansion, insert/replace.                | =core=, =ui=                         |
+| =ai-integration-inference-provider.el=  | Emacs side of shared cross-language inference provider contract (=ADR-0006=, =on-hold=).         | =core=, =ui=                         |
+| =ai-integration-agy.el=                 | Antigravity CLI (=agy=) harness adapter, derived mode, =auto-mode-alist=, kirigami registration. | =core=, =edit=, =nav=, =templates=   |
+| =ai-integration.el=                     | Package entry point, =use-package= facade, and autoloaded enable/disable commands.               | all subpackages                      |
 
 * Granular Ticket DAG
 
-| Feature Slug               | ID            | Single Feature Scope                                                     | Depends On      |
-|----------------------------+---------------+--------------------------------------------------------------------------+-----------------|
-| =emacs-package-submodules= | =elisp-mod-01= | Extract =ai-integration-core.el= generic harness & session foundation   | none            |
-| =emacs-package-submodules= | =elisp-mod-02= | Extract =ai-integration-edit.el= (commit, abort, save-edit, C-c ' fix)  | =elisp-mod-01=  |
-| =emacs-package-submodules= | =elisp-mod-03= | Add session object cut/push/pop/pop-all stack in =ai-integration-edit.el=| =elisp-mod-02=  |
-| =emacs-package-submodules= | =elisp-mod-04= | Extract =ai-integration-nav.el= section and heading navigation          | =elisp-mod-01=  |
-| =emacs-package-submodules= | =elisp-mod-05= | Extract =ai-integration-templates.el= with ={{token}}= placeholders     | =elisp-mod-01=  |
-| =emacs-package-submodules= | =elisp-mod-06= | Extract =ai-integration-agy.el= adapter and =ai-integration.el= facade  | =02=, =04=, =05=|
+| Feature Slug               | ID            | Single Feature Scope                                                                  | Depends On               |
+|----------------------------+---------------+---------------------------------------------------------------------------------------+--------------------------|
+| =emacs-package-submodules= | =elisp-mod-01= | Extract =ai-integration-core.el= generic turn & harness foundation                   | =agy-ed-07=                  |
+| =emacs-package-submodules= | =elisp-mod-07= | Extract =ai-integration-ui.el= standard shared UI toolkit                            | =elisp-mod-01=               |
+| =emacs-package-submodules= | =elisp-mod-08= | Extract =ai-integration-db.el= SQLite turn metadata and path interface               | =elisp-mod-01=, =agy-ed-11=  |
+| =emacs-package-submodules= | =elisp-mod-02= | Extract =ai-integration-edit.el= (commit, abort, save-edit, C-c ' fix)               | =elisp-mod-01=               |
+| =emacs-package-submodules= | =elisp-mod-03= | Add turn object stack (cut, copy, LIFO/FIFO pop, UI sort/reorder) in =edit.el=       | =elisp-mod-02=, =elisp-mod-07= |
+| =emacs-package-submodules= | =elisp-mod-04= | Extract =ai-integration-nav.el= section and heading navigation                       | =elisp-mod-01=               |
+| =emacs-package-submodules= | =elisp-mod-05= | Extract =ai-integration-templates.el= with ={{token}}= placeholders                  | =elisp-mod-01=, =elisp-mod-07= |
+| =emacs-package-submodules= | =elisp-mod-09= | Extract =ai-integration-cache.el= cache search, browsing, and query tools            | =01=, =07=, =08=             |
+| =emacs-package-submodules= | =elisp-mod-10= | Extract =ai-integration-sessions.el= session discovery and multi-session management  | =01=, =07=, =08=, =09=       |
+| =emacs-package-submodules= | =elisp-mod-11= | Extract =ai-integration-inference-provider.el= Emacs inference contract (=on-hold=)  | =01=, =07= (on-hold)         |
+| =emacs-package-submodules= | =elisp-mod-06= | Extract =ai-integration-agy.el= adapter and =ai-integration.el= facade               | =02=, =03=, =04=, =05=, =10= |
 
 * Acceptance Criteria
 - [ ] Every subpackage in =dist/lisp/ai-integration/= passes =byte-compile-error-on-warn t= with zero circular requires.

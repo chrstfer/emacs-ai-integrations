@@ -5,8 +5,8 @@
 :ID: elisp-mod-04
 :FEATURE_SLUG: emacs-package-submodules
 :TYPE: task
-:STATUS: blocked
-:DEPENDS_ON: elisp-mod-01
+:STATUS: open
+:BLOCKED_BY: #01
 :WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-nav.el, tests/test_ai_integration.el
 :END:
 

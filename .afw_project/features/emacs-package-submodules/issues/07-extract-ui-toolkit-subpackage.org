@@ -1,0 +1,18 @@
+#+TITLE: Issue 07: Extract ai-integration-ui.el Standard Shared UI Toolkit
+
+* Extract =ai-integration-ui.el= Standard UI Toolkit
+:PROPERTIES:
+:ID: elisp-mod-07
+:FEATURE_SLUG: emacs-package-submodules
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #01
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-ui.el, tests/test_ai_integration.el
+:END:
+
+Create =dist/lisp/ai-integration/ai-integration-ui.el= providing reusable UI primitives (list views, interactive pickers, reordering controls, and command dispatch menus) shared across =edit=, =cache=, =sessions=, =templates=, and =inference-provider=.
+
+** Deliverables
+- Author the =ai-integration-ui.el= subtree in =ai-integration.org= following the canonical Org-mode subpackage layout (=Public API=, =Interactive Commands=, =Internal State and Helpers=).
+- Provide reusable primitives for interactive selection, tabular list inspection, and item reordering using built-in GNU Emacs 31 UI facilities.
+- Verify clean byte compilation (=byte-compile-error-on-warn t=), =org-babel-detangle=, and ERT unit coverage.

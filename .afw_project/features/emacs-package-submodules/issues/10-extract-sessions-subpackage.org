@@ -1,0 +1,18 @@
+#+TITLE: Issue 10: Extract ai-integration-sessions.el Discovery and Multi-Session Management
+
+* Extract =ai-integration-sessions.el= Session Discovery and Management
+:PROPERTIES:
+:ID: elisp-mod-10
+:FEATURE_SLUG: emacs-package-submodules
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #01, #07, #08, #09
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-sessions.el, tests/test_ai_integration.el
+:END:
+
+Create =dist/lisp/ai-integration/ai-integration-sessions.el= to discover active and historical sessions and manage multiple concurrent sessions from Emacs.
+
+** Deliverables
+- Provide session discovery over =ai-integration-db.el= and =ai-integration-cache.el= keyed by harness session ID and workspace project.
+- Build interactive multi-session listing, switching, inspection, and turn history viewing commands via =ai-integration-ui.el=.
+- Verify clean byte compilation (=byte-compile-error-on-warn t=) and ERT tests.

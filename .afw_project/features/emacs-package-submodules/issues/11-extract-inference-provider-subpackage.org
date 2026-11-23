@@ -1,0 +1,21 @@
+#+TITLE: Issue 11: Extract ai-integration-inference-provider.el Emacs Inference Contract (On Hold)
+
+* Extract =ai-integration-inference-provider.el= Emacs Inference Contract
+:PROPERTIES:
+:ID: elisp-mod-11
+:FEATURE_SLUG: emacs-package-submodules
+:TYPE: task
+:STATUS: on-hold
+:BLOCKED_BY: #01, #07
+:ADR: [[file:../../../../docs/adr/0006-cross-language-inference-provider-contract.org][ADR-0006]]
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-inference-provider.el, tests/test_ai_integration.el
+:END:
+
+Create =dist/lisp/ai-integration/ai-integration-inference-provider.el= implementing the Emacs Lisp side of the shared cross-language inference provider contract (=ADR-0006=).
+This ticket is =on-hold= until the dedicated =/afw:grill-with-docs= session for =cloud-ai-experimental= settles the wire contract.
+
+** Deliverables
+- Define the Emacs minimal contract and optional extension hooks matching the Python provider protocol.
+- Support both synchronous (=call-process=) and asynchronous (=make-process=) subprocess dispatch while respecting per-provider capability declarations.
+- Expose interactive in-editor inference commands built on =ai-integration-ui.el=.
+- Verify clean byte compilation (=byte-compile-error-on-warn t=) and mock-process ERT tests.

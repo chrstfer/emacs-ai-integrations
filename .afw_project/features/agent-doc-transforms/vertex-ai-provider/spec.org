@@ -1,0 +1,26 @@
+#+TITLE: Feature Specification (On Hold): Vertex AI Inference Provider
+#+PROPERTY: STATUS on-hold
+#+PROPERTY: SLUG vertex-ai-provider
+
+* Overview
+:PROPERTIES:
+:ID: feat-vertex-ai-provider
+:FEATURE_SLUG: vertex-ai-provider
+:PARENT_SPEC: [[file:../cloud-ai-experimental/spec.org][Cloud AI Experimental Spec]]
+:STATUS: on-hold
+:CREATED: 2026-11-23
+:END:
+
+Implement a Vertex AI inference provider adapter conforming to the shared cross-language inference provider contract (=ADR-0006=).
+This feature is =on-hold= pending a dedicated =/afw:grill-with-docs= session on =cloud-ai-experimental=.
+
+* Planned Scope
+- Conform to the shared Python inference provider =Protocol= and dataclasses (minimal core + optional capability extensions).
+- Expose synchronous and/or asynchronous execution modes declared via provider capability metadata.
+- Authenticate via Google Cloud credentials (Application Default Credentials / service account / project + region configuration) using the allocated Google Cloud credit budget.
+- Provide an isolated executable/adapter compatible with both direct Python composition and the generic stdio wrapper starter kit.
+- Enforce local disk response caching, timeout guards, and hard spend limits before live invocation.
+
+* Blocking Prerequisites
+- Complete dedicated =/afw:grill-with-docs= session for =cloud-ai-experimental=.
+- Implement the shared inference provider contract (=ai-integration-inference-provider.el= and Python protocol/dataclasses).

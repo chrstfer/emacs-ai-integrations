@@ -1,17 +1,19 @@
-#+TITLE: Issue 03: Add Session Object Push/Pop Stack to ai-integration-edit.el
+#+TITLE: Issue 03: Turn Object Stack (Cut, Copy, Pop, Sort, Reorder) in ai-integration-edit.el
 
-* Add Session Object Cut/Push/Pop/Pop-All Stack
+* Add Turn Object Stack with Cut, Copy, Pop, and UI Sort/Reorder
 :PROPERTIES:
 :ID: elisp-mod-03
 :FEATURE_SLUG: emacs-package-submodules
 :TYPE: task
-:STATUS: blocked
-:DEPENDS_ON: elisp-mod-02
+:STATUS: open
+:BLOCKED_BY: #02, #07
 :WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-edit.el, tests/test_ai_integration.el
 :END:
 
-Implement buffer-local Org element cut/push, pop, and pop-all commands inside =ai-integration-edit.el= (pushing headlines with full subtrees, list items with sub-items, blocks, and paragraphs).
+Implement a buffer-local per-turn Org element stack in =dist/lisp/ai-integration/ai-integration-edit.el= supporting cut-to-stack, copy-to-stack, pop, LIFO/=C-u= FIFO pop-all, and interactive stack sorting/reordering via =ai-integration-ui.el=.
 
-** Acceptance Criteria
-- [ ] ERT tests verify pushing subtrees and nested list items, popping top element, and =pop-all= (LIFO default, =C-u= FIFO).
-- [ ] Byte-compilation passes with zero warnings.
+** Deliverables
+- Push complete Org elements at point (entire subtree on a headline, list item with nested sub-items, block, paragraph) via both cut-to-stack and copy-to-stack commands.
+- Implement =pop= (LIFO) and =pop-all= (LIFO default, =C-u= prefix FIFO).
+- Build interactive stack inspection, sorting, and reordering commands on top of =ai-integration-ui.el=.
+- Add ERT tests verifying cut, copy, subtree bounds, LIFO/FIFO pop-all, and stack reordering.

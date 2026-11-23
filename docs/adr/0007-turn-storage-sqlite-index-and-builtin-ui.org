@@ -1,0 +1,23 @@
+#+TITLE: 0007: Turn Storage Layout, SQLite WAL Index, Built-In UI Toolkit, and Lineage Schema
+#+AUTHOR: chrstfer
+#+DATE: 2026-11-23
+#+PROPERTY: TYPE adr
+#+PROPERTY: STATUS accepted
+#+PROPERTY: CATEGORY architecture
+#+PROPERTY: SUBCATEGORY storage-and-ui
+#+OPTIONS: toc:nil num:nil
+
+* Context
+Grilling Round 3 converged on unifying terminology around =turn= ([[file:../../PROJECT_ONTOLOGY.org][PROJECT_ONTOLOGY.org]]), relocating cache and metadata storage under Emacs's XDG cache tree, keeping the core UI toolkit dependency-free on GNU Emacs 31.1, and capturing branching turn lineage from day one.
+
+* Decision
+1. *Unified Turn Storage Root*: Store all cache, transcript, turn, and database artifacts under =${XDG_CACHE_HOME:-~/.cache}/emacs/ai-integrations/= (replacing =~/.cache/ai-integration/= with zero compatibility shims).
+2. *Session-Scoped Turn Directories*: Rename =edits/= directly to =turns/<session-id>/= (for example, =~/.cache/emacs/ai-integrations/agy/turns/<session-id>/<turn-file>.org=) and unify all new subpackages, DB tables, comments, and symbols around =turn=.
+3. *SQLite WAL Index Over Canonical Org Files*: Store a rebuildable SQLite index at =~/.cache/emacs/ai-integrations/turns.sqlite3= in WAL mode, written by Python on turn creation and queried or updated by =ai-integration-db.el= (using Emacs 31's built-in =sqlite= module). On-disk =.org= turn files remain the canonical source of truth.
+4. *Branching Lineage Fields From Day One*: Record =turn_id=, =session_id=, =parent_turn_id= (nullable), and =turn_seq= in both each turn's Org =:PROPERTIES:= drawer and the SQLite =turns= table to enable future branching session trees in =ai-integration-cache.el=.
+5. *Dependency-Free Built-In UI Toolkit*: Build =ai-integration-ui.el= strictly on Emacs 31 built-in primitives (=tabulated-list-mode= with item reordering keys, =completing-read=, and built-in =transient= menus). Defer optional integrations with popular completion/UI packages (=vertico=, =corfu=, =consult=, =embark=, =marginalia=, =cape=, =orderless=) to the =on-hold= feature =emacs-ui-ecosystem-integrations=.
+
+* Consequences
+- Zero external Emacs package dependencies are required for SQLite metadata queries, cache search, session switching, or stack reordering.
+- Deleting or regenerating =turns.sqlite3= never loses user edits because canonical turn state lives in on-disk =.org= files.
+- Live =dist/src/agent_org_documents/= and =dist/bin/agy-*= cache paths must be migrated cleanly from =~/.cache/ai-integration/= to =~/.cache/emacs/ai-integrations/= without fallback shims.

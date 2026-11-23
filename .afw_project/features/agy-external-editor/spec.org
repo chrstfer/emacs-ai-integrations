@@ -5,6 +5,7 @@
 * Overview
 :PROPERTIES:
 :ID: feat-agy-external-editor
+:FEATURE_SLUG: agy-external-editor
 :PACKAGE: ai-integration
 :PYTHON_PACKAGE: agent-org-documents
 :CREATED: 2026-11-23
@@ -61,7 +62,7 @@ Maintain the Markdown-to-Org transformation and session-isolated transcript help
 * Acceptance Criteria
 
 - [X] =uv run pytest= passes with full unit coverage of Markdown-to-Org rules, transcript extraction, cache resolution, and staging generation.
-- [X] =uv run ruff check=, =uv run ruff format --check=, and =uv run mypy src tests= pass with zero errors.
+- [X] =uv run ruff check dist/src tests=, =uv run ruff format --check dist/src tests=, and =uv run mypy dist/src tests= pass with zero errors.
 - [X] =emacs --batch= tangles =ai-integration.org= and =agent-doc-transforms.org= cleanly and byte-compiles all =.el= files with zero warnings.
 - [X] =emacs --batch= passes ERT tests for derived mode, =default-directory= isolation, templates, heading reduction, commit, abort, focus-safe teardown, =frame-param-handlers=, =my-utilities=, and =org-babel-detangle= round-trip.
 - [X] End-to-end shell wrapper test validates =agy= target file round-trip and staging cleanup.

@@ -1,0 +1,18 @@
+#+TITLE: Issue 08: Extract ai-integration-db.el Native SQLite Turn Metadata Interface
+
+* Extract =ai-integration-db.el= SQLite Turn Metadata Interface
+:PROPERTIES:
+:ID: elisp-mod-08
+:FEATURE_SLUG: emacs-package-submodules
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #01, agy-external-editor#11
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-db.el, tests/test_ai_integration.el
+:END:
+
+Create =dist/lisp/ai-integration/ai-integration-db.el= using GNU Emacs 31's built-in =sqlite= module to store and query metadata and file paths for all turn files.
+
+** Deliverables
+- Define the SQLite schema for turn records (turn ID, session ID, parent turn ID for branching, project, cwd, status, timestamps, file path).
+- Implement connection lifecycle, WAL mode initialization, schema migration/versioning, upsert, delete, and parameterized query helpers under =Public API=.
+- Verify clean byte compilation (=byte-compile-error-on-warn t=), =org-babel-detangle=, and ERT tests against a temporary SQLite database.

@@ -5,6 +5,7 @@
 * Overview
 :PROPERTIES:
 :ID: feat-agent-doc-transforms
+:FEATURE_SLUG: agent-doc-transforms
 :PACKAGE: agent-doc-transforms
 :REWRITE_STAGING_PKG: agent_doc_transforms
 :PYTHON:   >=3.14
@@ -28,7 +29,7 @@ Refactor =agent-org-documents= into a deep-module, reusable Python 3.14 library 
 :PROPERTIES:
 :CATEGORY: architecture
 :END:
-Apply deep-module separation of concerns across cohesive single-purpose modules inside =src/agent_doc_transforms/=:
+Apply deep-module separation of concerns across cohesive single-purpose modules inside =dist/src/agent_doc_transforms/=:
 1. *=org_ast=* (Data Models & Traversal):
    Immutable frozen dataclasses mirroring =org-element-ast.el= (=OrgData=, =Headline=, =Section=, =PropertyDrawer=, =NodeProperty=, =Keyword=, =Paragraph=, =PlainList=, =ListItem=, =SrcBlock=, =QuoteBlock=, =Table=, =TableRow=, =TableCell=, inline objects, secondary-string headline titles) plus pure functional tree utilities.
 2. *=org_parser=* (Org Parser Submodule):
@@ -69,9 +70,9 @@ Apply deep-module separation of concerns across cohesive single-purpose modules 
 * Verification Standard
 
 Every ticket closes only when all quality gates pass:
-- =uv run ruff check src tests=
-- =uv run ruff format --check src tests=
-- =uv run mypy src tests=
+- =uv run ruff check dist/src tests=
+- =uv run ruff format --check dist/src tests=
+- =uv run mypy dist/src tests=
 - =uv run pytest=
 - Zero =from __future__ import annotations= imports.
 - Zero third-party runtime dependencies in =pyproject.toml=.

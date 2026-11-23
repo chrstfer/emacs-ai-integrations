@@ -3,16 +3,17 @@
 * Define =TranscriptAdapter= Protocol and XDG Cache Store (=transcripts/protocol.py=, =cache.py=)
 :PROPERTIES:
 :ID: aod-rewrite-11
+:FEATURE_SLUG: agent-doc-transforms
 :TYPE: task
-:STATUS: blocked
-:DEPENDS_ON: aod-rewrite-01
-:WRITABLE_PATHS: dist/src/agent_org_documents_rewrite/transcripts/__init__.py, dist/src/agent_org_documents_rewrite/transcripts/protocol.py, dist/src/agent_org_documents_rewrite/transcripts/cache.py, tests/rewrite/test_transcript_cache.py
+:STATUS: open
+:BLOCKED_BY: #01
+:WRITABLE_PATHS: dist/src/agent_doc_transforms/transcripts/__init__.py, dist/src/agent_doc_transforms/transcripts/protocol.py, dist/src/agent_doc_transforms/transcripts/cache.py, tests/doc_transforms/test_transcript_cache.py
 :END:
 
 Establish the structural typing seam separating AI harness transcript adapters from persistent cache I/O.
 
 ** Isolation Caveat
-- Implement strictly inside =dist/src/agent_org_documents_rewrite/=; do not touch =dist/src/agent_org_documents/=.
+- Implement strictly inside =dist/src/agent_doc_transforms/=; do not touch =dist/src/agent_org_documents/=.
 
 ** Deliverables
 - Define immutable =TranscriptRef=, =AssistantMessage=, and =CacheRecord= frozen dataclasses.
@@ -20,5 +21,5 @@ Establish the structural typing seam separating AI harness transcript adapters f
 - Implement =TranscriptCacheStore= in =cache.py= with atomic PID-scoped temp-file writes, SHA-256 =by-cwd= keying, and =latest.json= fallback.
 
 ** Acceptance Criteria
-- [ ] =uv run pytest tests/rewrite/test_transcript_cache.py= verifies protocol conformance and atomic cache read/write/ancestor lookup.
+- [ ] =uv run pytest tests/doc_transforms/test_transcript_cache.py= verifies protocol conformance and atomic cache read/write/ancestor lookup.
 - [ ] =uv run mypy src tests= and =uv run ruff check src tests= pass cleanly.

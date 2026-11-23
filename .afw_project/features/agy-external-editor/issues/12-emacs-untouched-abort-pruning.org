@@ -1,0 +1,22 @@
+#+TITLE: Issue 12: Emacs Untouched-Abort Turn Pruning and Optional Age Pruning
+
+* Delete Untouched Aborted Turn Files and Add Optional =max_age_days= Pruning
+:PROPERTIES:
+:ID: agy-ed-12
+:FEATURE_SLUG: agy-external-editor
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #11, emacs-package-submodules#02, emacs-package-submodules#09
+:ADR: [[file:../../../../docs/adr/0005-ai-integration-subpackage-abstraction-and-session-edits.org][ADR-0005]], [[file:../../../../docs/adr/0007-turn-storage-sqlite-index-and-builtin-ui.org][ADR-0007]]
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-edit.el, dist/lisp/ai-integration/ai-integration-cache.el, tests/test_ai_integration.el
+:END:
+
+Track whether =* Input= was modified or saved via =C-x C-s= during a turn; on abort (=C-c C-k=), delete the on-disk turn file and SQLite row only when untouched, and expose an optional =max_age_days= pruning command (default =nil=, retain indefinitely).
+
+** Deliverables
+- Record turn dirty/saved state in =ai-integration-edit.el=; delete untouched turn file and DB row on abort while retaining modified or committed turns.
+- Add optional =max_age_days= pruning command in =ai-integration-cache.el= keeping SQLite and disk synchronized.
+
+** Acceptance Criteria
+- [ ] ERT tests verify untouched-abort deletion, modified-abort retention, and =max_age_days= pruning.
+- [ ] Byte-compilation passes with zero warnings.

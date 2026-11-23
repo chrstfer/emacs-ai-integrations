@@ -5,8 +5,8 @@
 :ID: agy-ed-04
 :FEATURE_SLUG: agy-external-editor
 :TYPE: task
-:STATUS: ready-for-agent
-:DEPENDS_ON: agy-ed-02
+:STATUS: open
+:BLOCKED_BY: #02
 :WRITABLE_PATHS: examples/hooks.json, ai-integration.org, dist/bin/agy-hook-cache, dist/bin/agy-statusline-cache
 :END:
 

@@ -3,9 +3,10 @@
 * Persistent =edits/= Cache, Section Navigation, Wrapping, and Org Draft Heading Shift
 :PROPERTIES:
 :ID: agy-ed-02
+:FEATURE_SLUG: agy-external-editor
 :TYPE: task
 :STATUS: done
-:DEPENDS_ON: agy-ed-01
+:BLOCKED_BY: #01
 :WRITABLE_PATHS: ai-integration.org, agent-doc-transforms.org, dist/lisp/ai-integration.el, dist/src/agent_org_documents/, dist/bin/agy-emacs-editor, tests/
 :END:
 

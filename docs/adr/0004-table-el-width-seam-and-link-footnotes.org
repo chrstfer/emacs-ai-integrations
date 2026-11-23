@@ -15,10 +15,10 @@ Org links such as =[[file:/abs/path/to/file.org][file.org]]= have long raw chara
 * Decision
 1. Compute both initial =fill-column= and =--max-table-width= in =dist/bin/agy-emacs-editor= as =min(terminal_cols - 4, fill_column)= with a fallback width of =100= columns.
 2. Render GFM tables using closed =+---+= borders (=table.el= format) by default in =prepare-staging= (=* Last Agent Message=), while keeping native Org pipe tables (=org=) as the default in standalone =convert-md= (with =--table-format {org,table.el}= supported on both commands).
-3. When an Org link inside a =table.el= cell exceeds its column width budget in raw characters, extract the link into an Org footnote (=[fn:N]= inside the cell, =[fn:N] [[url][label]]= directly below the table) while keeping short links inline.
+3. When an Org link inside a =table.el= cell exceeds its column width budget in raw characters, extract the link into an Org footnote using document-unique =[fn:tbl-1]=, =[fn:tbl-2]=, ... labels (=[fn:tbl-N]= inside the cell, =[fn:tbl-N] [[url][label]]= directly below the table) while keeping short links inline.
 
 * Consequences
 - Emitted =table.el= grids remain valid under =table-recognize= and =org-element-at-point= (=:type 'table.el=).
 - Tables fit inside TTY frames without visual border breakage under =visual-line-mode=.
 - Long URLs stay clickable directly beneath the table without distorting column widths.
-- Footnote numbering must remain scoped or collision-free when multiple tables appear in one message.
+- Document-unique =[fn:tbl-N]= numbering prevents footnote collisions across multiple tables in one turn buffer.

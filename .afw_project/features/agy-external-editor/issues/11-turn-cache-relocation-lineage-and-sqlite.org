@@ -1,0 +1,25 @@
+#+TITLE: Issue 11: Relocate Turn Storage to ~/.cache/emacs/ai-integrations/ With Lineage and SQLite Upsert
+
+* Relocate Turn Cache, Rename =turns/<session-id>/=, Emit Lineage, and Upsert SQLite
+:PROPERTIES:
+:ID: agy-ed-11
+:FEATURE_SLUG: agy-external-editor
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #02
+:ADR: [[file:../../../../docs/adr/0007-turn-storage-sqlite-index-and-builtin-ui.org][ADR-0007]]
+:WRITABLE_PATHS: agent-doc-transforms.org, dist/src/agent_org_documents/staging.py, dist/src/agent_org_documents/transcript.py, dist/bin/agy-emacs-editor, dist/bin/agy-hook-cache, dist/bin/agy-statusline-cache, tests/
+:END:
+
+Migrate all Python and shell cache paths from =~/.cache/ai-integration/= to =~/.cache/emacs/ai-integrations/= with zero compatibility shims, store turn files under =agy/turns/<session-id>/=, emit =turn_id=, =session_id=, =parent_turn_id=, and =turn_seq= in each turn's Org =:PROPERTIES:= drawer, and upsert turn metadata into =~/.cache/emacs/ai-integrations/turns.sqlite3= in WAL mode (=ADR-0007=).
+
+** Deliverables
+- Update default cache root across =transcript.py=, =staging.py=, and =dist/bin/agy-*= to =${XDG_CACHE_HOME:-~/.cache}/emacs/ai-integrations=.
+- Store turn Org files under =agy/turns/<session-id>/<turn-file>.org= instead of flat =edits/=.
+- Emit =TURN_ID=, =SESSION_ID=, =PARENT_TURN_ID=, and =TURN_SEQ= properties in generated turn buffers.
+- Create and upsert the rebuildable WAL-mode SQLite index at =~/.cache/emacs/ai-integrations/turns.sqlite3= using Python stdlib =sqlite3=.
+
+** Acceptance Criteria
+- [ ] =uv run pytest= verifies path relocation, =turns/<session-id>/= layout, 4 lineage properties, and SQLite WAL upsert.
+- [ ] =uv run ruff check dist/src tests= and =uv run mypy dist/src tests= pass cleanly.
+- [ ] =agent-doc-transforms.org= tangles and detangles cleanly.

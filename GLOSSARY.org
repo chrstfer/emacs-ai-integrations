@@ -8,9 +8,11 @@
 * 1. Core Domain Terms
 :PROPERTIES:
 :CONTEXT: [[file:CONTEXT.org][System Context]]
+:ONTOLOGY: [[file:PROJECT_ONTOLOGY.org][Project Ontology]]
 :END:
 
-- *=ai-integration=* :: The Emacs Lisp package (=dist/lisp/ai-integration.el=, planned split into =dist/lisp/ai-integration/=) providing Org-mode external editing, templates, navigation, and workflow integrations for Antigravity CLI (=agy=) and future AI tools.
+- *Turn* :: Canonical term (defined in [[file:PROJECT_ONTOLOGY.org][PROJECT_ONTOLOGY.org]]) for a single external-editor interaction cycle pairing the last agent message with user input. Replaces "edit session" in new docs, comments, schemas, and symbols.
+- *=ai-integration=* :: The Emacs Lisp package (=dist/lisp/ai-integration.el=, planned split into 11 subpackages under =dist/lisp/ai-integration/=) providing Org-mode external turn editing, UI toolkit, SQLite turn DB, cache search, session management, templates, navigation, and inference hooks.
 - *=agent-org-documents=* :: The zero-runtime-dependency Python 3.14 package (=dist/src/agent_org_documents/=) handling session-isolated transcript resolution, caching, and Markdown-to-Org document transformations.
 - *=agent-doc-transforms=* :: The planned vertical-slice, canonical-IR rewrite feature (and literate notebook =agent-doc-transforms.org=) replacing =agent-org-documents= after parallel parity verification.
 - *=frame-param-handlers=* :: The standalone Emacs Lisp package (=dist/lisp/frame-param-handlers.el=) dispatching custom frame parameter names through a configurable alist to handler functions on frame creation.
@@ -24,4 +26,5 @@
 - *Input Template* :: A reusable prompt skeleton loaded from =ai-integration-agy-template-directory= or level-1 headings in =ai-integration-agy-template-file= and inserted into =* Input=.
 - *=table.el= Grid Table* :: A closed ASCII grid table (=+---+= borders and padded =| ... |= lines) recognized natively by Emacs =table.el= and Org-mode =org-element= (=:type 'table.el=).
 - *Transform Middleware Pipeline* :: A composable chain of mostly pure document transforms (written =input =slug=> output=) organized under =transforms/{from_gfm,from_org,from_user_input}=.
-- *Edit-Session Object Stack* :: A per-session LIFO stack in the edit subpackage allowing users to cut/push complete Org elements at point (subtrees, list items with sub-items) and pop them back later.
+- *Turn Object Stack* :: A buffer-local LIFO stack in =ai-integration-edit.el= supporting cut-to-stack, copy-to-stack, pop, LIFO/=C-u= FIFO pop-all, and interactive sorting/reordering via =ai-integration-ui.el=.
+- *Inference Provider Contract* :: The shared cross-language contract (=ADR-0006=) defining minimal and optional inference capabilities across =ai-integration-inference-provider.el= and Python provider protocols/dataclasses, with explicit sync/async subprocess support.

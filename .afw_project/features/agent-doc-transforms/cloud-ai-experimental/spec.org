@@ -1,36 +1,95 @@
-#+TITLE: Feature Stub: Experimental Cloud AI Utilities (Google AI API)
-#+PROPERTY: STATUS stub
+#+TITLE: Feature Specification (On Hold): Experimental Cloud & Local Inference Providers
+#+PROPERTY: STATUS on-hold
 #+PROPERTY: SLUG cloud-ai-experimental
 
 * Overview
 :PROPERTIES:
 :ID: feat-cloud-ai-experimental
 :FEATURE_SLUG: cloud-ai-experimental
+:STATUS: on-hold
 :MODULE_PATH: dist/src/agent_org_documents/utils/cloud/ai/experimental/
 :PUBLIC_REEXPORT: dist/src/agent_org_documents/utils/cloud/ai/
+:EMACS_SUBPACKAGE: dist/lisp/ai-integration/ai-integration-inference-provider.el
 :BUDGET: $10 Google Cloud credit + $10 Google AI Studio credit
+:ADR: [[file:../../../../docs/adr/0006-cross-language-inference-provider-contract.org][ADR-0006]]
 :CREATED: 2026-11-23
+:UPDATED: 2026-11-23
 :END:
 
-Explore optional, opt-in LLM-assisted document enrichment using the Google AI API (for example, generating concise semantic titles for grilling question headings instead of truncated plain-text previews).
-All cloud AI calls and experimental integrations remain strictly encapsulated under =.utils.cloud.ai.experimental= and re-exported through =.utils.cloud.ai=, preserving zero runtime cloud dependencies for offline core transforms.
+Explore optional, opt-in LLM-assisted document enrichment (for example, semantic grilling heading titles) and in-editor Emacs inference via a shared cross-language inference provider architecture.
+This feature and its sibling provider specs are currently =on-hold= until a dedicated =/afw:grill-with-docs= session runs prior to implementation.
+
+* Cross-Language Implementation Roadmap (6-Step Architecture)
+
+1. *Abstract Cross-Language Contract*:
+   - Define an abstract interface shared by both the Python package and the Emacs package.
+   - Split the contract into a =minimal= core (prompt/request, response envelope, error codes, capability metadata) and =optional= extensions (JSON schema enforcement, streaming, persistent sessions, middleware).
+   - Provide explicit synchronous and asynchronous subprocess execution methods on the contract, allowing each provider to implement none, one, or both modes.
+2. *Emacs Subpackage (=ai-integration-inference-provider.el=)*:
+   - Implement the Emacs Lisp side of the contract for in-editor inference commands, UI selection (via =ai-integration-ui.el=), and sync/async subprocess dispatch.
+3. *Python Contract Protocol & Dataclasses*:
+   - Implement a typed Python =Protocol= and immutable dataclasses representing the contract request, response, capabilities, and error envelopes under the isolated AI boundary.
+4. *Antigravity CLI =agy --print= Provider (Python)*:
+   - Compose the contract dataclasses to wrap =agy --print=.
+   - Log CLI runs under the project cache directory, enforce structured output via =--json-schema=, and support =--output-format=, =--input-format=, =--print-timeout=, =--model=, =--mode=, =--settings=, and =--log-file=.
+5. *Generic Stdio Provider Starter Kit (Python)*:
+   - Compose the contract dataclasses to provide a "build your own" stdio wrapper for any external executable.
+   - Require caller-supplied input-encoding and output-decoding functions that speak the target executable's stdio protocol, plus an optional composable middleware stack (caching, logging, timeouts, budget guards).
+6. *Standalone Scripts Wrapped via Generic Stdio Starter Kit*:
+   - *Google AI Studio*: Standalone Python script calling Google AI Studio (=GEMINI_API_KEY=), wrapped with an instance of the generic stdio provider.
+   - *Antigravity CLI ACP Server (=agy acp=)*: Standalone Python client script driving the Agent Client Protocol (ACP) JSON-RPC stdio server (=agy acp --stdio=), wrapped with an instance of the generic stdio provider.
+
+* Sibling On-Hold Provider Specs
+- [[file:../vertex-ai-provider/spec.org][vertex-ai-provider]] (=STATUS: on-hold=)
+- [[file:../google-cloud-services-provider/spec.org][google-cloud-services-provider]] (=STATUS: on-hold=)
 
 * Swarm Parallelism & Task Design Directive
-:PROPERTIES:
-:CATEGORY: execution-strategy
-:END:
+- Keep every provider implementation in disjoint files behind the shared protocol so multiple swarm workers execute in parallel.
+- Enforce local disk response caching, timeouts, budget ceilings, and deterministic offline fallback.
 
-Structure the eventual ticket graph for maximum agent swarm parallelism with minimal cross-ticket dependencies:
-- Isolate the HTTP client/auth seam (=urllib.request= or optional provider adapter) from prompt templates, response caching, rate/budget guards, and transform middleware hooks.
-- Ensure every experimental task has disjoint writable files so multiple swarm workers execute in parallel.
-- Enforce hard budget/token ceilings and local disk response caching so repeated runs never burn through the $10 AI Studio / $10 Cloud credits.
-- Degrade gracefully to deterministic local fallbacks (such as truncated plain-text previews) when offline, unconfigured, or over budget.
+* Captured Antigravity CLI Reference Flags
 
-* Preliminary Unknowns (Handoff to Dedicated Grilling Session)
-- Which auth/endpoint takes priority first: Google AI Studio API key (=generativelanguage.googleapis.com=) or Vertex AI (Google Cloud credit)?
-- Should the client stay pure standard-library (=urllib.request= + =json=) to honor zero third-party runtime dependencies, or live in an optional =[project.optional-dependencies] cloud-ai= extra (e.g., =google-genai=)?
-- Which Gemini model tier (e.g., Flash-Lite for sub-second low-cost heading summaries) and per-call timeout / fallback policy should govern synchronous =Ctrl+g= invocations?
-- Where should response cache and spend/call ledger live (e.g., =~/.cache/ai-integration/cloud-ai/=)?
+** Base Print Flags (=agy --help=)
+#+BEGIN_EXAMPLE
+  --log-file                      Override CLI log file path
+  --settings                      Settings for this session only, never saved: a JSON object of settings.json keys, inline or as a file path
+  --mode                          Set the agent execution mode for this session (accept-edits, auto, plan)
+  --model                         Model for the current CLI session
+  --new-project                   Create a new project for this session
+  --project                       Project ID or project name for the current CLI session
+  --remote-agent                  Run this session's conversations using remote agents; --project then names a remote project by ID or name
+  --json-schema                   Optional JSON schema string or path to a schema file to enforce structured output (for stream-json, only applicable to the final result)
+  --print                         Run a single prompt non-interactively and print the response
+  --print-timeout                 Optional time limit for print mode; 0 waits until the turn completes (default 0s)
+  --input-format                  Input format for print mode (text, stream-json); stream-json requires --output-format stream-json (default text)
+  --output-format                 Output format for print mode (text, json, stream-json) (default text)
+#+END_EXAMPLE
 
-* Next Step
-Run a dedicated =/afw:grill-with-docs= session against =cloud-ai-experimental= after settling the preliminary handoff questions in Round 2 of the current grilling session.
+** ACP Stdio Server Flags (=agy acp --help=)
+#+BEGIN_EXAMPLE
+  Usage: agy acp [flags]
+  Start the Agent Client Protocol (ACP) stdio server
+
+  Flags:
+    --add-dir                         Add a directory to the workspace (repeatable) (default [])
+    --agent                           Agent for the ACP session
+    --app-data-dir                    Path where application data is stored (default antigravity-cli)
+    --cli_dir_name                    Subdirectory under app_data_dir for CLI settings and logs
+    --cli_log_file                    Override ACP log file path
+    --cloud_code_endpoint             CCPA API URL (default https://daily-cloudcode-pa.googleapis.com)
+    --gemini-dir                      Path where Gemini files are stored (default .gemini)
+    --ide-mcp-port                    Port for host IDE tools MCP server (requires 'nc' in $PATH) (default 0)
+    --include-default-customizations  Include default customizations (default true)
+    --log-file                        Override ACP log file path
+    --login                           Log in with Google interactively, then exit (ACP terminal auth)
+    --process-per-session             Serve each session from an isolated worker process
+    --sandbox                         Run in a sandbox with terminal restrictions enabled
+    --stdio                           Use stdio JSON-RPC transport (default)
+    --worker                          Serve a single session for an ACP front process (internal)
+#+END_EXAMPLE
+
+* Deferred Unknowns (For Dedicated =/afw:grill-with-docs= Session)
+- Stdlib =urllib.request= vs optional client dependency, default per-call timeout, and retry policy.
+- Exact JSON wire schema for the cross-language minimal + optional inference contract.
+- Middleware ordering, response cache storage location, and spend-ledger ceilings for the $10 AI Studio + $10 Cloud credits.
+- Emacs UI entry points for in-editor inference commands and async buffer update UX.

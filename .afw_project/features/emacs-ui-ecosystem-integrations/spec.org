@@ -1,0 +1,26 @@
+#+TITLE: Feature Specification (On Hold): Third-Party Emacs Completion and UI Ecosystem Integrations
+#+PROPERTY: STATUS on-hold
+#+PROPERTY: SLUG emacs-ui-ecosystem-integrations
+
+* Overview
+:PROPERTIES:
+:ID: feat-emacs-ui-ecosystem-integrations
+:FEATURE_SLUG: emacs-ui-ecosystem-integrations
+:STATUS: on-hold
+:ADR: [[file:../../../docs/adr/0007-turn-storage-sqlite-index-and-builtin-ui.org][ADR-0007]]
+:CREATED: 2026-11-23
+:END:
+
+Add optional integration layers on top of the dependency-free =ai-integration-ui.el= toolkit for popular third-party Emacs completion, narrowing, and action packages.
+This feature is =on-hold= until =ai-integration-ui.el= and the core 10 active subpackages stabilize.
+
+* Planned Scope (Optional Adapters)
+- *Completion-at-point (=capf=)*: Provide =corfu= / =cape= compatible completion sources for ={{token}}= template placeholders, turn/session IDs, and project symbols.
+- *Minibuffer & Annotation Enhancements*: Provide =marginalia= annotators, =orderless= style metadata, and completion categories for turns, sessions, templates, and stack entries.
+- *Search & Multi-Source Navigation*: Provide optional =consult= async grep/ripgrep sources over =~/.cache/emacs/ai-integrations/= turn files and SQLite queries.
+- *Contextual Actions*: Provide =embark= target finders and action keymaps for turn entries, sessions, cache search hits, and stack objects.
+- *Strict Isolation*: Guard every optional integration behind =with-eval-after-load= or dedicated optional subfiles so core =ai-integration= remains 100% functional on vanilla GNU Emacs 31.
+
+* Blocking Prerequisites
+- Complete =elisp-mod-07= (=ai-integration-ui.el=), =elisp-mod-09= (=ai-integration-cache.el=), and =elisp-mod-10= (=ai-integration-sessions.el=).
+- Run a focused grilling round to select the exact initial package targets and keymap conventions.

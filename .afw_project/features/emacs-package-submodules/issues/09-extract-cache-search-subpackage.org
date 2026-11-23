@@ -1,0 +1,19 @@
+#+TITLE: Issue 09: Extract ai-integration-cache.el Cache Management and Search Tools
+
+* Extract =ai-integration-cache.el= Cache Management and Search UI
+:PROPERTIES:
+:ID: elisp-mod-09
+:FEATURE_SLUG: emacs-package-submodules
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #01, #07, #08
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-cache.el, tests/test_ai_integration.el
+:END:
+
+Create =dist/lisp/ai-integration/ai-integration-cache.el= for cache lifecycle operations, interactive cache browsing, search/query tools, and data structures ready for nested branching sessions.
+
+** Deliverables
+- Implement cache inspection, pruning (untouched aborts and optional =max_age_days=), and index rebuild from on-disk turn files into =ai-integration-db.el=.
+- Build interactive browsing, filtering, and full-text/metadata query commands on top of =ai-integration-ui.el= and =ai-integration-db.el=.
+- Structure session/turn grouping hooks to support nesting branching sessions by =parent_turn_id=.
+- Verify clean byte compilation (=byte-compile-error-on-warn t=) and ERT tests.

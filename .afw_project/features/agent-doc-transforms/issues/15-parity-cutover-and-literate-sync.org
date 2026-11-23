@@ -3,21 +3,22 @@
 * Verify Behavioral Parity, Cut Over to =agent_org_documents=, and Sync Literate Notebook
 :PROPERTIES:
 :ID: aod-rewrite-15
+:FEATURE_SLUG: agent-doc-transforms
 :TYPE: task
-:STATUS: blocked
-:DEPENDS_ON: aod-rewrite-05, aod-rewrite-06, aod-rewrite-13, aod-rewrite-14
-:WRITABLE_PATHS: dist/src/agent_org_documents/, dist/src/agent_org_documents_rewrite/, tests/, agent-doc-transforms.org, pyproject.toml
+:STATUS: open
+:BLOCKED_BY: #05, #06, #13, #14, gfm-table-el-conversion#05, agy-external-editor#11
+:WRITABLE_PATHS: dist/src/agent_org_documents/, dist/src/agent_doc_transforms/, tests/, agent-doc-transforms.org, pyproject.toml
 :END:
 
-Confirm full behavioral parity between =agent_org_documents_rewrite= and the live =agent_org_documents= package, then perform a clean zero-legacy-shim cutover into =dist/src/agent_org_documents/= and update =agent-doc-transforms.org=.
+Confirm full behavioral parity between =agent_doc_transforms= and the live =agent_org_documents= package, then perform a clean zero-legacy-shim cutover into =dist/src/agent_org_documents/= and update =agent-doc-transforms.org=.
 
 ** Deliverables
-- Run parity tests comparing =agent_org_documents_rewrite= against all existing =tests/test_markdown_to_org.py=, =tests/test_transcript.py=, and =tests/test_staging_and_cli.py= fixtures plus end-to-end =dist/bin/agy-emacs-editor= round-trips.
-- Replace =dist/src/agent_org_documents/= with the rewritten package tree and delete =dist/src/agent_org_documents_rewrite/= completely (zero compatibility shims).
-- Move =tests/rewrite/*= into =tests/= and update =pyproject.toml= wheel package list.
+- Run parity tests comparing =agent_doc_transforms= against all existing =tests/test_markdown_to_org.py=, =tests/test_transcript.py=, and =tests/test_staging_and_cli.py= fixtures plus end-to-end =dist/bin/agy-emacs-editor= round-trips.
+- Replace =dist/src/agent_org_documents/= with the rewritten package tree and delete =dist/src/agent_doc_transforms/= completely (zero compatibility shims).
+- Move =tests/doc_transforms/*= into =tests/= and update =pyproject.toml= wheel package list.
 - Update =agent-doc-transforms.org= to document and tangle all rewritten submodules cleanly with verified =org-babel-detangle= round-trips.
 
 ** Acceptance Criteria
 - [ ] =uv run ruff format --check src tests=, =uv run ruff check src tests=, =uv run mypy src tests=, and =uv run pytest= pass with zero warnings.
 - [ ] =emacs --batch= tangles and detangles =agent-doc-transforms.org= and passes all ERT and E2E =dist/bin/agy-emacs-editor= tests.
-- [ ] =dist/src/agent_org_documents_rewrite/= no longer exists after cutover.
+- [ ] =dist/src/agent_doc_transforms/= no longer exists after cutover.

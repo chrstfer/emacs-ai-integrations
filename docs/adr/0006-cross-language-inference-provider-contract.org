@@ -1,0 +1,26 @@
+#+TITLE: 0006: Cross-Language Inference Provider Contract and Stdio Architecture
+#+AUTHOR: chrstfer
+#+DATE: 2026-11-23
+#+PROPERTY: TYPE adr
+#+PROPERTY: STATUS proposed
+#+PROPERTY: CATEGORY architecture
+#+PROPERTY: SUBCATEGORY inference
+#+OPTIONS: toc:nil num:nil
+
+* Context
+Future editing and transform workflows need optional LLM inference (for example, semantic grilling heading titles and in-editor Emacs inference commands) across multiple backends: Google AI Studio, Antigravity CLI (=agy --print= and =agy acp=), Vertex AI, Google Cloud Services, and arbitrary custom executables.
+Both the Emacs Lisp package (=ai-integration=) and the Python package (=agent-doc-transforms=) must invoke providers consistently without coupling core offline editing to any single vendor SDK.
+
+* Decision
+1. Define a shared cross-language inference contract consisting of a minimal core surface (request, structured/text response, error envelope, metadata) plus optional capability extensions (streaming, JSON schema enforcement, session persistence).
+2. Require explicit synchronous and asynchronous subprocess call surfaces on the contract while allowing individual providers to implement neither, one, or both modes.
+3. Implement the Emacs client side in =dist/lisp/ai-integration/ai-integration-inference-provider.el= and the Python contract side as a typed =Protocol= with immutable dataclasses.
+4. Implement =agy --print= as a first-class Python provider composing those dataclasses, writing CLI logs under the cache directory and supporting =--json-schema= and =--output-format=.
+5. Implement a generic stdio provider starter kit composing the contract dataclasses, accepting caller-supplied input/output marshaling functions and an optional middleware stack to wrap any external executable.
+6. Implement standalone Python scripts wrapped by instances of the generic stdio starter kit for Google AI Studio and the Antigravity CLI ACP (=agy acp=) JSON-RPC stdio server.
+7. Keep all inference providers =on-hold= until a dedicated =/afw:grill-with-docs= session finalizes budgets, timeouts, caching, and error policies.
+
+* Consequences
+- Emacs in-editor inference and Python transform pipelines share one deterministic provider protocol.
+- Independent provider implementations (Google AI Studio, =agy --print=, =agy acp=, Vertex AI, Google Cloud Services) execute in disjoint files with high swarm parallelism.
+- Core offline editing retains zero runtime cloud dependencies.

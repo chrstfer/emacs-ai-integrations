@@ -32,8 +32,9 @@ Integrate the Antigravity CLI (=agy=) =Ctrl+g= external editor workflow with GNU
 - Close TTY client frames via =(server-buffer-done buf)= with =server-raise-frame= bound to =nil= so no GUI Emacs frame raises over the terminal.
 - Provide =dist/lisp/my-utilities.el= and =dist/lisp/frame-param-handlers.el= as separately tangled Emacs packages.
 - Maintain =use-package= setup docs, late-2026 best-practices appendices, an Emacs tips appendix, and an external-tool usage guide in =agent-doc-transforms.org=.
-- Refactor =ai-integration= into a generic editor core plus =agy= adapter organized as subpackages under =dist/lisp/ai-integration/= (dedicated edit subpackage with session object push/pop/pop-all stack, navigation subpackage, templates subpackage with ={{token}}= placeholders, and fix for =C-c '= / =org-edit-special= saving).
-- Organize persistent edits per session under =edits/<session-id>/=, delete untouched edits on abort, and expose optional age pruning.
+- Refactor =ai-integration= into a generic turn-editor core plus =agy= adapter organized into 11 subpackages under =dist/lisp/ai-integration/= (core, shared UI toolkit, SQLite turn DB, cache browsing/search, session management, edit with cut/copy/sort/reorder stack and =C-c '= fix, navigation, templates with ={{token}}= placeholders, inference provider contract, =agy= adapter, facade).
+- Unify terminology behind =turn= across documentation, comments, schemas, and symbol names per [[file:../../PROJECT_ONTOLOGY.org][PROJECT_ONTOLOGY.org]].
+- Relocate cache, turn files, and SQLite WAL index (=turns.sqlite3=) under =~/.cache/emacs/ai-integrations/= with per-session directories =turns/<session-id>/= and lineage fields (=turn_id=, =session_id=, =parent_turn_id=, =turn_seq=), deleting untouched turns on abort with optional age pruning (=ADR-0007=).
 - Force UTF-8 encoding (=# -*- coding: utf-8; -*-=), normalize emojis to idiomatic ASCII/Org characters, and transform detected grilling rounds into =*Q#* - <preview>= subtrees with =Q= and =A= child subtrees.
 
 ** Feature 2: =agent-doc-transforms= Deep-Module Architecture Rewrite
@@ -45,7 +46,10 @@ Integrate the Antigravity CLI (=agy=) =Ctrl+g= external editor workflow with GNU
 :END:
 
 Rewrite =agent-org-documents= around a pure canonical IR (=ir/=), vertical format slices (=formats/<format>/=), an isolated impure AI adapter layer (=ai/=), and composition pipelines (=pipelines.py=) inside a parallel package directory until parity verification passes.
-Subfeature: [[file:../features/agent-doc-transforms/experimental-cloud-ai/spec.org][experimental-cloud-ai]] (optional Google AI API enrichment with swarm-parallel task design and credit guards).
+On-hold inference provider subfeatures (pending dedicated =/afw:grill-with-docs=):
+- [[file:../features/agent-doc-transforms/cloud-ai-experimental/spec.org][cloud-ai-experimental]] (shared cross-language inference contract, =agy --print=, generic stdio starter kit, Google AI Studio, and =agy acp=).
+- [[file:../features/agent-doc-transforms/vertex-ai-provider/spec.org][vertex-ai-provider]] (Vertex AI provider adapter, =on-hold=).
+- [[file:../features/agent-doc-transforms/google-cloud-services-provider/spec.org][google-cloud-services-provider]] (Google Cloud Services provider adapter, =on-hold=).
 
 ** Feature 3: Convert GFM Tables to =table.el= Grid Tables
 :PROPERTIES:
@@ -54,7 +58,7 @@ Subfeature: [[file:../features/agent-doc-transforms/experimental-cloud-ai/spec.o
 :SPEC: [[file:../features/gfm-table-el-conversion/spec.org][table.el Conversion Spec]]
 :END:
 
-Convert GFM tables in the last agent message to GNU Emacs =table.el= grid tables (=+---+= borders with width-aware multi-line cell wrapping, overflowing link footnotes, and =min(tput cols - 4, fill_column)= fallback =100= width seam) in the current working =dist/src/agent_org_documents/= Python package and =agent-doc-transforms.org=.
+Convert GFM tables in the last agent message to GNU Emacs =table.el= grid tables (=+---+= borders with width-aware multi-line cell wrapping, document-unique =[fn:tbl-N]= overflowing link footnotes, and =min(tput cols - 4, fill_column)= fallback =100= width seam) in the current working =dist/src/agent_org_documents/= Python package and =agent-doc-transforms.org=.
 
 ** Feature 4: Emacs Package Refactor and Submodule Split
 :PROPERTIES:
@@ -63,4 +67,5 @@ Convert GFM tables in the last agent message to GNU Emacs =table.el= grid tables
 :SPEC: [[file:../features/emacs-package-submodules/spec.org][Emacs Submodules Spec]]
 :END:
 
-Split monolithic =dist/lisp/ai-integration.el= into cohesive subpackages under =dist/lisp/ai-integration/= following GNU Emacs core Lisp library and Org-mode conventions (=Public API= single-hyphen vs =Internal= double-hyphen, =;;;###autoload= cookies, acyclic =require=, and one-block-per-file or canonical complex subtree layout).
+Split monolithic =dist/lisp/ai-integration.el= into 11 cohesive subpackages under =dist/lisp/ai-integration/= following GNU Emacs core Lisp library and Org-mode conventions (=Public API= single-hyphen vs =Internal= double-hyphen, =;;;###autoload= cookies, acyclic =require=, and one-block-per-file or canonical complex subtree layout).
+On-hold companion feature: [[file:../features/emacs-ui-ecosystem-integrations/spec.org][emacs-ui-ecosystem-integrations]] (optional =corfu=/=vertico=/=consult=/=embark=/=marginalia= integrations on top of built-in =ai-integration-ui.el=).
