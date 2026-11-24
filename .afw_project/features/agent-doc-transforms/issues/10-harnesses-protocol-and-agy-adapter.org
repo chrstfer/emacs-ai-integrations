@@ -1,0 +1,23 @@
+#+TITLE: Issue 10: Imperative Shell harnesses/ (Protocol and Agy Adapter)
+
+* Implement Imperative Shell =harnesses/= (Adapter Protocol and =agy= Session Resolver)
+:PROPERTIES:
+:ID: adt-10
+:FEATURE_SLUG: agent-doc-transforms
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #08, #09
+:ADR: [[file:../../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
+:WRITABLE_PATHS: dist/src/agent_doc_transforms/harnesses/__init__.py, dist/src/agent_doc_transforms/harnesses/protocol.py, dist/src/agent_doc_transforms/harnesses/agy.py, tests/doc_transforms/test_harnesses_agy.py
+:END:
+
+Define the runtime-checkable =HarnessAdapter= / =TranscriptAdapter= protocol and implement =harnesses/agy.py= encapsulating strict cross-session isolation (=ANTIGRAVITY_CONVERSATION_ID= -> =by-session= -> conflict-guarded =by-cwd= -> majority tool-call brain-dir fallback).
+
+** Deliverables
+- Define =HarnessAdapter= protocol in =harnesses/protocol.py=.
+- Implement =AgyHarnessAdapter= in =harnesses/agy.py= composing =formats/agy_transcript/= and =storage/cache.py=.
+- Port and expand all cross-session isolation regression tests from =tests/test_transcript.py=.
+
+** Acceptance Criteria
+- [ ] =uv run ruff check dist/src tests=, =uv run mypy dist/src tests=, and =uv run pytest= pass.
+- [ ] Strict import boundaries verified (=ir/= pure; =formats/*= imports only =ir/=).

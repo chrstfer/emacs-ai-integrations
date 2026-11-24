@@ -1,0 +1,23 @@
+#+TITLE: Issue 08: Vertical Slice formats/agy_transcript
+
+* Implement Vertical Slice =formats/agy_transcript/= JSONL Schema and Pure Parser
+:PROPERTIES:
+:ID: adt-08
+:FEATURE_SLUG: agent-doc-transforms
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #02
+:ADR: [[file:../../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
+:WRITABLE_PATHS: dist/src/agent_doc_transforms/formats/agy_transcript/__init__.py, dist/src/agent_doc_transforms/formats/agy_transcript/schema.py, dist/src/agent_doc_transforms/formats/agy_transcript/parse.py, tests/doc_transforms/test_formats_agy_transcript.py
+:END:
+
+Implement the pure =formats/agy_transcript/= vertical slice modeling Antigravity JSONL transcript records (=PLANNER_RESPONSE=, metadata tokens, tool_calls path extraction) with zero filesystem I/O.
+
+** Deliverables
+- Define typed transcript record and metadata dataclasses in =formats/agy_transcript/schema.py=.
+- Implement pure JSONL line parsing and latest-visible-message extraction in =formats/agy_transcript/parse.py=.
+- Add unit tests for malformed lines, tool-call path ownership scoring, and metadata extraction.
+
+** Acceptance Criteria
+- [ ] =uv run ruff check dist/src tests=, =uv run mypy dist/src tests=, and =uv run pytest= pass.
+- [ ] Strict import boundaries verified (=ir/= pure; =formats/*= imports only =ir/=).

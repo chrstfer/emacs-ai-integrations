@@ -1,4 +1,4 @@
-#+TITLE: Feature Specification: agent-doc-transforms (Architecture Rewrite of agent-org-documents)
+#+TITLE: Feature Specification: agent-doc-transforms (Vertical-Slice Canonical-IR Rewrite)
 #+PROPERTY: STATUS planned
 #+PROPERTY: SLUG agent-doc-transforms
 
@@ -8,13 +8,18 @@
 :FEATURE_SLUG: agent-doc-transforms
 :PACKAGE: agent-doc-transforms
 :REWRITE_STAGING_PKG: agent_doc_transforms
-:PYTHON:   >=3.14
+:ADR: [[file:../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
+:ADDENDUM: [[file:spec-addendum.org][Vertical-Slice IR Addendum]]
+:PYTHON: >=3.14
 :RUNTIME_DEPS: none
 :CREATED: 2026-11-23
 :UPDATED: 2026-11-23
 :END:
 
-Refactor =agent-org-documents= into a deep-module, reusable Python 3.14 library centered on a first-class Emacs Org-mode AST and parser modeled after =org-element.el= and =org-element-ast.el= (reference repository: =[[file+git:~/devel/repos/emacs-packages/org-mode/]]=).
+Rebuild =agent-org-documents= as =agent-doc-transforms= around three strict architectural boundaries defined in [[file:spec-addendum.org][spec-addendum.org]] and =ADR-0008=:
+1. *Pure Canonical Core (=ir/=)*: Immutable Org-mode-inspired canonical AST (=nodes.py=, =traversal.py=) and pure IR-to-IR transforms (=transforms.py=). Imports nothing from sibling packages.
+2. *Vertical Format Slices (=formats/<format>/=)*: Cohesive per-format packages importing strictly from =ir/= (never sibling formats, never =storage/=, never =ai/=). Phase 1 slices: =formats/org/=, =formats/gfm/=, =formats/user_input/=, =formats/agy_transcript/=.
+3. *Imperative Shell (=storage/=, =harnesses/=, =ai/=, =pipelines.py=, =cli.py=)*: Isolated disk/SQLite I/O (=storage/= backed by =docs/schema/turns.sql=), harness resolution (=harnesses/=), optional =on-hold= LLM adapters (=ai/=), composition pipelines (=pipelines.py=), CLI (=cli.py=), and agent-forward Org contracts (=_agents/=).
 
 * Non-Negotiable Isolation Caveat
 :PROPERTIES:
@@ -22,50 +27,25 @@ Refactor =agent-org-documents= into a deep-module, reusable Python 3.14 library 
 :END:
 
 - Develop and test the entire rewrite inside a separate parallel package directory, =dist/src/agent_doc_transforms/= (with tests under =tests/doc_transforms/=), until full behavioral parity passes.
-- Do not modify =dist/src/agent_org_documents/= or =dist/bin/= during tickets =01= through =14= so the live =agy= Emacs editor integration continues working uninterrupted.
-- Refactor all references to the old =agent_org_documents/= module cleanly to =agent_doc_transforms/= in the final cutover ticket (currently =15=) and not before, leaving zero legacy compatibility shims.
+- Do not modify =dist/src/agent_org_documents/= or =dist/bin/= during tickets =01= through =11= so the live =agy= Emacs editor integration continues working uninterrupted.
+- Perform zero-legacy-shim cutover and literate notebook synchronization in ticket =12= only after full parity verification passes.
 
-* Design Vocabulary & Deep-Module Seams
-:PROPERTIES:
-:CATEGORY: architecture
-:END:
-Apply deep-module separation of concerns across cohesive single-purpose modules inside =dist/src/agent_doc_transforms/=:
-1. *=org_ast=* (Data Models & Traversal):
-   Immutable frozen dataclasses mirroring =org-element-ast.el= (=OrgData=, =Headline=, =Section=, =PropertyDrawer=, =NodeProperty=, =Keyword=, =Paragraph=, =PlainList=, =ListItem=, =SrcBlock=, =QuoteBlock=, =Table=, =TableRow=, =TableCell=, inline objects, secondary-string headline titles) plus pure functional tree utilities.
-2. *=org_parser=* (Org Parser Submodule):
-   Deep interface (=parse_org=, =parse_objects=) mirroring =org-element.el= precedence across headlines, drawers, blocks, lists, tables, and inline objects.
-3. *=org_emitter=* (Org Layout Serializer):
-   Deep interface (=emit_org(doc, style)=) owning all Org-mode whitespace, subtree spacing, and verbatim comma-escaping invariants.
-4. *=transforms=* (Composable Middleware Pipelines):
-   Provides a middleware transform pipeline paradigm (=(input__last_message =custom_gfm_to_org_transform=> "Last Agent Message") + (input__existing_editor_input =editor_input_transform=> "Input") => tmp__edit_session_intermediate =final__edit_session_transform=> final_edit_session_file=), organized into nested submodules: =transforms/from_gfm=, =transforms/from_org=, and =transforms/from_user_input= (unstructured, fuzzy, fault-tolerant transforms).
-5. *=markdown=* (Markdown Front-End Adapter):
-   Maps GFM blocks and inline spans directly into =OrgData= / =OrgObject= AST nodes so all layout normalization and emission reuse =transforms= and =org_emitter=.
-6. *=transcripts=* (Transcript Seam & Adapters):
-   Defines =@runtime_checkable class TranscriptAdapter(Protocol)=, atomic XDG cache storage, and =AgyTranscriptAdapter=.
-7. *=staging=* & *=cli=*:
-   Thin composition shell wiring transcript adapters, Markdown parser, Org transforms, Org emitter, persistent =edits/= path creation, and CLI entry points.
-8. *Agent-Forward Resources Submodule (=_agents/= / =.agents/=)*:
-   Dedicated submodule exposing machine-readable Org AST contracts, transformation invariants, and agent rules via =importlib.resources=.
+* Granular Vertical-Slice Ticket DAG
 
-* Granular Ticket DAG
-
-| Ticket | Single Feature Scope                                | Depends On             |
-|--------+-----------------------------------------------------+------------------------|
-| =01=   | Isolated =agent_doc_transforms= scaffold        | none                   |
-| =02=   | Immutable Org AST node data models                  | =01=                   |
-| =03=   | Pure functional Org AST traversal and updates       | =02=                   |
-| =04=   | Org parser: headlines, sections, keywords, drawers  | =02=, =03=             |
-| =05=   | Org parser: blocks, plain lists, and tables         | =04=                   |
-| =06=   | Org parser: inline objects and secondary strings    | =02=, =04=             |
-| =07=   | Style-governed Org layout emitter                   | =02=, =03=             |
-| =08=   | Pure =OrgData -> OrgData= AST transformation passes | =02=, =03=             |
-| =09=   | Markdown block parser targeting =OrgData= AST       | =02=, =08=             |
-| =10=   | Markdown inline parser targeting =OrgObject= nodes  | =02=, =09=             |
-| =11=   | =TranscriptAdapter= protocol and atomic cache store | =01=                   |
-| =12=   | =AgyTranscriptAdapter= implementation               | =11=                   |
-| =13=   | Staging renderer and CLI composition in rewrite pkg | =07=, =08=, =10=, =12= |
-| =14=   | Agent-forward =.agents= resources submodule         | =01=, =02=             |
-| =15=   | Parity verification, cutover, and literate sync     | =05=, =06=, =13=, =14= |
+| Feature Slug            | AFW ID                     | Single Feature Scope                                                           | Blocked By                                                |
+|-------------------------+----------------------------+--------------------------------------------------------------------------------+-----------------------------------------------------------|
+| =agent-doc-transforms=  | =agent-doc-transforms#01=  | Scaffold isolated =dist/src/agent_doc_transforms/= package and test tree       | none                                                      |
+| =agent-doc-transforms=  | =agent-doc-transforms#02=  | Pure canonical IR node types and functional traversal (=ir/nodes.py=, =traversal.py=) | =#01=                                                |
+| =agent-doc-transforms=  | =agent-doc-transforms#03=  | Pure IR-to-IR transforms (=ir/transforms.py=: grilling Q/A, emoji, shifts)     | =#02=                                                     |
+| =agent-doc-transforms=  | =agent-doc-transforms#04=  | Vertical slice =formats/org/= schema and parser (=schema.py=, =parse.py=)      | =#02=                                                     |
+| =agent-doc-transforms=  | =agent-doc-transforms#05=  | Vertical slice =formats/org/= layout emitter (=emit.py=)                       | =#02=                                                     |
+| =agent-doc-transforms=  | =agent-doc-transforms#06=  | Vertical slice =formats/gfm/= parser, =table.el= grid, and =[fn:tbl-N]= links  | =#02=                                                     |
+| =agent-doc-transforms=  | =agent-doc-transforms#07=  | Vertical slice =formats/user_input/= fault-tolerant draft and Org shift parser | =#02=                                                     |
+| =agent-doc-transforms=  | =agent-doc-transforms#08=  | Vertical slice =formats/agy_transcript/= JSONL schema and pure parser          | =#02=                                                     |
+| =agent-doc-transforms=  | =agent-doc-transforms#09=  | Imperative shell =storage/= (atomic cache, SQLite =turns.sql=, turn writer)    | =#01=, =#05=, =agy-external-editor#13=                    |
+| =agent-doc-transforms=  | =agent-doc-transforms#10=  | Imperative shell =harnesses/= (adapter protocol and =agy= session resolver)    | =#08=, =#09=                                              |
+| =agent-doc-transforms=  | =agent-doc-transforms#11=  | Composition =pipelines.py=, =cli.py=, =__main__.py=, and =_agents/= resources  | =#03=, =#04=, =#05=, =#06=, =#07=, =#10=                  |
+| =agent-doc-transforms=  | =agent-doc-transforms#12=  | Parity verification, zero-shim cutover, and =agent-doc-transforms.org= sync    | =#11=, =gfm-table-el-conversion#05=, =agy-external-editor#11= |
 
 * Verification Standard
 
@@ -76,4 +56,5 @@ Every ticket closes only when all quality gates pass:
 - =uv run pytest=
 - Zero =from __future__ import annotations= imports.
 - Zero third-party runtime dependencies in =pyproject.toml=.
-- Live =dist/src/agent_org_documents/= remains untouched until ticket =15=.
+- Strict acyclic imports verified (=ir/= imports nothing; =formats/*= imports only =ir/=).
+- Live =dist/src/agent_org_documents/= remains untouched until ticket =12=.

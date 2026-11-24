@@ -1,0 +1,23 @@
+#+TITLE: Issue 09: Imperative Shell storage/ (Cache, SQLite turns.sql, Turn Writer)
+
+* Implement Imperative Shell =storage/= (Atomic Cache, SQLite =turns.sql=, Turn File Writer)
+:PROPERTIES:
+:ID: adt-09
+:FEATURE_SLUG: agent-doc-transforms
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #01, #05, agy-external-editor#13
+:ADR: [[file:../../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
+:WRITABLE_PATHS: dist/src/agent_doc_transforms/storage/__init__.py, dist/src/agent_doc_transforms/storage/paths.py, dist/src/agent_doc_transforms/storage/cache.py, dist/src/agent_doc_transforms/storage/db.py, dist/src/agent_doc_transforms/storage/turn_files.py, tests/doc_transforms/test_storage.py
+:END:
+
+Implement the imperative =storage/= shell resolving =AI_INTEGRATION_CACHE_DIR= (default =~/.cache/emacs/ai-integrations=), atomic session-scoped transcript caches, WAL-mode SQLite =turns.sqlite3= using accepted =docs/schema/turns.sql= v1 (=BEGIN IMMEDIATE=, =busy_timeout=3000=), and canonical =<harness>/turns/<session-id>/= turn file writing with 4 lineage properties (=ADR-0007=).
+
+** Deliverables
+- Resolve unified cache paths and enforce mode =0600= atomic turn file writes.
+- Load =docs/schema/turns.sql= v1 in =storage/db.py=, upsert =sessions= and =turns=, and auto-link =parent_turn_id= to the last committed turn.
+- Verify WAL concurrency, rebuild-from-disk recovery, and zero writes outside test temp dirs.
+
+** Acceptance Criteria
+- [ ] =uv run ruff check dist/src tests=, =uv run mypy dist/src tests=, and =uv run pytest= pass.
+- [ ] Strict import boundaries verified (=ir/= pure; =formats/*= imports only =ir/=).

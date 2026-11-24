@@ -1,0 +1,24 @@
+#+TITLE: Issue 14: Opaque Turn Body-Search Abstraction Scripts
+
+* Build Opaque Turn Body-Search Abstraction Scripts (=dist/bin/ai-turn-search*=)
+:PROPERTIES:
+:ID: agy-ed-14
+:FEATURE_SLUG: agy-external-editor
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #11
+:ADR: [[file:../../../../docs/adr/0007-turn-storage-sqlite-index-and-builtin-ui.org][ADR-0007]]
+:WRITABLE_PATHS: ai-integration.org, dist/bin/ai-turn-search, tests/
+:END:
+
+Create a dedicated set of executable search abstraction scripts (=dist/bin/ai-turn-search*=) that expose a stable CLI and structured JSON/TSV output contract for searching turn bodies under =${AI_INTEGRATION_CACHE_DIR:-~/.cache/emacs/ai-integrations}/<harness>/turns/=.
+Implement the initial backend using =rg= composed with standard Unix pipeline tools (=jq=, etc.) strictly behind the script boundary so neither Emacs (=ai-integration-cache.el=) nor Python callers ever depend on =rg= syntax or flags and the engine can pivot to FTS5 or another search backend later with zero caller churn.
+
+** Deliverables
+- Define the stable CLI flags (=--query=, =--harness=, =--project=, =--session=, =--limit=, =--format json|tsv=) and structured output schema (=turn_id=, =session_id=, =file_path=, =line=, =snippet=).
+- Implement and tangle =dist/bin/ai-turn-search= from =ai-integration.org= backed by =rg= + Unix pipeline tools while leaking zero =rg=-specific options into callers.
+- Add end-to-end tests verifying query matching, filtering by harness/session, JSON/TSV parsing, and clean exit codes.
+
+** Acceptance Criteria
+- [ ] =bash -n dist/bin/ai-turn-search= passes and E2E tests verify structured search output over sample turn directories.
+- [ ] Zero callers reference =rg= flags directly; all body search flows through =dist/bin/ai-turn-search=.

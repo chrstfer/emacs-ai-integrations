@@ -1,12 +1,14 @@
 -- ============================================================================
--- Proposed Authoritative SQLite 3 Schema for AI Integration Turn Index
+-- Authoritative SQLite 3 Schema (v1) for AI Integration Turn Index
 -- Location: ${AI_INTEGRATION_CACHE_DIR:-~/.cache/emacs/ai-integrations}/turns.sqlite3
--- Status:   PROPOSED (for Grilling Round 2 / 3 review; ADR-0007)
+-- Status:   ACCEPTED v1 (ADR-0007; Grilling Round 2 / 3)
 --
 -- Canonical Source of Truth:
 --   On-disk Org turn files under <cache-root>/<harness>/turns/<session-id>/*.org
 --   are canonical. This database is a fast, rebuildable metadata/path index
 --   shared by Python (sqlite3) and GNU Emacs 31 (built-in sqlite).
+--   Full-text body search runs through opaque search scripts (dist/bin/ai-turn-search)
+--   so the underlying engine (initially rg + Unix tools) can pivot to FTS5 later.
 -- ============================================================================
 
 -- Connection Bootstrap Pragmas (executed on EVERY open by both Python and Emacs)
@@ -75,15 +77,6 @@ CREATE INDEX IF NOT EXISTS idx_turns_harness_project_updated
 CREATE INDEX IF NOT EXISTS idx_turns_status_updated
     ON turns (status, updated_at DESC);
 
--- ----------------------------------------------------------------------------
--- 3. Optional Full-Text Index (Under Review in Grilling Round 2 / 3 Q2)
---    If chosen over external `rg` (or combined with `rg`), enable FTS5:
---
--- CREATE VIRTUAL TABLE IF NOT EXISTS turns_fts USING fts5(
---     turn_id UNINDEXED,
---     project,
---     last_message_text,
---     input_text,
---     tokenize = 'unicode61'
--- );
--- ----------------------------------------------------------------------------
+-- Full-text body search is intentionally decoupled from turns.sqlite3 behind
+-- opaque search scripts (dist/bin/ai-turn-search*) per ADR-0007. Future schema
+-- versions (PRAGMA user_version >= 2) may add FTS5 transparently behind that seam.

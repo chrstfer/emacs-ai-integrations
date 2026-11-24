@@ -6,7 +6,7 @@
 :FEATURE_SLUG: agy-external-editor
 :TYPE: task
 :STATUS: open
-:BLOCKED_BY: #02
+:BLOCKED_BY: #02, #13
 :ADR: [[file:../../../../docs/adr/0007-turn-storage-sqlite-index-and-builtin-ui.org][ADR-0007]]
 :WRITABLE_PATHS: agent-doc-transforms.org, dist/src/agent_org_documents/staging.py, dist/src/agent_org_documents/transcript.py, dist/bin/agy-emacs-editor, dist/bin/agy-hook-cache, dist/bin/agy-statusline-cache, tests/
 :END:

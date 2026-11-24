@@ -1,0 +1,22 @@
+#+TITLE: Issue 01: Isolated Vertical-Slice Package Scaffold
+
+* Scaffold Isolated =dist/src/agent_doc_transforms/= Package and Test Tree
+:PROPERTIES:
+:ID: adt-01
+:FEATURE_SLUG: agent-doc-transforms
+:TYPE: task
+:STATUS: open
+:ADR: [[file:../../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
+:WRITABLE_PATHS: dist/src/agent_doc_transforms/__init__.py, dist/src/agent_doc_transforms/py.typed, tests/doc_transforms/test_scaffold.py, pyproject.toml
+:END:
+
+Create the parallel Python 3.14 package directory =dist/src/agent_doc_transforms/= and test tree =tests/doc_transforms/= so vertical-slice rewrite development runs alongside live =dist/src/agent_org_documents/= without breaking =agy= integration (=ADR-0008=).
+
+** Deliverables
+- Create =dist/src/agent_doc_transforms/__init__.py= and PEP 561 =py.typed= marker.
+- Register =dist/src/agent_doc_transforms= in =pyproject.toml= wheel/dev-mode configuration without modifying =dist/src/agent_org_documents/=.
+- Add architecture import-boundary test skeleton in =tests/doc_transforms/test_scaffold.py=.
+
+** Acceptance Criteria
+- [ ] =uv run ruff check dist/src tests=, =uv run mypy dist/src tests=, and =uv run pytest= pass.
+- [ ] Strict import boundaries verified (=ir/= pure; =formats/*= imports only =ir/=).

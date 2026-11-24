@@ -1,0 +1,23 @@
+#+TITLE: Issue 03: Pure IR-to-IR Document Transforms
+
+* Implement Pure IR-to-IR Transforms (=ir/transforms.py=)
+:PROPERTIES:
+:ID: adt-03
+:FEATURE_SLUG: agent-doc-transforms
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #02
+:ADR: [[file:../../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
+:WRITABLE_PATHS: dist/src/agent_doc_transforms/ir/transforms.py, tests/doc_transforms/test_ir_transforms.py
+:END:
+
+Implement composable pure =Document -> Document= IR transformations in =ir/transforms.py= including heading-level shifting, idiomatic emoji normalization, grilling Q/A subtree detection, description-list normalization, and whitespace canonicalization.
+
+** Deliverables
+- Implement pure IR transforms preserving verbatim/src block contents.
+- Support composable transform chains with deterministic options dataclasses.
+- Cover grilling Q/A preview generation, emoji mapping, and heading shifts with unit tests.
+
+** Acceptance Criteria
+- [ ] =uv run ruff check dist/src tests=, =uv run mypy dist/src tests=, and =uv run pytest= pass.
+- [ ] Strict import boundaries verified (=ir/= pure; =formats/*= imports only =ir/=).

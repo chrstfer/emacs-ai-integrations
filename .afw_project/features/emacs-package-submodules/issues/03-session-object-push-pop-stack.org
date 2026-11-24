@@ -15,5 +15,5 @@ Implement a buffer-local per-turn Org element stack in =dist/lisp/ai-integration
 ** Deliverables
 - Push complete Org elements at point (entire subtree on a headline, list item with nested sub-items, block, paragraph) via both cut-to-stack and copy-to-stack commands.
 - Implement =pop= (LIFO) and =pop-all= (LIFO default, =C-u= prefix FIFO).
-- Build interactive stack inspection, sorting, and reordering commands on top of =ai-integration-ui.el=.
+- Build interactive stack inspection, reordering (=M-up=/=M-down=, =K=/=J=), and 5 preset sort modes (push order, reverse, heading level, alphabetical preview, element type) on top of =ai-integration-ui.el=.
 - Add ERT tests verifying cut, copy, subtree bounds, LIFO/FIFO pop-all, and stack reordering.

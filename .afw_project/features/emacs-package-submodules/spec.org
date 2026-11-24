@@ -78,12 +78,12 @@ For complex subpackages, use this canonical Org subtree layout inside =ai-integr
 |----------------------------+---------------+---------------------------------------------------------------------------------------+--------------------------|
 | =emacs-package-submodules= | =elisp-mod-01= | Extract =ai-integration-core.el= generic turn & harness foundation                   | =agy-ed-07=                  |
 | =emacs-package-submodules= | =elisp-mod-07= | Extract =ai-integration-ui.el= standard shared UI toolkit                            | =elisp-mod-01=               |
-| =emacs-package-submodules= | =elisp-mod-08= | Extract =ai-integration-db.el= SQLite turn metadata and path interface               | =elisp-mod-01=, =agy-ed-11=  |
-| =emacs-package-submodules= | =elisp-mod-02= | Extract =ai-integration-edit.el= (commit, abort, save-edit, C-c ' fix)               | =elisp-mod-01=               |
-| =emacs-package-submodules= | =elisp-mod-03= | Add turn object stack (cut, copy, LIFO/FIFO pop, UI sort/reorder) in =edit.el=       | =elisp-mod-02=, =elisp-mod-07= |
-| =emacs-package-submodules= | =elisp-mod-04= | Extract =ai-integration-nav.el= section and heading navigation                       | =elisp-mod-01=               |
-| =emacs-package-submodules= | =elisp-mod-05= | Extract =ai-integration-templates.el= with ={{token}}= placeholders                  | =elisp-mod-01=, =elisp-mod-07= |
-| =emacs-package-submodules= | =elisp-mod-09= | Extract =ai-integration-cache.el= cache search, browsing, and query tools            | =01=, =07=, =08=             |
+| =emacs-package-submodules= | =elisp-mod-08= | Extract =ai-integration-db.el= SQLite turn metadata and path interface               | =#01=, =agy-ed-11=, =agy-ed-13= |
+| =emacs-package-submodules= | =elisp-mod-02= | Extract =ai-integration-edit.el= (commit, abort, save-edit, C-c ' fix)               | =#01=                           |
+| =emacs-package-submodules= | =elisp-mod-03= | Add turn object stack (cut, copy, LIFO/FIFO pop, UI sort/reorder) in =edit.el=       | =#02=, =#07=                    |
+| =emacs-package-submodules= | =elisp-mod-04= | Extract =ai-integration-nav.el= section and heading navigation                       | =#01=                           |
+| =emacs-package-submodules= | =elisp-mod-05= | Extract =ai-integration-templates.el= with ={{token}}= placeholders                  | =#01=, =#07=                    |
+| =emacs-package-submodules= | =elisp-mod-09= | Extract =ai-integration-cache.el= cache search (DB + =ai-turn-search=) & browse UI   | =#01=, =#07=, =#08=, =agy-ed-14=|
 | =emacs-package-submodules= | =elisp-mod-10= | Extract =ai-integration-sessions.el= session discovery and multi-session management  | =01=, =07=, =08=, =09=       |
 | =emacs-package-submodules= | =elisp-mod-11= | Extract =ai-integration-inference-provider.el= Emacs inference contract (=on-hold=)  | =01=, =07= (on-hold)         |
 | =emacs-package-submodules= | =elisp-mod-06= | Extract =ai-integration-agy.el= adapter and =ai-integration.el= facade               | =02=, =03=, =04=, =05=, =10= |

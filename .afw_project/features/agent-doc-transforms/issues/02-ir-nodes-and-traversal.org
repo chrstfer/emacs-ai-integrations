@@ -1,0 +1,23 @@
+#+TITLE: Issue 02: Pure Canonical IR Nodes and Traversal
+
+* Implement Pure Canonical IR Models and Traversal (=ir/nodes.py=, =ir/traversal.py=)
+:PROPERTIES:
+:ID: adt-02
+:FEATURE_SLUG: agent-doc-transforms
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #01
+:ADR: [[file:../../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
+:WRITABLE_PATHS: dist/src/agent_doc_transforms/ir/__init__.py, dist/src/agent_doc_transforms/ir/nodes.py, dist/src/agent_doc_transforms/ir/traversal.py, tests/doc_transforms/test_ir_nodes.py
+:END:
+
+Define immutable frozen dataclass IR nodes modeled after =org-element-ast.el= and pure functional tree traversal/rewrite utilities in =ir/=. =ir/= must import nothing from =formats/=, =storage/=, =harnesses/=, or =ai/=.
+
+** Deliverables
+- Implement frozen slotted dataclasses for document, headlines, drawers, blocks, lists, tables, footnotes, and inline objects in =ir/nodes.py=.
+- Implement pure functional tree walk, map, filter, and immutable rewrite helpers in =ir/traversal.py=.
+- Verify zero imports from sibling packages and strict =mypy= + =pytest= coverage.
+
+** Acceptance Criteria
+- [ ] =uv run ruff check dist/src tests=, =uv run mypy dist/src tests=, and =uv run pytest= pass.
+- [ ] Strict import boundaries verified (=ir/= pure; =formats/*= imports only =ir/=).

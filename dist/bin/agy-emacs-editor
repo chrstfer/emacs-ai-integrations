@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# [[file:../../ai-integration.org::*External Editor Wrapper (=bin/agy-emacs-editor=)][External Editor Wrapper (=bin/agy-emacs-editor=):1]]
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*External Editor Wrapper (=bin/agy-emacs-editor=)][External Editor Wrapper (=bin/agy-emacs-editor=):1]]
 set -euo pipefail
 
 if [[ $# -lt 1 ]]; then

@@ -14,5 +14,5 @@ Create =dist/lisp/ai-integration/ai-integration-ui.el= providing reusable UI pri
 
 ** Deliverables
 - Author the =ai-integration-ui.el= subtree in =ai-integration.org= following the canonical Org-mode subpackage layout (=Public API=, =Interactive Commands=, =Internal State and Helpers=).
-- Provide reusable primitives for interactive selection, tabular list inspection, and item reordering using built-in GNU Emacs 31 UI facilities.
+- Provide reusable primitives for interactive selection (=completing-read=), tabular list inspection (=tabulated-list-mode= with standardized =M-up=/=M-down= and =K=/=J= item reordering), and a main built-in =transient= dispatch menu bound to =C-c C-x u=.
 - Verify clean byte compilation (=byte-compile-error-on-warn t=), =org-babel-detangle=, and ERT unit coverage.

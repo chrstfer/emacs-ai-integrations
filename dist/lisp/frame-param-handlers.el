@@ -1,6 +1,6 @@
 ;;; frame-param-handlers.el --- Declarative frame parameter handler dispatch -*- lexical-binding: t; -*-
 
-;; [[file:../../ai-integration.org::*Header][Header:2]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Header][Header:2]]
 ;; Author: chrstfer
 ;; Version: 0.1.0
 ;; Package-Requires: ((emacs "29.1"))
@@ -18,7 +18,7 @@
 (require 'server)
 ;; Header:2 ends here
 
-;; [[file:../../ai-integration.org::*Registry and Dispatch Engine][Registry and Dispatch Engine:1]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Registry and Dispatch Engine][Registry and Dispatch Engine:1]]
 (defgroup frame-param-handlers nil
   "Dispatch custom frame parameters to registered handler functions."
   :group 'frames

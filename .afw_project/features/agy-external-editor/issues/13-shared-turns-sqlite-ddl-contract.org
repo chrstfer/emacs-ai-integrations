@@ -1,0 +1,23 @@
+#+TITLE: Issue 13: Install and Validate Shared SQLite turns.sql v1 DDL Contract
+
+* Install and Validate Shared =docs/schema/turns.sql= v1 DDL Contract
+:PROPERTIES:
+:ID: agy-ed-13
+:FEATURE_SLUG: agy-external-editor
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #02
+:ADR: [[file:../../../../docs/adr/0007-turn-storage-sqlite-index-and-builtin-ui.org][ADR-0007]]
+:WRITABLE_PATHS: docs/schema/turns.sql, pyproject.toml, dist/src/agent_org_documents/, ai-integration.org, tests/
+:END:
+
+Package the accepted =v1= SQLite DDL ([[file:../../../../docs/schema/turns.sql][docs/schema/turns.sql]]) as the single authoritative schema consumed by both Python (=sqlite3=) and GNU Emacs 31 (=ai-integration-db.el=), and add automated dual-runtime schema conformance tests (=PRAGMA user_version = 1=, WAL mode, =busy_timeout = 3000=, =BEGIN IMMEDIATE= write safety, =STRICT= constraints).
+
+** Deliverables
+- Expose =turns.sql= cleanly for Python (=importlib.resources= or package data) and Emacs (=ai-integration.org= / =dist/lisp/=) from one single source of truth.
+- Verify idempotent bootstrap pragmas (=journal_mode=WAL=, =synchronous=NORMAL=, =foreign_keys=ON=, =busy_timeout=3000=, =user_version=1=) on both Python 3.14 and GNU Emacs 31.
+- Add cross-runtime pytest + ERT tests validating concurrent WAL reads/writes and =STRICT= check constraints.
+
+** Acceptance Criteria
+- [ ] =uv run pytest= validates DDL loading, pragmas, =sessions= and =turns= constraints, and =BEGIN IMMEDIATE= writes.
+- [ ] =emacs --batch= ERT test opens a Python-created =turns.sqlite3= in WAL mode and executes verified reads/writes with zero lock errors.

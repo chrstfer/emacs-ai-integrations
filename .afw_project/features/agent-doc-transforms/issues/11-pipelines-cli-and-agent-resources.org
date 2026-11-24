@@ -1,0 +1,23 @@
+#+TITLE: Issue 11: Composition pipelines.py, cli.py, and _agents/ Resources
+
+* Implement =pipelines.py=, =cli.py=, =__main__.py=, and =_agents/= Contracts
+:PROPERTIES:
+:ID: adt-11
+:FEATURE_SLUG: agent-doc-transforms
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #03, #04, #05, #06, #07, #10
+:ADR: [[file:../../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
+:WRITABLE_PATHS: dist/src/agent_doc_transforms/pipelines.py, dist/src/agent_doc_transforms/cli.py, dist/src/agent_doc_transforms/__main__.py, dist/src/agent_doc_transforms/_agents/, tests/doc_transforms/test_pipelines_cli.py
+:END:
+
+Wire vertical format slices, pure IR transforms, storage, and harnesses inside =pipelines.py= and =cli.py= (=prepare-staging=, =convert-md=, =cache-hook=, =cache-statusline=, =rebuild-index=), and package ATE-01 Org contracts under =_agents/= via =importlib.resources=.
+
+** Deliverables
+- Implement composable turn-preparation and Markdown-to-Org pipelines in =pipelines.py= with optional dependency-injected AI enricher protocol hook.
+- Implement =cli.py= and =__main__.py= matching all flags (=--table-format=, =--max-table-width=, =--session-key=).
+- Add =_agents/= Org contract files and loader helper tested via =importlib.resources=.
+
+** Acceptance Criteria
+- [ ] =uv run ruff check dist/src tests=, =uv run mypy dist/src tests=, and =uv run pytest= pass.
+- [ ] Strict import boundaries verified (=ir/= pure; =formats/*= imports only =ir/=).

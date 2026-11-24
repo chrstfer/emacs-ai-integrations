@@ -6,7 +6,7 @@ digraph TurnsSchemaER {
         pad="0.4",
         nodesep="0.7",
         ranksep="1.0",
-        label="Proposed SQLite Schema: turns.sqlite3 (PRAGMA user_version = 1, WAL, STRICT)",
+        label="Accepted SQLite Schema v1: turns.sqlite3 (PRAGMA user_version = 1, WAL, STRICT)",
         labelloc="t"
     ];
     node [shape=plain, fontname="Helvetica", fontsize=10];
@@ -49,13 +49,12 @@ digraph TurnsSchemaER {
         </TABLE>
     >];
 
-    turns_fts [label=<
-        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" BGCOLOR="#fefce8" COLOR="#a16207" STYLE="DASHED">
-            <TR><TD BGCOLOR="#a16207" ALIGN="LEFT"><FONT COLOR="white"><B>turns_fts (Optional FTS5 - Q2)</B></FONT></TD></TR>
-            <TR><TD ALIGN="LEFT" PORT="pk">turn_id (UNINDEXED)</TD></TR>
-            <TR><TD ALIGN="LEFT">project</TD></TR>
-            <TR><TD ALIGN="LEFT">last_message_text</TD></TR>
-            <TR><TD ALIGN="LEFT">input_text</TD></TR>
+    search_seam [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" BGCOLOR="#fefce8" COLOR="#a16207">
+            <TR><TD BGCOLOR="#a16207" ALIGN="LEFT"><FONT COLOR="white"><B>Opaque Body-Search Scripts</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT" PORT="entry">dist/bin/ai-turn-search*</TD></TR>
+            <TR><TD ALIGN="LEFT">Stable JSON/TSV contract (hides rg/jq)</TD></TR>
+            <TR><TD ALIGN="LEFT">Swappable to FTS5 later with zero caller churn</TD></TR>
         </TABLE>
     >];
 
@@ -71,6 +70,6 @@ digraph TurnsSchemaER {
     sessions:pk -> turns:sid [label="1 : N\nON DELETE CASCADE"];
     sessions:parent -> sessions:pk [label="0..1\nbranching session"];
     turns:parent -> turns:pk [label="0..1\nbranching turn lineage"];
-    turns:pk -> turns_fts:pk [style=dashed, color="#a16207", label="optional\nFTS5 sync"];
     turns -> org_files [style=dotted, color="#065f46", label="file_path\n(rebuildable)"];
+    search_seam:entry -> org_files [style=dashed, color="#a16207", label="full-text scan\n(pluggable backend)"];
 }

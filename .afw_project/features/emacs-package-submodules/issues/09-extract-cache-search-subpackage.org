@@ -6,11 +6,11 @@
 :FEATURE_SLUG: emacs-package-submodules
 :TYPE: task
 :STATUS: open
-:BLOCKED_BY: #01, #07, #08
+:BLOCKED_BY: #01, #07, #08, agy-external-editor#14
 :WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-cache.el, tests/test_ai_integration.el
 :END:
 
-Create =dist/lisp/ai-integration/ai-integration-cache.el= for cache lifecycle operations, interactive cache browsing, search/query tools, and data structures ready for nested branching sessions.
+Create =dist/lisp/ai-integration/ai-integration-cache.el= for cache lifecycle operations, interactive cache browsing, metadata/full-text search tools (querying =ai-integration-db.el= for metadata and invoking opaque =dist/bin/ai-turn-search= scripts without leaking =rg= internals), and data structures ready for nested branching sessions.
 
 ** Deliverables
 - Implement cache inspection, pruning (untouched aborts and optional =max_age_days=), and index rebuild from on-disk turn files into =ai-integration-db.el=.

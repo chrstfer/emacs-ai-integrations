@@ -1,0 +1,23 @@
+#+TITLE: Issue 06: Vertical Slice formats/gfm Parser and table.el Support
+
+* Implement Vertical Slice =formats/gfm/= Parser, =table.el= Grid Layout, and =[fn:tbl-N]= Links
+:PROPERTIES:
+:ID: adt-06
+:FEATURE_SLUG: agent-doc-transforms
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #02
+:ADR: [[file:../../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
+:WRITABLE_PATHS: dist/src/agent_doc_transforms/formats/gfm/__init__.py, dist/src/agent_doc_transforms/formats/gfm/schema.py, dist/src/agent_doc_transforms/formats/gfm/parse.py, dist/src/agent_doc_transforms/formats/gfm/table_el.py, tests/doc_transforms/test_formats_gfm.py
+:END:
+
+Implement the GFM Markdown vertical slice parsing blocks, inline spans, links (with =file://= line-anchor normalization), and tables into canonical =ir= nodes, plus width-aware =table.el= grid rendering and document-unique =[fn:tbl-N]= link extraction (=ADR-0004=).
+
+** Deliverables
+- Parse GFM headings, fenced blocks, blockquotes, lists, task items, links, inline emphasis, and tables into =ir= nodes.
+- Implement closed =+---+= =table.el= cell wrapping and =[fn:tbl-N]= overflowing link footnotes.
+- Verify zero imports from sibling =formats/*= or I/O layers.
+
+** Acceptance Criteria
+- [ ] =uv run ruff check dist/src tests=, =uv run mypy dist/src tests=, and =uv run pytest= pass.
+- [ ] Strict import boundaries verified (=ir/= pure; =formats/*= imports only =ir/=).

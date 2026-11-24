@@ -1,0 +1,23 @@
+#+TITLE: Issue 07: Vertical Slice formats/user_input
+
+* Implement Vertical Slice =formats/user_input/= Fault-Tolerant Draft Parser
+:PROPERTIES:
+:ID: adt-07
+:FEATURE_SLUG: agent-doc-transforms
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #02
+:ADR: [[file:../../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
+:WRITABLE_PATHS: dist/src/agent_doc_transforms/formats/user_input/__init__.py, dist/src/agent_doc_transforms/formats/user_input/schema.py, dist/src/agent_doc_transforms/formats/user_input/parse.py, tests/doc_transforms/test_formats_user_input.py
+:END:
+
+Implement the =formats/user_input/= vertical slice for fault-tolerant parsing of unstructured user drafts and existing Org-mode drafts (handling symmetric +1/-1 heading shifts outside verbatim/src blocks).
+
+** Deliverables
+- Detect existing Org structure vs plain prose in user draft inputs without failing on malformed syntax.
+- Parse user draft text into canonical =ir= nodes ready for symmetric heading shifting.
+- Add unit tests covering mixed prose, nested Org subtrees, and verbatim code blocks.
+
+** Acceptance Criteria
+- [ ] =uv run ruff check dist/src tests=, =uv run mypy dist/src tests=, and =uv run pytest= pass.
+- [ ] Strict import boundaries verified (=ir/= pure; =formats/*= imports only =ir/=).
