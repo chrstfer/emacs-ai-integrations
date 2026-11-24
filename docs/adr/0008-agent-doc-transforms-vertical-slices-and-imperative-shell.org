@@ -1,0 +1,32 @@
+#+TITLE: 0008: agent-doc-transforms Vertical-Slice Architecture and Imperative Shell
+#+AUTHOR: chrstfer
+#+DATE: 2026-11-23
+#+PROPERTY: TYPE adr
+#+PROPERTY: STATUS accepted
+#+PROPERTY: CATEGORY architecture
+#+PROPERTY: SUBCATEGORY python
+#+OPTIONS: toc:nil num:nil
+
+* Context
+The initial =agent-doc-transforms= specification grouped modules horizontally (=org_ast/=, =org_parser/=, =org_emitter.py=, =markdown/=).
+Per [[file:../../.afw_project/features/agent-doc-transforms/spec-addendum.org][spec-addendum.org]], horizontal layering scatters format cohesion across directories, couples format-to-format conversions, and risks mixing pure parsing with impure network or disk I/O.
+Grilling Round 1 / 3 settled the vertical-slice boundaries and imperative-shell layout.
+
+* Decision
+1. Organize =dist/src/agent_doc_transforms/= (developed in parallel without touching live =dist/src/agent_org_documents/= until parity cutover) into five explicit dependency layers:
+   - =ir/=: Pure canonical document AST (=nodes.py=, =traversal.py=) and pure IR-to-IR transforms (=transforms.py=, including grilling Q/A detection, emoji normalization, and heading shifts). Imports nothing from sibling packages.
+   - =formats/=: Vertical format slices importing strictly from =ir/= (never sibling formats, never =ai/=, never =storage/=). Phase 1 slices:
+     - =formats/org/= (=schema.py=, =parse.py=, =emit.py=)
+     - =formats/gfm/= (=schema.py=, =parse.py=, =table_el.py= grid emission support)
+     - =formats/user_input/= (fault-tolerant draft/Org parsing and shift helpers)
+     - =formats/agy_transcript/= (Antigravity JSONL transcript record schema and pure parser)
+   - =storage/=: Imperative disk/database shell owning =AI_INTEGRATION_CACHE_DIR= resolution, atomic session-scoped transcript caches, WAL-mode SQLite =turns.sqlite3= (=docs/schema/turns.sql=), and turn =.org= file staging.
+   - =harnesses/=: Imperative harness adapter protocol (=TranscriptAdapter= / =HarnessAdapter=) and =harnesses/agy.py= session-isolated transcript resolution.
+   - =ai/=: Isolated impure LLM boundary (=protocols.py=, pure =prompts.py=, =clients/=; =on-hold= per =ADR-0006=).
+   - =pipelines.py=, =cli.py=, and =_agents/=: Thin composition pipelines, CLI entry point, and machine-readable Org contracts.
+2. Replace the 15 pre-addendum horizontal tickets in =.afw_project/features/agent-doc-transforms/issues/= directly with granular vertical-slice tickets and include them in the active AFW task graph.
+
+* Consequences
+- Adding a new document format or AI harness touches one isolated vertical package without shotgun edits.
+- Pure =ir/= and =formats/*= remain 100% deterministic, zero-I/O, and trivially unit-testable.
+- Zero legacy shims or stale horizontal-layer tickets pollute the AFW task graph.

@@ -1,0 +1,68 @@
+digraph SqliteDualWriterFlow {
+    graph [
+        rankdir=TB,
+        fontname="Helvetica",
+        fontsize=11,
+        pad="0.4",
+        nodesep="0.5",
+        ranksep="0.7",
+        label="Dual-Writer SQLite Concurrency & Lifecycle Architecture (Python + GNU Emacs 31)",
+        labelloc="t"
+    ];
+    node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, color="#334155"];
+    edge [fontname="Helvetica", fontsize=9, color="#334155"];
+
+    ddl [
+        label="Single Authoritative DDL\ndocs/schema/turns.sql\n(PRAGMA user_version = 1, WAL, busy_timeout = 3000)",
+        fillcolor="#ede9fe", color="#5b21b6"
+    ];
+
+    subgraph cluster_python {
+        label="Python Side (agent-org-documents / agent-doc-transforms)";
+        style="rounded,dashed";
+        color="#1d4ed8";
+        py_open [
+            label="storage/db.py (stdlib sqlite3)\nOn Ctrl+g open:\n1. Apply pragmas + idempotent DDL\n2. BEGIN IMMEDIATE\n3. Upsert sessions + insert turns (status='open')\n4. Auto-link parent_turn_id -> last committed\n5. COMMIT + close",
+            fillcolor="#eff6ff", color="#1d4ed8"
+        ];
+    }
+
+    subgraph cluster_emacs {
+        label="GNU Emacs 31 Side (dist/lisp/ai-integration/)";
+        style="rounded,dashed";
+        color="#047857";
+        el_db [
+            label="ai-integration-db.el (built-in sqlite.c)\nOn open: apply identical pragmas + DDL check\nShort BEGIN IMMEDIATE writes on:\n- C-x C-s -> status='saved', input_modified=1\n- Commit  -> status='committed', committed_at\n- Abort   -> DELETE row if untouched, else 'aborted'",
+            fillcolor="#ecfdf5", color="#047857"
+        ];
+        el_ui [
+            label="ai-integration-cache.el & -sessions.el\nNon-blocking WAL reads for:\n- Session discovery & branching trees\n- Turn search, filtering & age pruning\n- rebuild-index from canonical .org files",
+            fillcolor="#f0fdf4", color="#047857"
+        ];
+    }
+
+    db [
+        shape=cylinder,
+        label="turns.sqlite3 (WAL + SHM)\n${AI_INTEGRATION_CACHE_DIR:-~/.cache/emacs/ai-integrations}/turns.sqlite3",
+        fillcolor="#fef3c7", color="#b45309"
+    ];
+
+    disk [
+        shape=folder,
+        label="Canonical On-Disk Turn Files\n<cache-root>/<harness>/turns/<session-id>/<turn>.org\n(mode 0600, full :PROPERTIES: lineage drawer)",
+        fillcolor="#f1f5f9", color="#334155"
+    ];
+
+    ddl -> py_open [label="bundled / loaded"];
+    ddl -> el_db [label="bundled / loaded"];
+
+    py_open -> disk [label="1. Write canonical .org\n(atomic rename)"];
+    py_open -> db [label="2. BEGIN IMMEDIATE\nUPSERT open turn"];
+
+    el_db -> disk [label="C-x C-s / commit write\nor untouched-abort rm"];
+    el_db -> db [label="BEGIN IMMEDIATE\nUPDATE / DELETE"];
+
+    db -> el_ui [label="Concurrent WAL\nSELECT queries"];
+    disk -> el_ui [style=dashed, label="rebuild-index\n(recovery path)"];
+    el_ui -> db [style=dashed, label="repopulate index"];
+}

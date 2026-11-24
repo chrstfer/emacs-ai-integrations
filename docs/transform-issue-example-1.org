@@ -1,0 +1,88 @@
+Another way another session rendered questions got transformed:
+
+Look in to the conversation transcript, figure out the mapping, improve the way the tranform matches and parses these.
+
+#+begin_src org
+  ,* Last Agent Message
+  :PROPERTIES:
+  :CONVERSATION_ID: 8526f8eb-4eee-466f-9e0b-a91fcbcbaac5
+  :STEP_INDEX: 101
+  :MODEL: gemini-4-neon-high
+  :CREATED_AT: 2026-11-23T16:23:14Z
+  :STATUS: DONE
+  :INPUT_TOKENS: 2348
+  :CACHE_READ_TOKENS: 92774
+  :OUTPUT_TOKENS: 2537
+  :TRANSCRIPT_PATH: /home/chrstfer/.gemini/antigravity-cli/brain/8526f8eb-4eee-466f-9e0b-a91fcbcbaac5/.system_generated/logs/transcript_full.jsonl
+  :END:
+  Recorded your settled choices in [[file:/home/chrstfer/devel/one-off-sessions/unnamed-dmenu-clone/.afw_project/plan.org][plan.org]] and saved the full comparative analysis in [[file:/home/chrstfer/devel/one-off-sessions/unnamed-dmenu-clone/.afw_project/research/architecture-study.org][architecture-study.org]].
+
+  ,** Settled Decisions (Q1, Q4, Q5)
+  - Q1 (Name) :: Keep =unnamed-dmenu-clone= for now with =udc= as the short config prefix.
+  - Q4 (Form Factor) :: Support both *quake-style* (top-anchored drop-down) and *centered* floating layouts via config and CLI flags.
+  - Q5 (Config & Targets) :: Configure all browser targets (=qutebrowser=, =firefox-developer-edition= profiles and =--private-window=), =wl-copy=, and modifier keybinds in =~/.config/unnamed-dmenu-clone/udc.toml=.
+
+  ,** Q2: Abbreviated Quasi-Bayesian PCRI (Rust + Python Seam)
+  Putting browser targets and rules into =~/.config/unnamed-dmenu-clone/udc.toml= creates a third strong architecture alongside the first two:
+
+  - Option A (Pipe-Split) :: Rust menu binary + Python 3.14 browser dispatcher communicating over =stdin=/=stdout= JSONL pipes.
+  - Option B (Rust Core + Python External Hooks) :: Rust handles both the menu binary and default =udc.toml= dispatching. Python 3.14 runs only as optional external hook scripts or custom modes over JSONL (like =rofi -modi script=).
+  - Option C (Embedded =PyO3=) :: One Rust binary links =libpython3.14.so= to run Python routing in-process.
+
+  Evaluated across 5 weighted dimensions ($\kappa_0 = 2.0, N_e = 4.0, \gamma = 1.0$):
+
+  - *D1* Cold-Start Latency (=0.25=)
+  - *D2* Minimal Deps & Arch Rolling ABI Stability (=0.25=)
+  - *D3* Separation of Concerns & Reusability (=0.20=)
+  - *D4* Python Scripting Power (=0.20=)
+  - *D5* Build & Test Simplicity (=0.10=)
+
+  | Option                                         | D1 LCB  | D2 LCB  | D3 LCB  | D4 LCB  | D5 LCB  | Portfolio Drag | $F_{\text{now}}$ | $F_{\text{LCB}}$ | $F_{\text{pot}}$ |
+  |------------------------------------------------+---------+---------+---------+---------+---------+----------------+------------------+------------------+------------------|
+  | *Option A* (Rust Menu + Python Dispatch)       | +0.23   | +0.84   | +0.50   | *+0.80* | +0.21   | 0.192          | +0.711           | +0.549           | +0.764           |
+  | *Option B* (Rust Core+Dispatch + Python Hooks) | *+0.84* | *+0.86* | *+0.81* | +0.20   | *+0.79* | *0.108*        | *+0.827*         | *+0.707*         | *+0.858*         |
+  | *Option C* (Embedded =PyO3=)                   | -1.04   | -1.69   | -1.05   | +0.29   | -1.30   | 1.081          | -0.688           | -0.964           | -0.512           |
+
+
+  ,*** PCRI Takeaways
+  - *Option C (=PyO3=) fails hard* (=F_LCB = -0.964=). Linking =libpython3.14.so= breaks on every Arch rolling Python minor bump (=3.14= to =3.15=) and adds interpreter init cost to plain menu calls.
+  - *Option A* wins *D4* (=+0.80=): Python 3.14 stdlib (=tomllib=, =configparser=) lets you write rich dynamic routing logic directly in Python without touching Rust. Trade-off: ~30 ms Python startup on every =xdg-open= call and two =udc.toml= parsers (Rust for UI, Python for dispatch).
+  - *Option B* wins overall (=F_LCB = +0.707=): One Rust codebase parses =udc.toml= once and keeps static =xdg-open= routes under 15 ms with zero Python overhead. You still script dynamic URL transforms or custom modes in Python via a JSONL hook contract.
+
+
+  ,** Q3: How Three Popular Exemplars Render (=dmenu=, =rofi 2.0=, =fuzzel=)
+  The strongest third Wayland-native exemplar is *=fuzzel=* (written in C by =dnkl=, author of =foot=). Notably, *all
+  three avoid GTK, Qt, OpenGL, and Vulkan*. Every tool paints an offscreen CPU/compositor pixel buffer and commits it
+  atomically.
+
+  1. =dmenu= (Suckless, C, X11) ::
+     - Uses raw =Xlib= (=dmenu.c=) and a minimal custom drawing wrapper (=drw.c=, ~1,000 LOC total).
+     - Allocates one offscreen server =Pixmap= (=XCreatePixmap=), fills solid rectangles with X11 =GC=, paints UTF-8 text via =Xft= (Fontconfig + FreeType), and blits atomically with =XCopyArea=.
+     - Lesson :: A fast menu needs only rectangles, text metrics, font fallback, and double-buffered presentation.
+  2. =rofi 2.0= (C, Unified X11 + Wayland) ::
+     - Merged =rofi-wayland= into a multi-backend C architecture (=libxcb= on X11, =wayland-client= + =wlr-layer-shell-unstable-v1= + =wl_shm= on Wayland).
+     - Uses =GLib= for event loop and =.desktop= parsing, =libxkbcommon= for keymaps, =Cairo= for 2D vector drawing and =.rasi= themes, =Pango= (=pangocairo=) for international text and markup, and =gdk-pixbuf2= for icons.
+     - Exposes pluggable =modi=, including a =script= mode communicating over =stdin=/=stdout=.
+     - Lesson :: Rich themes, rounded boxes, and scriptable modes work well over =wl_shm=, though =GLib + Cairo + Pango= brings a broader C dependency tree.
+  3. =fuzzel= (C, Wayland-Native) ::
+     - Built natively on =wayland-client= + =wlr-layer-shell-unstable-v1= + POSIX shared memory =wl_shm= (=shm_open= + =mmap=) + =libxkbcommon=.
+     - Deliberately skips GTK, GLib, Cairo, and Pango.
+     - Composites rectangles, borders, alpha fills, and icons directly on the CPU with *=pixman=*, and rasterizes cached glyphs (plus color emoji) with *=fcft=* (Fontconfig + FreeType + HarfBuzz + =utf8proc=).
+     - Lesson :: The benchmark Wayland-native design. Sub-10 ms cold start and tiny memory footprint by matching CPU pixel blitting to a simple rectangular UI.
+
+
+  ,*** Translating Those Three C Pipelines to Rust (2026)
+  | Rust Rendering Option                | Closest C Exemplar | Wayland Glue                                                  | 2D Painting                           | Text Shaping / Fonts                            | Trade-Off                                                                                        |
+  |--------------------------------------+--------------------+---------------------------------------------------------------+---------------------------------------+-------------------------------------------------+--------------------------------------------------------------------------------------------------|
+  | *1. Pure-Rust SHM* /(Recommended)/ | =fuzzel= + =rofi=  | =smithay-client-toolkit= (=wlr-layer-shell=, =wl_shm=, =xkb=) | =tiny-skia= (CPU 2D)                  | =cosmic-text= (=fontdb= + =harfrust= + =swash=) | Zero C GUI FFI, antialiased rounded boxes, full HarfBuzz shaping, ~10–15 ms cold start           |
+  | *2. Host-Lib FFI SHM*              | =rofi= / =wmenu=   | =wayland-client= + =wl_shm=                                   | System =cairo= (installed)            | System =pango= (installed)                      | Smallest binary and exact host Fontconfig parity, but drags in =gtk-rs=/=glib= or =unsafe= C FFI |
+  | *3. Raw-Buffer Minimal*            | =dmenu= / =fuzzel= | =smithay-client-toolkit= (=wl_shm=)                           | Custom RGBA =[u8]= painter (~150 LOC) | =cosmic-text= or =swash= + =fontdb=             | Fewest crates, simplest rect-only math, more manual work for rounded corners and clipping        |
+
+
+  ,** Next Decisions Needed to Lock Down the Plan
+  1. Q2 (Rust + Python Seam) :: Do you prefer *Option B* (Rust handles both the menu and default =udc.toml= browser dispatch, with Python 3.14 for optional external script hooks/modes) or *Option A* (Rust menu binary + Python 3.14 handles all browser dispatch)?
+  2. Q3 (Wayland Rendering Stack) :: After comparing =dmenu=, =rofi 2.0=, and =fuzzel=, do you want *Rust Option 1*
+     (=smithay-client-toolkit= + =tiny-skia= + =cosmic-text=), *Rust Option 2* (system =pangocairo= FFI), or *Rust Option
+     3* (custom RGBA buffer + =cosmic-text=)?
+#+end_src
+

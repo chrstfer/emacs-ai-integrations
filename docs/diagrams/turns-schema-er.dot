@@ -1,0 +1,76 @@
+digraph TurnsSchemaER {
+    graph [
+        rankdir=LR,
+        fontname="Helvetica",
+        fontsize=11,
+        pad="0.4",
+        nodesep="0.7",
+        ranksep="1.0",
+        label="Proposed SQLite Schema: turns.sqlite3 (PRAGMA user_version = 1, WAL, STRICT)",
+        labelloc="t"
+    ];
+    node [shape=plain, fontname="Helvetica", fontsize=10];
+    edge [fontname="Helvetica", fontsize=9, color="#334155"];
+
+    sessions [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" BGCOLOR="#f8fafc" COLOR="#334155">
+            <TR><TD BGCOLOR="#1e293b" ALIGN="LEFT"><FONT COLOR="white"><B>sessions</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT" PORT="pk"><B>PK</B> session_id : TEXT</TD></TR>
+            <TR><TD ALIGN="LEFT">harness : TEXT NOT NULL</TD></TR>
+            <TR><TD ALIGN="LEFT">project : TEXT NOT NULL</TD></TR>
+            <TR><TD ALIGN="LEFT">cwd : TEXT NOT NULL</TD></TR>
+            <TR><TD ALIGN="LEFT" PORT="parent"><B>FK</B> parent_session_id : TEXT (nullable)</TD></TR>
+            <TR><TD ALIGN="LEFT">branch_turn_id : TEXT (nullable)</TD></TR>
+            <TR><TD ALIGN="LEFT">transcript_path : TEXT (nullable)</TD></TR>
+            <TR><TD ALIGN="LEFT">created_at : TEXT NOT NULL</TD></TR>
+            <TR><TD ALIGN="LEFT">updated_at : TEXT NOT NULL</TD></TR>
+        </TABLE>
+    >];
+
+    turns [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" BGCOLOR="#f8fafc" COLOR="#334155">
+            <TR><TD BGCOLOR="#0f4c81" ALIGN="LEFT"><FONT COLOR="white"><B>turns</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT" PORT="pk"><B>PK</B> turn_id : TEXT (&lt;YYYYMMDD-HHMMSS&gt;-&lt;hex6&gt;)</TD></TR>
+            <TR><TD ALIGN="LEFT" PORT="sid"><B>FK</B> session_id : TEXT NOT NULL</TD></TR>
+            <TR><TD ALIGN="LEFT" PORT="parent"><B>FK</B> parent_turn_id : TEXT (nullable)</TD></TR>
+            <TR><TD ALIGN="LEFT">turn_seq : INTEGER NOT NULL (&gt;= 1)</TD></TR>
+            <TR><TD ALIGN="LEFT">harness : TEXT NOT NULL</TD></TR>
+            <TR><TD ALIGN="LEFT">project : TEXT NOT NULL</TD></TR>
+            <TR><TD ALIGN="LEFT">cwd : TEXT NOT NULL</TD></TR>
+            <TR><TD ALIGN="LEFT">status : TEXT (open|saved|committed|aborted)</TD></TR>
+            <TR><TD ALIGN="LEFT">model : TEXT (nullable)</TD></TR>
+            <TR><TD ALIGN="LEFT">step_index : INTEGER (nullable)</TD></TR>
+            <TR><TD ALIGN="LEFT"><B>UQ</B> file_path : TEXT NOT NULL</TD></TR>
+            <TR><TD ALIGN="LEFT">input_modified : INTEGER (0|1)</TD></TR>
+            <TR><TD ALIGN="LEFT">input_preview : TEXT</TD></TR>
+            <TR><TD ALIGN="LEFT">created_at : TEXT NOT NULL</TD></TR>
+            <TR><TD ALIGN="LEFT">updated_at : TEXT NOT NULL</TD></TR>
+            <TR><TD ALIGN="LEFT">committed_at : TEXT (nullable)</TD></TR>
+        </TABLE>
+    >];
+
+    turns_fts [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" BGCOLOR="#fefce8" COLOR="#a16207" STYLE="DASHED">
+            <TR><TD BGCOLOR="#a16207" ALIGN="LEFT"><FONT COLOR="white"><B>turns_fts (Optional FTS5 - Q2)</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT" PORT="pk">turn_id (UNINDEXED)</TD></TR>
+            <TR><TD ALIGN="LEFT">project</TD></TR>
+            <TR><TD ALIGN="LEFT">last_message_text</TD></TR>
+            <TR><TD ALIGN="LEFT">input_text</TD></TR>
+        </TABLE>
+    >];
+
+    org_files [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" BGCOLOR="#ecfdf5" COLOR="#065f46">
+            <TR><TD BGCOLOR="#065f46" ALIGN="LEFT"><FONT COLOR="white"><B>Canonical On-Disk Org Files</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT">&lt;cache-root&gt;/&lt;harness&gt;/turns/&lt;session-id&gt;/&lt;turn&gt;.org</TD></TR>
+            <TR><TD ALIGN="LEFT">:TURN_ID:, :SESSION_ID:, :PARENT_TURN_ID:, :TURN_SEQ:</TD></TR>
+            <TR><TD ALIGN="LEFT">Source of truth (rebuildable into turns.sqlite3)</TD></TR>
+        </TABLE>
+    >];
+
+    sessions:pk -> turns:sid [label="1 : N\nON DELETE CASCADE"];
+    sessions:parent -> sessions:pk [label="0..1\nbranching session"];
+    turns:parent -> turns:pk [label="0..1\nbranching turn lineage"];
+    turns:pk -> turns_fts:pk [style=dashed, color="#a16207", label="optional\nFTS5 sync"];
+    turns -> org_files [style=dotted, color="#065f46", label="file_path\n(rebuildable)"];
+}

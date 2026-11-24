@@ -53,7 +53,8 @@ The =afw= CLI binary is broken, so manual Org tracking replaces CLI commands.
 - Verified in Emacs 31.1: =table.el= (=table--probe-cell=) rejects =+===+= header borders and rejects ragged raw-character rows; every row must use =+---+= borders and identical raw character column widths.
 - Verified in Emacs 31.1: native SQLite support (=(sqlite-available-p)=) is =t= and =transient= is built in, enabling =ai-integration-db.el= and =ai-integration-ui.el= with zero external Emacs dependencies.
 - Known bug (=agy-ed-07=): =C-c '= (=org-edit-special=) fails to save inside dissociated staging buffers because =org-edit-src-save= attempts to save the parent buffer whose =buffer-file-name= is =nil=.
-- Architectural Decision Records live under [[file:docs/adr/][docs/adr/]] (=0001= through =0007=).
+- Architectural Decision Records live under [[file:docs/adr/][docs/adr/]] (=0001= through =0008=).
+- Proposed SQLite turn schema DDL lives at [[file:docs/schema/turns.sql][docs/schema/turns.sql]] with Graphviz ER and dual-writer flow diagrams under [[file:docs/diagrams/][docs/diagrams/]].
 
 * Antigravity CLI (=agy=) Facts
 :PROPERTIES:

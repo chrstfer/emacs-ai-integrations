@@ -1117,6 +1117,21 @@ Normal Org buffers and normal =emacsclient= invocations never run any =ai-integr
       (set-buffer-modified-p nil))))
 
 ;;;###autoload
+(defun ai-integration-agy-toggle-visual-wrap ()
+  "Toggle `visual-line-mode' and `visual-wrap-prefix-mode' together."
+  (interactive)
+  (let* ((has-prefix (fboundp 'visual-wrap-prefix-mode))
+         (both-on (and visual-line-mode
+                       (or (not has-prefix)
+                           (bound-and-true-p visual-wrap-prefix-mode))))
+         (arg (if both-on -1 1)))
+    (visual-line-mode arg)
+    (when has-prefix
+      (visual-wrap-prefix-mode arg))
+    (message "Visual line and wrap prefix %s"
+             (if (> arg 0) "enabled" "disabled"))))
+
+;;;###autoload
 (define-derived-mode ai-integration-agy-org-mode org-mode "AgyOrg"
   "Major mode derived from `org-mode' for Antigravity CLI staging buffers.
 Inherits `org-mode' and `org-mode-hook', then applies buffer-local `agy'
@@ -1124,6 +1139,9 @@ session setup, initial folding, optional default template insertion, and
 `ai-integration-agy-edit-mode'."
   :group 'ai-integration
   (ai-integration-agy--setup-buffer))
+
+(keymap-set ai-integration-agy-org-mode-map
+            "C-c C-x W" #'ai-integration-agy-toggle-visual-wrap)
 
 ;; Register `ai-integration-agy-org-mode' with `kirigami' when installed so
 ;; `kirigami-toggle-fold' uses the `org-mode' backend in derived buffers.
