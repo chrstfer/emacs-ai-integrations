@@ -1,10 +1,18 @@
 """Unit tests for the pure-Python Markdown-to-Org converter."""
 
+import shutil
+import subprocess
+from typing import TYPE_CHECKING
+
+import pytest
 from agent_org_documents.markdown_to_org import (
     ConvertOptions,
     markdown_to_org,
     replace_emojis_with_idiomatic,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_heading_level_normalization_and_shift() -> None:
@@ -290,3 +298,163 @@ def test_table_el_grid_pads_uneven_rows_uniformly() -> None:
     assert lines[0] == "+---+---+---+"
     assert lines[3] == "| 1 |   |   |"
     assert lines[-1] == "+---+---+---+"
+
+
+@pytest.mark.parametrize("max_width", [60, 80])
+def test_table_el_wraps_wide_cells_within_max_table_width(max_width: int) -> None:
+    md = (
+        "| Component | Command | Detailed Description |\n"
+        "| :--- | :--- | :--- |\n"
+        "| `renderer` | `uv run pytest` | Renders wide Markdown tables into "
+        "closed multi-line ASCII grids without breaking inline verbatim tokens |\n"
+        "| `cli` | `agy-emacs-editor` | Handles staging buffer preparation "
+        "and respects terminal width budgets cleanly |\n"
+    )
+    grid = markdown_to_org(
+        md,
+        ConvertOptions(table_format="table.el", max_table_width=max_width),
+    )
+    lines = grid.splitlines()
+
+    # Every physical line (rows and borders) must share identical raw length.
+    line_lengths = {len(line) for line in lines}
+    assert len(line_lengths) == 1
+    assert next(iter(line_lengths)) <= max_width
+
+    # Borders must strictly use +---+ (never +===+).
+    border = lines[0]
+    assert border.startswith("+") and border.endswith("+")
+    assert "=" not in border
+    assert lines[-1] == border
+
+    # Multi-line wrapped body rows must span multiple data lines between borders.
+    row_blocks: list[list[str]] = []
+    current_row: list[str] = []
+    for line in lines[1:]:
+        if line == border:
+            row_blocks.append(current_row)
+            current_row = []
+        else:
+            current_row.append(line)
+    assert len(row_blocks) == 3  # header + 2 body rows
+    assert len(row_blocks[1]) > 1
+    assert len(row_blocks[2]) > 1
+
+    # Shorter cells in a multi-line row are padded with spaces on continuation lines.
+    first_col_width = len(border.split("+")[1]) - 2
+    assert row_blocks[1][1].startswith(f"| {' ' * first_col_width} |")
+
+    # Inline verbatim token that fits within column width remains unbroken.
+    assert any("=uv run pytest=" in line for line in row_blocks[1])
+
+
+def test_table_el_max_table_width_none_disables_wrapping() -> None:
+    long_desc = (
+        "This single cell is deliberately much wider than one hundred twenty "
+        "characters so wrapping would trigger unless max_table_width is None."
+    )
+    md = f"| Key | Notes |\n|---|---|\n| `k` | {long_desc} |"
+    grid = markdown_to_org(
+        md,
+        ConvertOptions(table_format="table.el", max_table_width=None),
+    )
+    lines = grid.splitlines()
+    # Header + 1 body row + 3 borders = exactly 5 lines (no wrapping).
+    assert len(lines) == 5
+    assert len({len(line) for line in lines}) == 1
+    assert len(lines[0]) > 120
+    assert long_desc in lines[3]
+
+
+def test_table_el_hard_wraps_oversized_plain_words_and_preserves_org_links() -> None:
+    md_word = (
+        "| Col | Payload |\n"
+        "|---|---|\n"
+        "| ok | supercalifragilisticexpialidociouswordwithoutspaces |\n"
+    )
+    grid_word = markdown_to_org(
+        md_word,
+        ConvertOptions(table_format="table.el", max_table_width=36),
+    )
+    word_lines = grid_word.splitlines()
+    assert len({len(line) for line in word_lines}) == 1
+    assert len(word_lines[0]) <= 36
+
+    # An Org link exceeding column budget stays syntactically intact and widens
+    # the column uniformly across all rows and borders (seam for gfm-tbl-04).
+    md_link = (
+        "| Item | Reference |\n"
+        "|---|---|\n"
+        "| Docs | See [Guide Docs](https://example.com/long/path/guide.html) now |\n"
+        "| Note | Short sibling row that uses uniform widened column width |\n"
+    )
+    grid_link = markdown_to_org(
+        md_link,
+        ConvertOptions(table_format="table.el", max_table_width=40),
+    )
+    link_lines = grid_link.splitlines()
+    assert len({len(line) for line in link_lines}) == 1
+    expected_link = "[[https://example.com/long/path/guide.html][Guide Docs]]"
+    assert any(expected_link in line for line in link_lines)
+
+
+def test_table_el_multiline_wrapped_grid_recognized_by_emacs(
+    tmp_path: Path,
+) -> None:
+    if shutil.which("emacs") is None:
+        pytest.skip("emacs binary not installed")
+
+    md = (
+        "| Tool | Command | Description |\n"
+        "| :--- | :--- | :--- |\n"
+        "| `emacs` | `table-recognize` | Verifies multi-line wrapped ASCII "
+        "grid cells align cleanly under table.el and org-element |\n"
+        "| `pytest` | `uv run pytest` | Runs automated validation across "
+        "narrow terminal budgets |\n"
+    )
+    grid = markdown_to_org(
+        md,
+        ConvertOptions(table_format="table.el", max_table_width=64),
+    )
+    assert len({len(line) for line in grid.splitlines()}) == 1
+    assert len(grid.splitlines()[0]) <= 64
+
+    tmp_org = tmp_path / "wrapped_table.org"
+    tmp_org.write_text(grid + "\n", encoding="utf-8")
+
+    elisp = """
+(progn
+  (require 'org)
+  (require 'org-element)
+  (require 'table)
+  (with-temp-buffer
+    (insert-file-contents (car command-line-args-left))
+    (org-mode)
+    (goto-char (point-min))
+    (let* ((el (org-element-at-point))
+           (el-type (org-element-type el))
+           (tbl-type (org-element-property :type el)))
+      (unless (and (eq el-type 'table) (eq tbl-type 'table.el))
+        (error "Unexpected org-element: type=%S :type=%S" el-type tbl-type)))
+    ;; Probe both the first column and a wrapped multi-line cell via table.el.
+    (search-forward "=emacs=")
+    (let ((cell-a (table--probe-cell)))
+      (unless (and cell-a (consp cell-a))
+        (error "table--probe-cell failed on first column cell")))
+    (search-forward "org-element")
+    (let ((cell-b (table--probe-cell)))
+      (unless (and cell-b (consp cell-b))
+        (error "table--probe-cell failed on wrapped continuation line"))
+      (princ (format "OK type=table.el cell=%S\\n" cell-b)))))
+"""
+    proc = subprocess.run(
+        ["emacs", "--batch", "--eval", elisp, str(tmp_org)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert proc.returncode == 0, (
+        f"Emacs failed:\nstdout={proc.stdout}\nstderr={proc.stderr}"
+    )
+    assert "OK type=table.el" in proc.stdout

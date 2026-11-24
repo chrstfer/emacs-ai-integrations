@@ -59,10 +59,23 @@ def detect_session_key() -> str | None:
 
 
 def default_cache_dir() -> Path:
-    """Return the XDG cache directory for agy transcript pointers."""
-    xdg_cache = os.environ.get("XDG_CACHE_HOME")
-    base = Path(xdg_cache) if xdg_cache else Path.home() / ".cache"
-    return base / "ai-integration" / "agy"
+    """Return the unified AI integration cache root directory."""
+    override = os.environ.get("AI_INTEGRATION_CACHE_DIR", "").strip()
+    if override:
+        return Path(override).expanduser()
+    xdg_cache = os.environ.get("XDG_CACHE_HOME", "").strip()
+    base = Path(xdg_cache).expanduser() if xdg_cache else Path.home() / ".cache"
+    return base / "emacs" / "ai-integrations"
+
+
+def harness_cache_dir(
+    cache_dir: Path | None = None,
+    *,
+    harness: str = "agy",
+) -> Path:
+    """Return the harness-scoped cache directory under the unified cache root."""
+    root = cache_dir if cache_dir is not None else default_cache_dir()
+    return root / harness
 
 
 def default_brain_dir() -> Path:
@@ -166,7 +179,7 @@ def update_cache_from_payload(
     effective_session = (
         session_key if session_key is not None else detect_session_key()
     )
-    target_cache = cache_dir or default_cache_dir()
+    target_cache = harness_cache_dir(cache_dir, harness="agy")
     now_iso = datetime.now(UTC).isoformat()
     primary_cwd = str(Path(cwds[0]).expanduser().resolve()) if cwds else ""
 
@@ -352,7 +365,7 @@ def resolve_transcript_path(
     if env_match is not None:
         return env_match
 
-    target_cache = cache_dir or default_cache_dir()
+    target_cache = harness_cache_dir(cache_dir, harness="agy")
     resolved_cwd = cwd.resolve()
     effective_session = (
         session_key if session_key is not None else detect_session_key()

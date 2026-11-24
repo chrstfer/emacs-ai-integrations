@@ -5,7 +5,7 @@
 :ID: gfm-tbl-02
 :FEATURE_SLUG: gfm-table-el-conversion
 :TYPE: task
-:STATUS: open
+:STATUS: done
 :BLOCKED_BY: #01
 :WRITABLE_PATHS: dist/src/agent_org_documents/markdown_to_org.py, tests/test_markdown_to_org.py
 :END:

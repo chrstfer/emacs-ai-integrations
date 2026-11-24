@@ -8,12 +8,9 @@ from pathlib import Path
 from typing import Any
 
 from agent_org_documents.markdown_to_org import ConvertOptions, markdown_to_org
-from agent_org_documents.staging import (
-    create_edit_file_path,
-    find_input_body_line,
-    render_staging_org,
-)
+from agent_org_documents.staging import prepare_turn
 from agent_org_documents.transcript import (
+    extract_conversation_id,
     extract_last_assistant_message,
     resolve_transcript_path,
     update_cache_from_payload,
@@ -43,9 +40,15 @@ def _cmd_prepare_staging(args: argparse.Namespace) -> int:
 
     message = None
     conv_id: str | None = None
+    transcript_path: Path | None = None
     if args.transcript:
-        message = extract_last_assistant_message(Path(args.transcript).expanduser())
-        conv_id = message.conversation_id if message else None
+        transcript_path = Path(args.transcript).expanduser()
+        message = extract_last_assistant_message(transcript_path)
+        conv_id = (
+            message.conversation_id
+            if message is not None
+            else extract_conversation_id(transcript_path)
+        )
     else:
         resolved = resolve_transcript_path(
             cwd,
@@ -54,30 +57,25 @@ def _cmd_prepare_staging(args: argparse.Namespace) -> int:
             session_key=args.session_key,
         )
         if resolved is not None:
-            tpath, conv_id = resolved
-            message = extract_last_assistant_message(tpath, conversation_id=conv_id)
+            transcript_path, conv_id = resolved
+            message = extract_last_assistant_message(
+                transcript_path, conversation_id=conv_id
+            )
 
-    if args.output:
-        output_file = Path(args.output).resolve()
-    else:
-        output_file = create_edit_file_path(
-            cwd, conversation_id=conv_id, cache_dir=cache_dir
-        )
-
-    rendered = render_staging_org(
+    prepared = prepare_turn(
         target_file=target_file,
         cwd=cwd,
         draft_text=draft_text,
         message=message,
+        conversation_id=conv_id,
+        transcript_path=transcript_path,
+        output_file=Path(args.output) if args.output else None,
+        cache_dir=cache_dir,
     )
-    output_file.parent.mkdir(parents=True, exist_ok=True)
-    output_file.write_text(rendered, encoding="utf-8")
-    output_file.chmod(0o600)
-    input_line = find_input_body_line(rendered)
     if args.print_edit_meta:
-        sys.stdout.write(f"{output_file}\t{input_line}\n")
+        sys.stdout.write(f"{prepared.file_path}\t{prepared.input_line}\n")
     elif args.print_input_line:
-        sys.stdout.write(f"{input_line}\n")
+        sys.stdout.write(f"{prepared.input_line}\n")
     return 0
 
 
@@ -135,11 +133,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     prep.add_argument(
         "--output",
-        help="Optional explicit output staging .org path (defaults to cache edits/).",
+        help=(
+            "Optional explicit output turn .org path "
+            "(defaults to cache agy/turns/<session-id>/)."
+        ),
     )
     prep.add_argument("--cwd", help="Working directory of the agy session.")
     prep.add_argument("--transcript", help="Explicit transcript JSONL path override.")
-    prep.add_argument("--cache-dir", help="Override transcript cache directory.")
+    prep.add_argument(
+        "--cache-dir",
+        help="Override unified AI integration cache root directory.",
+    )
     prep.add_argument("--brain-dir", help="Override agy brain directory.")
     prep.add_argument("--session-key", help="Explicit terminal/pane session key.")
     prep.add_argument(
@@ -158,7 +162,10 @@ def build_parser() -> argparse.ArgumentParser:
         "cache-hook",
         help="Update transcript cache from an agy hook JSON payload on stdin.",
     )
-    hook.add_argument("--cache-dir", help="Override transcript cache directory.")
+    hook.add_argument(
+        "--cache-dir",
+        help="Override unified AI integration cache root directory.",
+    )
     hook.add_argument("--session-key", help="Explicit terminal/pane session key.")
     hook.set_defaults(func=_cmd_cache_hook)
 
@@ -166,7 +173,10 @@ def build_parser() -> argparse.ArgumentParser:
         "cache-statusline",
         help="Update transcript cache from an agy statusLine JSON payload on stdin.",
     )
-    status.add_argument("--cache-dir", help="Override transcript cache directory.")
+    status.add_argument(
+        "--cache-dir",
+        help="Override unified AI integration cache root directory.",
+    )
     status.add_argument("--session-key", help="Explicit terminal/pane session key.")
     status.set_defaults(func=_cmd_cache_statusline)
 

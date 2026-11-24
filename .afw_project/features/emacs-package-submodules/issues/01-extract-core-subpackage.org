@@ -5,7 +5,7 @@
 :ID: elisp-mod-01
 :FEATURE_SLUG: emacs-package-submodules
 :TYPE: task
-:STATUS: open
+:STATUS: done
 :BLOCKED_BY: agy-external-editor#07
 :WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-core.el, tests/test_ai_integration.el
 :END:

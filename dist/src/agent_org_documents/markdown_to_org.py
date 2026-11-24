@@ -2,6 +2,7 @@
 """Zero-dependency Markdown-to-Org converter tailored for LLM output."""
 
 import re
+import textwrap
 from dataclasses import dataclass
 from typing import Literal
 
@@ -72,6 +73,12 @@ _EMOJI_MAP: tuple[tuple[str, str], ...] = (
 _UNICODE_EMOJI_RE = re.compile(
     r"[\U0001F300-\U0001FAFF\U00002600-\U000027BF\uFE0E\uFE0F\u200D]"
 )
+_ORG_LINK_PAT = (
+    r"\[" r"\[" r"[^\[\]\n]+" r"(?:\]" r"\[" r"[^\[\]\n]+)?" r"\]" r"\]"
+)
+_ORG_VERBATIM_PAT = r"(?<![\w=])=(?!\s)[^=\n]+?(?<!\s)=(?![\w=])"
+_ORG_LINK_RE = re.compile(_ORG_LINK_PAT)
+_CELL_CHUNK_RE = re.compile(rf"(?:{_ORG_LINK_PAT}|{_ORG_VERBATIM_PAT}|\S)+")
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +94,7 @@ class ConvertOptions:
     transform_grilling_questions: bool = True
     grilling_preview_max_chars: int = 60
     table_format: Literal["org", "table.el"] = "org"
+    max_table_width: int | None = 116
 
 
 @dataclass(frozen=True, slots=True)
@@ -389,20 +397,182 @@ def _render_org_table(rows: list[list[str]], options: ConvertOptions) -> list[st
     return output
 
 
+def _allocate_table_el_widths(
+    natural_widths: list[int], max_table_width: int | None
+) -> list[int]:
+    """Allocate per-column content widths within max_table_width."""
+    col_count = len(natural_widths)
+    if col_count == 0:
+        return []
+    overhead = 3 * col_count + 1
+    if max_table_width is None or sum(natural_widths) + overhead <= max_table_width:
+        return list(natural_widths)
+
+    budget = max_table_width - overhead
+    if budget <= col_count:
+        return [1] * col_count
+
+    allocated = [0] * col_count
+    remaining = list(range(col_count))
+    remaining_budget = budget
+
+    # Lock columns whose natural width already fits within an equal share.
+    while remaining:
+        rem_count = len(remaining)
+        narrow = [
+            idx
+            for idx in remaining
+            if natural_widths[idx] * rem_count <= remaining_budget
+        ]
+        if not narrow:
+            break
+        for idx in narrow:
+            allocated[idx] = natural_widths[idx]
+            remaining_budget -= natural_widths[idx]
+        remaining = [idx for idx in remaining if allocated[idx] == 0]
+
+    if not remaining:
+        return allocated
+
+    # Distribute remaining budget proportionally above a sensible minimum floor.
+    min_floor = 4
+    floors = {idx: min(natural_widths[idx], min_floor) for idx in remaining}
+    if sum(floors.values()) > remaining_budget:
+        floors = {idx: 1 for idx in remaining}
+
+    extra_budget = remaining_budget - sum(floors.values())
+    excess = {idx: natural_widths[idx] - floors[idx] for idx in remaining}
+    total_excess = sum(excess.values())
+
+    if total_excess <= 0 or extra_budget <= 0:
+        for idx in remaining:
+            allocated[idx] = floors[idx]
+        return allocated
+
+    remainders: list[tuple[int, int]] = []
+    used_extra = 0
+    for idx in remaining:
+        whole, rem = divmod(extra_budget * excess[idx], total_excess)
+        allocated[idx] = floors[idx] + whole
+        used_extra += whole
+        remainders.append((rem, idx))
+
+    leftover = extra_budget - used_extra
+    remainders.sort(key=lambda pair: (-pair[0], pair[1]))
+    for _, idx in remainders[: max(0, leftover)]:
+        if allocated[idx] < natural_widths[idx]:
+            allocated[idx] += 1
+
+    return allocated
+
+
+def _wrap_table_el_cell(cell: str, width: int) -> list[str]:
+    """Wrap cell text to width while keeping Org bracket links intact.
+
+    Verbatim spans stay intact when they fit within width and hard-wrap cleanly
+    if they exceed width. Oversized Org bracket links stay intact on their own
+    line so their syntax is never corrupted; the caller widens that column
+    uniformly across all rows and borders. Ticket gfm-tbl-04 hooks in before
+    wrapping to extract overflowing Org bracket links into footnotes.
+    """
+    stripped = cell.strip()
+    if not stripped:
+        return [""]
+    if len(stripped) <= width:
+        return [stripped]
+
+    chunks = [m.group(0) for m in _CELL_CHUNK_RE.finditer(stripped)]
+    if not chunks:
+        return [""]
+
+    lines: list[str] = []
+    current = ""
+
+    for chunk in chunks:
+        if current and len(current) + 1 + len(chunk) <= width:
+            current = f"{current} {chunk}"
+            continue
+
+        if current:
+            lines.append(current)
+
+        if len(chunk) <= width or _ORG_LINK_RE.search(chunk):
+            current = chunk
+        else:
+            wrapped = textwrap.wrap(
+                chunk,
+                width=width,
+                break_long_words=True,
+                break_on_hyphens=True,
+            )
+            lines.extend(wrapped[:-1])
+            current = wrapped[-1] if wrapped else ""
+
+    if current:
+        lines.append(current)
+    return lines or [""]
+
+
 def _render_table_el(rows: list[list[str]], options: ConvertOptions) -> list[str]:
     """Render parsed GFM table rows into a closed Emacs ``table.el`` ASCII grid."""
     converted_rows = [[convert_inline(cell, options) for cell in row] for row in rows]
     col_count = max(len(r) for r in converted_rows)
     padded_rows = [r + [""] * (col_count - len(r)) for r in converted_rows]
-    widths = [
+    natural_widths = [
         max(1, *(len(row[col]) for row in padded_rows)) for col in range(col_count)
     ]
 
+    overhead = 3 * col_count + 1
+    needs_wrap = (
+        options.max_table_width is not None
+        and sum(natural_widths) + overhead > options.max_table_width
+    )
+
+    if not needs_wrap:
+        wrapped_rows = [[[cell] for cell in row] for row in padded_rows]
+        widths = natural_widths
+    else:
+        target_widths = _allocate_table_el_widths(
+            natural_widths, options.max_table_width
+        )
+        # Seam for gfm-tbl-04: extract Org links exceeding target_widths[col]
+        # into [fn:tbl-N] footnotes before wrapping cells below.
+        wrapped_rows = [
+            [
+                _wrap_table_el_cell(row[col], target_widths[col])
+                for col in range(col_count)
+            ]
+            for row in padded_rows
+        ]
+        widths = [
+            max(1, *(len(line) for row in wrapped_rows for line in row[col]))
+            for col in range(col_count)
+        ]
+        # If an intact Org link widened a column beyond target_widths, re-wrap
+        # that column so sibling rows use the uniform widened width cleanly.
+        for col in range(col_count):
+            if widths[col] > target_widths[col]:
+                for row_idx, row in enumerate(padded_rows):
+                    wrapped_rows[row_idx][col] = _wrap_table_el_cell(
+                        row[col], widths[col]
+                    )
+                widths[col] = max(
+                    1, *(len(line) for row in wrapped_rows for line in row[col])
+                )
+
     border = "+" + "+".join("-" * (w + 2) for w in widths) + "+"
     output: list[str] = [border]
-    for row in padded_rows:
-        inner = " | ".join(cell.ljust(widths[idx]) for idx, cell in enumerate(row))
-        output.append(f"| {inner} |")
+    for wrapped_row in wrapped_rows:
+        row_height = max(len(cell_lines) for cell_lines in wrapped_row)
+        for line_idx in range(row_height):
+            cells = [
+                wrapped_row[col][line_idx] if line_idx < len(wrapped_row[col]) else ""
+                for col in range(col_count)
+            ]
+            inner = " | ".join(
+                cell.ljust(widths[idx]) for idx, cell in enumerate(cells)
+            )
+            output.append(f"| {inner} |")
         output.append(border)
     return output
 

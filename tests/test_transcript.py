@@ -5,14 +5,18 @@ import os
 from typing import TYPE_CHECKING
 
 from agent_org_documents.transcript import (
+    default_cache_dir,
     extract_conversation_id,
     extract_last_assistant_message,
+    harness_cache_dir,
     resolve_transcript_path,
     update_cache_from_payload,
 )
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    import pytest
 
 
 def _write_jsonl(path: Path, entries: list[dict[str, object]]) -> None:
@@ -118,6 +122,7 @@ def test_cache_hook_and_statusline_resolution(tmp_path: Path) -> None:
     )
     assert record is not None
     assert record.transcript_path == str(transcript)
+    assert (cache_dir / "agy" / "by-cwd").is_dir()
 
     resolved = resolve_transcript_path(
         subdir, cache_dir=cache_dir, brain_dir=tmp_path / "empty-brain"
@@ -312,6 +317,7 @@ def test_same_cwd_sessions_isolated_by_session_key(tmp_path: Path) -> None:
         session_key="tmux:%8",
     )
 
+    assert (cache_dir / "agy" / "by-session").is_dir()
     assert resolve_transcript_path(
         shared_ws, cache_dir=cache_dir, brain_dir=brain_dir, session_key="tmux:%5"
     ) == (t_5, "conv-5")
@@ -335,6 +341,21 @@ def test_same_cwd_sessions_isolated_by_session_key(tmp_path: Path) -> None:
         )
         is None
     )
+
+
+def test_default_cache_dir_relocation_and_env_override(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    xdg = tmp_path / "xdg-cache"
+    monkeypatch.delenv("AI_INTEGRATION_CACHE_DIR", raising=False)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(xdg))
+    assert default_cache_dir() == xdg / "emacs" / "ai-integrations"
+    assert harness_cache_dir() == xdg / "emacs" / "ai-integrations" / "agy"
+
+    override = tmp_path / "override-cache"
+    monkeypatch.setenv("AI_INTEGRATION_CACHE_DIR", str(override))
+    assert default_cache_dir() == override
+    assert harness_cache_dir() == override / "agy"
 
 
 def test_direct_env_conversation_id_takes_priority(tmp_path: Path) -> None:

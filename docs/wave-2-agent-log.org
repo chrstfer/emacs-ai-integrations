@@ -1,0 +1,108 @@
+#+TITLE: Wave 2 Multi-Agent Execution Log
+#+AUTHOR: Antigravity
+#+DATE: 2026-11-23
+#+PROPERTY: TYPE agent-log
+#+PROPERTY: WAVE wave-2
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+:PROPERTIES:
+:BRANCH: main
+:BASE_COMMIT: a809e95
+:STATUS: completed
+:END:
+
+Parallel execution log for **Wave 2** across four 100% file-disjoint subagents covering all four active features.
+Coordinator handles post-fan-in `org-babel-detangle`, combined verification, ticket status updates, and commit.
+
+| Agent | Role | Feature Slug | AFW ID | Isolated Writable Paths |
+|-------+------+--------------+--------+-------------------------|
+| Agent 1 | IR Nodes and Traversal Builder | =agent-doc-transforms= | =agent-doc-transforms#02= | =dist/src/agent_doc_transforms/ir/*=, =tests/doc_transforms/test_ir_nodes.py= |
+| Agent 2 | Table.el Multi-Line Wrapper Implementer | =gfm-table-el-conversion= | =gfm-table-el-conversion#02= | =dist/src/agent_org_documents/markdown_to_org.py=, =tests/test_markdown_to_org.py= |
+| Agent 3 | Turn Storage and SQLite Migrator | =agy-external-editor= | =agy-external-editor#11= | =dist/src/agent_org_documents/{staging,transcript,cli}.py=, =dist/bin/agy-*=, =tests/test_{staging_and_cli,transcript}.py= |
+| Agent 4 | Elisp Core Subpackage Extractor | =emacs-package-submodules= | =emacs-package-submodules#01= | =ai-integration.org= (new core subtree only), =dist/lisp/ai-integration/ai-integration-core.el=, =tests/test_ai_integration_core.el= |
+
+* Agent 1: IR Nodes and Traversal Builder (=agent-doc-transforms#02=)
+:PROPERTIES:
+:AGENT_ROLE: IR Nodes and Traversal Builder
+:FEATURE_SLUG: agent-doc-transforms
+:AFW_ID: agent-doc-transforms#02
+:CONVERSATION_ID: ff60fbc4-4e02-46bd-9f1a-bdff3fd2cc03
+:STATUS: completed
+:END:
+
+** Instructions
+- Implement pure canonical IR frozen slotted dataclasses in =dist/src/agent_doc_transforms/ir/nodes.py= modeled after =org-element-ast.el= using Python 3.14 PEP 695/649 native typing (zero =from __future__ import annotations=, zero runtime dependencies, zero imports from sibling packages).
+- Implement pure functional tree traversal and immutable rewrite helpers in =dist/src/agent_doc_transforms/ir/traversal.py= (=iter_children=, =walk=, =find_all=, =transform=, =map_headlines=, =shift_headlines=).
+- Re-export public API in =dist/src/agent_doc_transforms/ir/__init__.py=.
+- Write comprehensive unit tests in =tests/doc_transforms/test_ir_nodes.py= and verify =ruff=, =mypy --strict=, and =pytest tests/doc_transforms= (including AST import-boundary checks).
+
+** Accomplishments
+- Created =dist/src/agent_doc_transforms/ir/nodes.py= with frozen slotted dataclasses (=Text=, =Bold=, =Italic=, =Code=, =Verbatim=, =StrikeThrough=, =Link=, =FootnoteReference=, =LineBreak=, =Paragraph=, =Headline=, =Section=, =PropertyDrawer=, =NodeProperty=, =Keyword=, =SrcBlock=, =QuoteBlock=, =HorizontalRule=, =PlainList=, =ListItem=, =Table=, =TableRow=, =TableCell=, =FootnoteDefinition=, =RawBlock=, =Document=) and PEP 695 type aliases.
+- Created =dist/src/agent_doc_transforms/ir/traversal.py= implementing =iter_children=, =walk=, =find_all=, =filter_nodes=, =transform= (bottom-up/top-down with identity preservation), =map_nodes=, =map_headlines=, =shift_headlines=, and =plain_text=.
+- Exported public API in =dist/src/agent_doc_transforms/ir/__init__.py= and added 11 unit tests in =tests/doc_transforms/test_ir_nodes.py=.
+- Verified: =ruff check= passed, =ruff format --check= passed (6 files), =mypy --strict= passed (6 files), =pytest tests/doc_transforms= passed (13/13 including AST pure-=ir/= boundary check), zero =__future__= imports.
+
+* Agent 2: Table.el Multi-Line Wrapper Implementer (=gfm-table-el-conversion#02=)
+:PROPERTIES:
+:AGENT_ROLE: Table.el Multi-Line Wrapper Implementer
+:FEATURE_SLUG: gfm-table-el-conversion
+:AFW_ID: gfm-table-el-conversion#02
+:CONVERSATION_ID: ceebd2c0-723b-47ab-97b9-576d4c7b86cf
+:STATUS: completed
+:END:
+
+** Instructions
+- Add =max_table_width: int | None = 116= to =ConvertOptions= in =dist/src/agent_org_documents/markdown_to_org.py=.
+- Implement width-aware proportional column allocation and multi-line cell wrapping inside =_render_table_el=, preserving closed =+---+= borders, uniform physical line lengths across every row and border, intact Org link syntax, and =org-babel-detangle= safety.
+- Add unit tests in =tests/test_markdown_to_org.py= covering narrow/wide budgets, =max_table_width=None=, uniform border widths, and Emacs =table--probe-cell= + =org-element-at-point= verification.
+- Verify =ruff=, =mypy --strict=, and =pytest tests/test_markdown_to_org.py=.
+
+** Accomplishments
+- Added =max_table_width: int | None = 116= to =ConvertOptions= in =dist/src/agent_org_documents/markdown_to_org.py= (stdlib =textwrap= only, zero =__future__=, =org-babel-detangle=-safe split link regex literals).
+- Implemented =_allocate_table_el_widths()= (proportional column budget with narrow-column lock and exact =divmod= remainder distribution) and =_wrap_table_el_cell()= (preserving =verbatim= and Org link tokens while hard-wrapping oversized plain words).
+- Updated =_render_table_el()= to emit padded multi-line rows inside closed =+---+= borders with uniform raw character widths and a documented hook seam for =gfm-tbl-04= footnote extraction.
+- Added unit and Emacs 31.1 =table--probe-cell= / =org-element-at-point= tests in =tests/test_markdown_to_org.py= (20/20 passed).
+- Verified: =ruff check= passed, =mypy --strict= passed (2 files), =pytest tests/test_markdown_to_org.py= passed (20/20).
+
+* Agent 3: Turn Storage and SQLite Migrator (=agy-external-editor#11=)
+:PROPERTIES:
+:AGENT_ROLE: Turn Storage and SQLite Migrator
+:FEATURE_SLUG: agy-external-editor
+:AFW_ID: agy-external-editor#11
+:CONVERSATION_ID: 4d853d71-f30c-4497-8467-a3597d4c83f7
+:STATUS: completed
+:END:
+
+** Instructions
+- Relocate default cache root to =AI_INTEGRATION_CACHE_DIR= (default =${XDG_CACHE_HOME:-~/.cache}/emacs/ai-integrations=) across =staging.py=, =transcript.py=, =cli.py=, and =dist/bin/agy-{emacs-editor,hook-cache,statusline-cache}= with zero compatibility shims.
+- Write persistent turn =.org= files atomically (mode =0600=) under =<cache-root>/agy/turns/<session-id>/= with time-sortable =<YYYYMMDD-HHMMSS>-<6-hex>= =turn_id= and lineage properties (=TURN_ID=, =SESSION_ID=, =PARENT_TURN_ID=, =TURN_SEQ=).
+- Upsert =sessions= and =turns= (=status='open'=, =harness='agy'=) into =<cache-root>/turns.sqlite3= via =schema.open_turns_db= and =immediate_transaction=, auto-linking =parent_turn_id= to the most recent committed turn in the same session.
+- Update and verify =bash -n=, =ruff=, =mypy --strict=, and =pytest tests/test_staging_and_cli.py tests/test_transcript.py=.
+
+** Accomplishments
+- Updated =dist/src/agent_org_documents/transcript.py= to default =default_cache_dir()= to =AI_INTEGRATION_CACHE_DIR= / =${XDG_CACHE_HOME:-~/.cache}/emacs/ai-integrations= and isolate =agy= caches under =<cache-root>/agy/{by-session,by-cwd}= via =harness_cache_dir()=.
+- Replaced flat =edits/= helpers in =dist/src/agent_org_documents/staging.py= with =default_turns_dir()=, =default_turns_db_path()=, =sanitize_session_id()=, =generate_turn_id()=, =create_turn_file_path()=, =TurnLineage=, =PreparedTurn=, =next_turn_lineage()=, =write_turn_file_atomic()= (mode =0600=), =upsert_turn_index()=, and =prepare_turn()=.
+- Emitted =#+AI_INTEGRATION_TURN_ID:=, =#+AI_INTEGRATION_SESSION_ID:=, and drawer properties =:TURN_ID:=, =:SESSION_ID:=, =:PARENT_TURN_ID:= (when non-null), and =:TURN_SEQ:=, auto-linking =parent_turn_id= to the latest committed turn and upserting =sessions= + =turns= inside =immediate_transaction()=.
+- Wired =dist/src/agent_org_documents/cli.py= (=_cmd_prepare_staging=) and =dist/bin/agy-{emacs-editor,hook-cache,statusline-cache}= to the unified cache root while preserving all =:comments link= headers.
+- Verified: =bash -n= exit 0, =ruff check= passed, =mypy --strict= passed (5 files), =pytest tests/test_staging_and_cli.py tests/test_transcript.py= passed (14/14), and =agy-hook-cache= smoke test created =$TMP_CACHE/agy/by-cwd=.
+
+* Agent 4: Elisp Core Subpackage Extractor (=emacs-package-submodules#01=)
+:PROPERTIES:
+:AGENT_ROLE: Elisp Core Subpackage Extractor
+:FEATURE_SLUG: emacs-package-submodules
+:AFW_ID: emacs-package-submodules#01
+:CONVERSATION_ID: 8426d42a-7803-4dbf-9969-27488075e543
+:STATUS: completed
+:END:
+
+** Instructions
+- Add the canonical complex-subpackage Org subtree (=Topmatter=, =Customizations=, =Public API=, =Internal State and Helpers=, =Footmatter=) for =dist/lisp/ai-integration/ai-integration-core.el= inside =ai-integration.org= without disturbing =dist/bin/*= or existing live =dist/lisp/ai-integration.el=.
+- Implement generic turn-oriented foundation (=ai-integration-core-turn-context=, keyword/property readers, buffer dissociation with =write-contents-functions= =C-c '= save bridge, focus-safe =server-buffer-done= teardown, folding, cursor placement, frame parameter handler registration, kirigami derived-mode registration).
+- Tangle ONLY =dist/lisp/ai-integration/ai-integration-core.el=, author ERT suite in =tests/test_ai_integration_core.el=, and verify =byte-compile-error-on-warn t=, ERT, and =org-babel-detangle=.
+
+** Accomplishments
+- Added =* Modular Emacs Lisp Subpackages (=dist/lisp/ai-integration/=)= and =** ai-integration-core= subtree (+510 lines) in =ai-integration.org= with canonical layout, =:comments no= on line 1, and unique =#+NAME:= =:comments link= blocks.
+- Selectively tangled =dist/lisp/ai-integration/ai-integration-core.el= (7 code blocks) defining =defgroup ai-integration=, core =defcustom=s (defaulting cache dir to =~/.cache/emacs/ai-integrations=), =cl-defstruct ai-integration-core-turn-context=, buffer-local state, and full =ai-integration-core-*= public API (=read-keyword=, =read-property=, =goto-level1-heading=, =descriptive-buffer-name=, =dissociate-buffer= with =write-contents-functions=, =resolve-fill-column=, =apply-initial-folding=, =position-cursor-in-input=, focus-safe =finish-turn=, =register/unregister-frame-handlers=, =register-kirigami-mode=, =setup-turn-buffer=).
+- Added 10 ERT tests in =tests/test_ai_integration_core.el= (including =C-c '= save bridge, =default-directory= isolation, kirigami registration, and =org-babel-detangle= round-trip).
+- Verified: =byte-compile-error-on-warn t= passed (0 warnings), =test_ai_integration_core.el= passed (10/10), and =test_ai_integration.el= passed (9/9, zero regressions).
