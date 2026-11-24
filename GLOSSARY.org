@@ -1,30 +1,55 @@
-#+TITLE: Domain Glossary
+#+TITLE: Domain and Architecture Glossary
 #+AUTHOR: chrstfer
-#+DATE: 2026-11-23
+#+DATE: 2026-11-24
 #+PROPERTY: TYPE glossary
 #+PROPERTY: STATUS canonical
 #+OPTIONS: toc:2 num:nil
 
-* 1. Core Domain Terms
+* 1. Architecture Design Vocabulary (=codebase-design=)
 :PROPERTIES:
 :CONTEXT: [[file:CONTEXT.org][System Context]]
 :ONTOLOGY: [[file:PROJECT_ONTOLOGY.org][Project Ontology]]
+:SEAMS: [[file:docs/SEAMS.org][Seam Catalog]]
 :END:
 
-- *Turn* :: Canonical term (defined in [[file:PROJECT_ONTOLOGY.org][PROJECT_ONTOLOGY.org]]) for a single external-editor interaction cycle pairing the last agent message with user input. Replaces "edit session" in new docs, comments, schemas, and symbols.
-- *=ai-integration=* :: The Emacs Lisp package (=dist/lisp/ai-integration.el=, planned split into 11 subpackages under =dist/lisp/ai-integration/=) providing Org-mode external turn editing, UI toolkit, SQLite turn DB, cache search, session management, templates, navigation, and inference hooks.
-- *=agent-org-documents=* :: The zero-runtime-dependency Python 3.14 package (=dist/src/agent_org_documents/=) handling session-isolated transcript resolution, caching, and Markdown-to-Org document transformations.
-- *=agent-doc-transforms=* :: The planned vertical-slice, canonical-IR rewrite feature (and literate notebook =agent-doc-transforms.org=) replacing =agent-org-documents= after parallel parity verification.
-- *=frame-param-handlers=* :: The standalone Emacs Lisp package (=dist/lisp/frame-param-handlers.el=) dispatching custom frame parameter names through a configurable alist to handler functions on frame creation.
-- *=my-utilities=* :: The standalone Emacs Lisp utility package (=dist/lisp/my-utilities.el=) housing general buffer helpers such as window-relative =fill-column= sizing.
-- *Literate Org Notebook* :: An authoritative =.org= file (=ai-integration.org= or =agent-doc-transforms.org=) that tangles to =dist/= source artifacts with =:comments link= and accepts edits back via =org-babel-detangle=.
-- *Editor Wrapper Script* :: The executable script (=dist/bin/agy-emacs-editor=) invoked by =agy= on =Ctrl+g= that prepares the staging =.org= file via =agent-org-documents= and launches =emacsclient -c -nw +LINE=.
-- *Staging Buffer* :: The dissociated Org-mode buffer (=*agy:<project>*=, running =ai-integration-agy-org-mode=) displaying =* Last Agent Message= and the editable =* Input= subtree.
-- *Edit History File* :: The persistent =.org= file stored under =~/.cache/ai-integration/agy/edits/= backing a staging buffer across =C-x C-s= saves and commits.
-- *Target Temp File* :: The temporary =.txt= file created and owned by =agy= whose contents populate the CLI prompt box after =ai-integration-agy-commit= exits.
-- *Transcript Cache* :: The workspace-keyed JSON cache under =~/.cache/ai-integration/agy/= updated by =agy= =Stop=/=SessionStart= hooks or =statusLine= scripts.
-- *Input Template* :: A reusable prompt skeleton loaded from =ai-integration-agy-template-directory= or level-1 headings in =ai-integration-agy-template-file= and inserted into =* Input=.
-- *=table.el= Grid Table* :: A closed ASCII grid table (=+---+= borders and padded =| ... |= lines) recognized natively by Emacs =table.el= and Org-mode =org-element= (=:type 'table.el=).
-- *Transform Middleware Pipeline* :: A composable chain of mostly pure document transforms (written =input =slug=> output=) organized under =transforms/{from_gfm,from_org,from_user_input}=.
-- *Turn Object Stack* :: A buffer-local LIFO stack in =ai-integration-edit.el= supporting cut-to-stack, copy-to-stack, pop, LIFO/=C-u= FIFO pop-all, and interactive sorting/reordering via =ai-integration-ui.el=.
-- *Inference Provider Contract* :: The shared cross-language contract (=ADR-0006=) defining minimal and optional inference capabilities across =ai-integration-inference-provider.el= and Python provider protocols/dataclasses, with explicit sync/async subprocess support.
+- *Module* :: Any unit of code with an **Interface** and a hidden **Implementation**, regardless of scale.
+- *Interface* :: Everything a caller or test must know to use a **Module** correctly, including signatures, invariants, ordering rules, error modes, and configuration.
+- *Implementation* :: The private code inside a **Module** behind its **Seam**.
+- *Depth* :: Leverage at the **Interface**, measured by behaviour exercised per unit of interface complexity learned.
+- *Seam* :: The location where a **Module** exposes its **Interface** and where behaviour can vary without editing callers.
+- *Adapter* :: A concrete implementation filling a role at a **Seam** and satisfying its **Interface**.
+- *Leverage* :: Caller benefit from **Depth**, where one implementation serves many call sites and tests.
+- *Locality* :: Maintainer benefit from **Depth**, concentrating changes, bug fixes, and verification in one place.
+- *External Seam* :: A **Seam** on a **Module**'s public **Interface** crossed by external callers and tests.
+- *Internal Seam* :: A private **Seam** inside a **Module**'s **Implementation** hidden from external callers.
+- *Deletion Test* :: Thought experiment checking a **Module**'s worth. If deleting it spreads complexity across callers, it earns its keep.
+- *Dependency Categories* :: Classification governing seam testing: *In-process* (pure), *Local-substitutable* (temp dir or =:memory:=), *Remote-but-owned* (port plus in-memory adapter), and *True external* (injected mock port).
+
+* 2. Domain and System Terms
+
+- *Turn* :: Canonical term ([[file:PROJECT_ONTOLOGY.org][PROJECT_ONTOLOGY.org]]) for one external-editor interaction cycle pairing the last agent message with user input.
+- *Session* :: Ordered or branching DAG of **Turn** records sharing one harness conversation ID.
+- *Harness* :: External AI CLI or runtime (starting with =agy=) owning transcript logs and invoking the editor per **Turn**.
+- *Turn Lineage* :: Four provenance fields (=turn_id=, =session_id=, =parent_turn_id=, =turn_seq=) linking turns across **Turn Files** and the **Turn Index**.
+- *Turn File* :: Canonical mode-=0600= Org file stored at =${AI_INTEGRATION_CACHE_DIR:-~/.cache/emacs/ai-integrations}/<harness>/turns/<session-id>/<turn-file>.org=.
+- *Turn Index* :: Rebuildable WAL-mode SQLite database at =${AI_INTEGRATION_CACHE_DIR:-~/.cache/emacs/ai-integrations}/turns.sqlite3= governed by [[file:docs/schema/turns.sql][turns.sql]] v1.
+- *Dual-Writer Contract* :: Shared idempotent DDL, pragmas (=WAL=, =NORMAL=, =foreign_keys=ON=, =busy_timeout=3000=, =user_version=1=), and =BEGIN IMMEDIATE= transaction rules shared by Python and Emacs.
+- *Turn Search Seam* :: Opaque CLI contract exposed by =dist/bin/ai-turn-search= returning JSON or TSV matches without leaking =rg= flags to callers.
+- *Layout Width Seam* :: Cross-process contract passing =min(tput cols - 4, fill_column)= (fallback =100=) from =dist/bin/agy-emacs-editor= to =--max-table-width= and =ai-integration-fill-column=.
+- *Turn Object Stack* :: Buffer-local LIFO stack in =ai-integration-edit.el= supporting cut, copy, pop, LIFO/=C-u= FIFO pop-all, and five UI sort presets.
+- *Input Template* :: Reusable prompt skeleton loaded from template directories or Org headings and expanded with pure ={{token}}= placeholders.
+- *Staging Buffer* :: Dissociated Org-mode buffer (=*agy:<project>*=, running =ai-integration-agy-org-mode=) displaying =* Last Agent Message= and editable =* Input=.
+- *Target Temp File* :: Temporary =.txt= file owned by =agy= whose contents populate the CLI prompt box on commit.
+- *Transcript Cache* :: Session-isolated JSON cache under =${AI_INTEGRATION_CACHE_DIR:-~/.cache/emacs/ai-integrations}/<harness>/{by-session,by-cwd}/= updated by hooks or =statusLine= scripts.
+- *Editor Wrapper Script* :: Executable =dist/bin/agy-emacs-editor= preparing a turn file and launching =emacsclient -c -nw +LINE=.
+- *=table.el= Grid Table* :: Closed ASCII grid table (=+---+= borders and uniform padded =| ... |= rows) recognized by Emacs =table.el= and =org-element= (=:type 'table.el=).
+- *Canonical IR* :: Pure immutable AST **Module** (=dist/src/agent_doc_transforms/ir/=) decoupling format parsing from emission.
+- *Vertical Format Slice* :: Self-contained format **Module** under =dist/src/agent_doc_transforms/formats/{org,gfm,user_input,agy_transcript}/= importing only =ir/= and itself.
+- *Imperative Shell* :: Stateful I/O **Modules** (=storage/=, =harnesses/=, =ai/=, =pipelines.py=, =cli.py=) isolating disk, SQLite, and process calls from pure =ir/= and =formats/*=.
+- *Literate Org Notebook* :: Authoritative =.org= file (=ai-integration.org= or =agent-doc-transforms.org=) tangling to =dist/= with =:comments link= and syncing back via =org-babel-detangle=.
+- *=ai-integration=* :: Modular GNU Emacs 31 Lisp package suite under =dist/lisp/ai-integration/= and facade =dist/lisp/ai-integration.el=.
+- *=agent-doc-transforms=* :: Parallel vertical-slice Canonical-IR Python 3.14 package (=dist/src/agent_doc_transforms/=) replacing =agent-org-documents= at parity cutover.
+- *=agent-org-documents=* :: Live zero-dependency Python 3.14 package (=dist/src/agent_org_documents/=) handling staging, transcript resolution, and Markdown-to-Org transforms until cutover.
+- *=frame-param-handlers=* :: Standalone Elisp **Module** (=dist/lisp/frame-param-handlers.el=) dispatching frame parameters to handler functions.
+- *=my-utilities=* :: Standalone Elisp utility **Module** (=dist/lisp/my-utilities.el=) providing window-relative =fill-column= sizing.
+- *Inference Provider Contract* (=on-hold=, [[file:docs/adr/0006-cross-language-inference-provider-contract.org][ADR-0006]]) :: Cross-language sync/async inference **Interface** shared by Python protocols and =ai-integration-inference-provider.el=.

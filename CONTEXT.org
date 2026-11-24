@@ -3,16 +3,18 @@
 * Workspace Environment
 :PROPERTIES:
 :AFW_ROOT: /home/chrstfer/devel/one-off-sessions/agy-editor-emacs-integration
-:UPDATED: 2026-11-23
+:UPDATED: 2026-11-24
 :GLOSSARY: [[file:GLOSSARY.org][Domain Glossary]]
 :ONTOLOGY: [[file:PROJECT_ONTOLOGY.org][Project Ontology]]
+:SEAMS: [[file:docs/SEAMS.org][Seam Catalog]]
 :END:
 
-This workspace develops the =ai-integration= Emacs package suite (=dist/lisp/ai-integration.el=, =dist/lisp/frame-param-handlers.el=, =dist/lisp/my-utilities.el=), its shell wrappers and hook installers (=dist/bin/=), and the zero-dependency Python 3.14 package =agent-org-documents= (=dist/src/agent_org_documents/=).
-Canonical project entities and naming unification rules (starting with =turn= for each edit session) live in [[file:PROJECT_ONTOLOGY.org][PROJECT_ONTOLOGY.org]].
-Both the Emacs suite and the Python package are maintained in literate Org-mode notebooks (=ai-integration.org= and =agent-doc-transforms.org=) that tangle into =dist/= and support =org-babel-detangle=.
-The workspace runs a Git repository on branch =main=.
-The =afw= CLI binary is broken, so manual Org tracking replaces CLI commands.
+This workspace develops the =ai-integration= Emacs package suite (=dist/lisp/ai-integration.el=, =dist/lisp/ai-integration/*.el=, =dist/lisp/frame-param-handlers.el=, =dist/lisp/my-utilities.el=), its shell wrappers and search/hook scripts (=dist/bin/=), the live Python 3.14 package =agent-org-documents= (=dist/src/agent_org_documents/=), and the parallel Canonical-IR rewrite =agent-doc-transforms= (=dist/src/agent_doc_transforms/=).
+Canonical architecture vocabulary, entities, lifecycles, and persistence authority rules live in [[file:PROJECT_ONTOLOGY.org][PROJECT_ONTOLOGY.org]].
+Canonical seams, dependency categories, and test surfaces live in [[file:docs/SEAMS.org][docs/SEAMS.org]].
+Both the Emacs suite and the Python packages are maintained in literate Org-mode notebooks (=ai-integration.org= and =agent-doc-transforms.org=) that tangle into =dist/= and support =org-babel-detangle=.
+The workspace runs a Git repository on branch =main= (with worktree =emacs-ai-integrations-kit= untouched at =3bc2379=).
+Host PATH =afw= is broken, so read-only graph checks run via =/home/chrstfer/devel/agent-tools/afw-toolkit/afw-plugin/.venv/bin/afw= while ticket edits use native Org files.
 
 * Project Tracking Conventions
 :PROPERTIES:
@@ -46,17 +48,17 @@ The =afw= CLI binary is broken, so manual Org tracking replaces CLI commands.
 - =server-edit= (=C-x #=) calls =server-switch-buffer=, which runs =(select-frame-set-input-focus (window-frame))= when =server-raise-frame= is non-nil and raises another GUI Emacs frame over the terminal.
 - Calling =(server-buffer-done buf)= directly with =server-raise-frame= bound to =nil= closes only the TTY client frame, terminal, and socket without raising GUI frames.
 - GNU Emacs 31.1 includes =after-make-frame-functions= and =server-after-make-frame-hook=, but has no built-in declarative alist mapping custom frame parameter names to per-parameter handler functions. =frame-param-handlers.el= provides this mechanism.
-- =emacsclient -c -nw --eval= exits immediately without blocking; =emacsclient -c -nw +LINE FILE= blocks synchronously until =server-buffer-done= or =kill-buffer= finishes the buffer.
+- =emacsclient -c -nw --eval= exits immediately without blocking. =emacsclient -c -nw +LINE FILE= blocks synchronously until =server-buffer-done= or =kill-buffer= finishes the buffer.
 - =define-derived-mode ai-integration-agy-org-mode org-mode= paired with =auto-mode-alist= eliminates global =org-mode-hook= and =server-visit-hook= listeners and prevents =default-directory= leakage to unrelated buffers in the created frame.
-- =org-babel-detangle= scans tangled files for =org-link-bracket-re= (=\\[\\[...\\]\\[...\\]\\]=), so Python code emitting Org links avoids raw literal bracket-link sequences.
+- =org-babel-detangle= scans tangled files for =org-link-bracket-re=, so Python code emitting Org links avoids raw literal double-bracket link sequences.
 - Verified in Emacs 31.1: =org-element-at-point= recognizes closed =+---+= / =| ... |= grids as =type=table, :type=table.el=.
-- Verified in Emacs 31.1: =table.el= (=table--probe-cell=) rejects =+===+= header borders and rejects ragged raw-character rows; every row must use =+---+= borders and identical raw character column widths.
+- Verified in Emacs 31.1: =table.el= (=table--probe-cell=) rejects =+===+= header borders and rejects ragged raw-character rows. Every row must use =+---+= borders and identical raw character column widths.
 - Verified in Emacs 31.1: native SQLite support (=(sqlite-available-p)=) is =t= and =transient= is built in, enabling =ai-integration-db.el= and =ai-integration-ui.el= with zero external Emacs dependencies.
-- Known bug (=agy-ed-07=): =C-c '= (=org-edit-special=) fails to save inside dissociated staging buffers because =org-edit-src-save= attempts to save the parent buffer whose =buffer-file-name= is =nil=.
-- Architectural Decision Records live under [[file:docs/adr/][docs/adr/]] (=0001= through =0008=).
-- Proposed SQLite turn schema DDL lives at [[file:docs/schema/turns.sql][docs/schema/turns.sql]] with Graphviz ER and dual-writer flow diagrams under [[file:docs/diagrams/][docs/diagrams/]].
+- Resolved in Wave 1 (=a809e95=, =agy-ed-07=): =C-c '= (=org-edit-special=) now saves cleanly inside dissociated staging buffers via buffer-local =write-contents-functions=.
+- Architectural Decision Records live under [[file:docs/adr/][docs/adr/]] (=0001= through =0009=).
+- Accepted SQLite turn schema DDL lives at [[file:docs/schema/turns.sql][docs/schema/turns.sql]] (=v1=) with Graphviz ER and dual-writer flow diagrams under [[file:docs/diagrams/][docs/diagrams/]].
 
-* Antigravity CLI (=agy=) Facts
+* Antigravity CLI (=agy=) & Wave 1-3 Runtime Facts
 :PROPERTIES:
 :CATEGORY: external-runtime
 :END:
@@ -67,5 +69,6 @@ The =afw= CLI binary is broken, so manual Org tracking replaces CLI commands.
 - Visible assistant replies in =transcript_full.jsonl= are JSON lines with ="source": "MODEL"=, ="type": "PLANNER_RESPONSE"=, and a non-empty string ="content"= field.
 - Lifecycle hooks in =hooks.json= receive camelCase JSON on =stdin= (=conversationId=, =transcriptPath=, =workspacePaths=, =cwd=) and must print valid JSON (={}=) on =stdout=.
 - =statusLine= scripts receive snake_case JSON telemetry on =stdin= (including =transcript_path= and =workspace=).
-- Workspace transcript caches currently live under =${XDG_CACHE_HOME:-~/.cache}/ai-integration/agy/= and are migrating (per =ADR-0007=, zero shims) to =${XDG_CACHE_HOME:-~/.cache}/emacs/ai-integrations/= (with =turns.sqlite3= in WAL mode and =agy/turns/<session-id>/=). Session resolution uses =by-session/<sha256(tmux:$TMUX_PANE|tty:<path>)>.json= (verified against workspace =cwd=) and exact =by-cwd/= (with session conflict rejection and no cross-=.git= walkup). Blind =latest.json= and newest-transcript fallbacks are removed.
-- Feature =agent-doc-transforms= (renamed from =agent-org-documents-rewrite=) holds [[file:.afw_project/features/agent-doc-transforms/spec-addendum.org][spec-addendum.org]] (pure canonical IR + vertical format slices + isolated =ai/= boundary) and on-hold inference subfeatures [[file:.afw_project/features/agent-doc-transforms/cloud-ai-experimental/spec.org][cloud-ai-experimental]], [[file:.afw_project/features/agent-doc-transforms/vertex-ai-provider/spec.org][vertex-ai-provider]], and [[file:.afw_project/features/agent-doc-transforms/google-cloud-services-provider/spec.org][google-cloud-services-provider]].
+- Relocated in Wave 2 (=aeba73c=, =ADR-0007=): unified cache root defaults to =${AI_INTEGRATION_CACHE_DIR:-~/.cache/emacs/ai-integrations}/= with WAL-mode =turns.sqlite3=, canonical turn files under =agy/turns/<session-id>/= (mode =0600=), and session caches under =agy/{by-session,by-cwd}/= (with zero legacy shims and zero =latest.json= fallbacks).
+- Completed in Wave 3 (=9a4e1d5=): =agent_doc_transforms/{ir,formats/*}= vertical slices, opaque =dist/bin/ai-turn-search= CLI (=S3=), =ai-integration-{core,edit,nav,ui,db}.el=, and =table.el= =[fn:tbl-N]= link footnote extraction (=gfm-table-el-conversion#04=).
+- Feature =agent-doc-transforms= holds [[file:.afw_project/features/agent-doc-transforms/spec-addendum.org][spec-addendum.org]] (pure Canonical IR + vertical format slices + isolated =ai/= seam) and on-hold inference subfeatures [[file:.afw_project/features/agent-doc-transforms/cloud-ai-experimental/spec.org][cloud-ai-experimental]], [[file:.afw_project/features/agent-doc-transforms/vertex-ai-provider/spec.org][vertex-ai-provider]], and [[file:.afw_project/features/agent-doc-transforms/google-cloud-services-provider/spec.org][google-cloud-services-provider]].

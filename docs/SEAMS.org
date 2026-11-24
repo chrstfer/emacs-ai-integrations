@@ -1,0 +1,182 @@
+#+TITLE: Project Seam Catalog and Deep-Module Contracts
+#+AUTHOR: chrstfer
+#+DATE: 2026-11-24
+#+PROPERTY: TYPE architecture-seams
+#+PROPERTY: STATUS canonical
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+:PROPERTIES:
+:ONTOLOGY: [[file:../PROJECT_ONTOLOGY.org][Project Ontology]]
+:GLOSSARY: [[file:../GLOSSARY.org][Domain Glossary]]
+:CONTEXT: [[file:../CONTEXT.org][Project Context]]
+:ADR: [[file:adr/0009-deep-module-vocabulary-and-seam-discipline.org][ADR-0009]]
+:END:
+
+This catalog inventories every architectural **Seam** and deep **Module** across Python, Emacs Lisp, Bash, and literate Org notebooks.
+Use this document to check **Interface** contracts, **Dependency Categories**, **Adapter** counts, and test surfaces during Waves 4 through 7.
+
+* Seam Discipline Rules
+
+1. Classify every **Seam**'s dependencies as *In-process*, *Local-substitutable*, *Remote-but-owned*, or *True external*.
+2. Require two justified **Adapters** before introducing an external port. One production **Adapter** signals a hypothetical **Seam** that must stay minimal.
+3. Keep **Internal Seams** private to a **Module**'s **Implementation** rather than exposing them on the external **Interface**.
+4. Test across the external **Interface** directly. Replace shallow-module tests when deepening rather than layering redundant mocks.
+
+* Master Seam Matrix
+
+| ID | Seam | Location | Scope | Dependency Category | Adapters |
+|----+------+----------+-------+---------------------+----------|
+| S1 | Canonical IR Seam | =dist/src/agent_doc_transforms/ir/= | External | In-process | 4 format slices (`org`, `gfm`, `user_input`, `agy_transcript`) |
+| S2 | Dual-Writer Turn Index Seam | =docs/schema/turns.sql= | External | Local-substitutable | 2 runtimes (Python `sqlite3`, Emacs `ai-integration-db.el`) |
+| S3 | Turn Body Search Seam | =dist/bin/ai-turn-search= | External | Local-substitutable | `rg` pipeline + ERT stub + planned FTS5 |
+| S4 | Turn Editor Lifecycle Seam | =dist/lisp/ai-integration/ai-integration-core.el= | External | Local-substitutable | 8 subpackages (`edit`, `nav`, `ui`, `db`, `templates`, `cache`, `sessions`, `agy`) |
+| S5 | Layout Width Seam | =dist/bin/agy-emacs-editor= / =--max-table-width= | External | In-process / Local | TTY wrapper + standalone CLI + tests |
+| S6 | Harness Transcript Adapter Seam | =harnesses/protocol.py= / =ai-integration-agy.el= | External | Local-substitutable | 1 prod (`agy`) + test fake (keep minimal) |
+| S7 | Storage and Turn Staging Module | =dist/src/agent_doc_transforms/storage/= | Internal only | Local-substitutable | Deep module tested via `tmp_path` and `:memory:` |
+| S8 | Literate Tangle and Detangle Seam | =ai-integration.org=, =agent-doc-transforms.org= | Build | Local-substitutable | 2 notebooks -> Elisp/Bash + Python |
+| S9 | Inference Provider Seam (=on-hold=) | =ai/protocols.py=, =ai-integration-inference-provider.el= | External | True external | Deferred CLI/cloud providers + fake |
+
+* Detailed Seam Specifications
+
+** S1: Canonical IR Seam (=dist/src/agent_doc_transforms/ir/=)
+:PROPERTIES:
+:SEAM_ID: S1
+:LOCATION: dist/src/agent_doc_transforms/ir/
+:SCOPE: external
+:DEP_CATEGORY: In-process
+:ADAPTER_COUNT: 4
+:STATUS: active
+:END:
+
+- *Interface* :: Frozen slotted IR nodes (=nodes.py=), pure tree traversal (=traversal.py=), and immutable IR-to-IR transforms (=transforms.py=). Raises =ValueError= on invalid headline levels (< 1).
+- *Hidden Implementation* :: Bottom-up and top-down identity-preserving tree rewrites, plain-text extraction, grilling Q/A normalization, and emoji normalization.
+- *Adapters* :: Four vertical format **Modules** (=formats/org=, =formats/gfm=, =formats/user_input=, =formats/agy_transcript=) import =ir/= without importing sibling formats or I/O.
+- *Test Surface* :: Direct in-memory unit tests in =tests/doc_transforms/test_ir_*.py= plus AST import-boundary assertions in =test_scaffold.py=.
+
+** S2: Dual-Writer Turn Index Seam (=docs/schema/turns.sql=)
+:PROPERTIES:
+:SEAM_ID: S2
+:LOCATION: docs/schema/turns.sql
+:SCOPE: external
+:DEP_CATEGORY: Local-substitutable
+:ADAPTER_COUNT: 2
+:STATUS: active
+:END:
+
+- *Interface* :: Single accepted v1 SQLite DDL defining =sessions= and =turns= =STRICT= tables, bootstrap pragmas (=WAL=, =NORMAL=, =foreign_keys=ON=, =busy_timeout=3000=, =user_version=1=), and =BEGIN IMMEDIATE= write transactions with busy retry.
+- *Hidden Implementation* :: Python =schema.py= / =storage/db.py= and Emacs =ai-integration-db.el= schema discovery, connection lifecycle, and SQL parameterization.
+- *Adapters* :: Two production runtimes (Python =sqlite3= and GNU Emacs 31 built-in =sqlite=) share one cross-harness index at =<cache-root>/turns.sqlite3=.
+- *Test Surface* :: Cross-runtime WAL and schema parity tests in =tests/test_schema_contract.py= and =tests/test_ai_integration_db.el= using temp files and =:memory:= (=nil= in Emacs).
+
+** S3: Turn Body Search Seam (=dist/bin/ai-turn-search=)
+:PROPERTIES:
+:SEAM_ID: S3
+:LOCATION: dist/bin/ai-turn-search
+:SCOPE: external
+:DEP_CATEGORY: Local-substitutable
+:ADAPTER_COUNT: 2
+:STATUS: active
+:END:
+
+- *Interface* :: Executable CLI accepting =--query=, =--harness=, =--project=, =--session=, =--limit=, and =--format json|tsv=, emitting structured records (=turn_id=, =session_id=, =file_path=, =line=, =snippet=).
+- *Hidden Implementation* :: Initial =rg= plus Unix pipeline search over =${AI_INTEGRATION_CACHE_DIR:-~/.cache/emacs/ai-integrations}/<harness>/turns/= with zero =rg= flags exposed to callers.
+- *Adapters* :: Production =rg= script backend, injectable test command variable in =ai-integration-cache.el=, and future SQLite FTS5 replacement.
+- *Test Surface* :: End-to-end CLI tests in =tests/test_ai_turn_search.py= over temp turn trees plus Elisp mock command injection in =ai-integration-cache= ERT tests.
+
+** S4: Turn Editor Lifecycle Seam (=dist/lisp/ai-integration/ai-integration-core.el=)
+:PROPERTIES:
+:SEAM_ID: S4
+:LOCATION: dist/lisp/ai-integration/ai-integration-core.el
+:SCOPE: external
+:DEP_CATEGORY: Local-substitutable
+:ADAPTER_COUNT: 8
+:STATUS: active
+:END:
+
+- *Interface* :: Harness-agnostic =ai-integration-core-turn-context= struct, keyword and property readers, dissociated buffer setup with =write-contents-functions= =C-c '= save bridge, cursor placement, folding, and focus-safe =finish-turn=.
+- *Hidden Implementation* :: Buffer-local state tracking, =server-raise-frame= nil-binding teardown, =frame-param-handlers= registration, and =kirigami= mode setup.
+- *Adapters* :: Consumed by =edit=, =nav=, =ui=, =db=, =templates=, =cache=, =sessions=, and =agy= harness **Modules** without exposing double-hyphen internals.
+- *Test Surface* :: ERT tests in =tests/test_ai_integration_core.el= using temp directories and dissociated Org buffers.
+
+** S5: Layout Width Seam (=dist/bin/agy-emacs-editor= / =--max-table-width=)
+:PROPERTIES:
+:SEAM_ID: S5
+:LOCATION: dist/bin/agy-emacs-editor
+:SCOPE: external
+:DEP_CATEGORY: In-process / Local-substitutable
+:ADAPTER_COUNT: 2
+:STATUS: planned-wave-5
+:END:
+
+- *Interface* :: Integer column budget computed as =min(tput cols - 4, fill_column)= (fallback =100=) passed to =--max-table-width= and Emacs =ai-integration-fill-column=.
+- *Hidden Implementation* :: Proportional column width allocation, token-aware multi-line cell wrapping, and =[fn:tbl-N]= link footnote extraction in =formats/gfm/table_el.py= and =markdown_to_org.py=.
+- *Adapters* :: Terminal wrapper invocation (=agy-emacs-editor=) and standalone CLI/library callers (=convert-md=, =prepare-staging=).
+- *Test Surface* :: Width-budget unit tests, Emacs =table--probe-cell= verification, and CLI wrapper tests with simulated TTY columns.
+
+** S6: Harness Transcript Adapter Seam (=harnesses/protocol.py= / =ai-integration-agy.el=)
+:PROPERTIES:
+:SEAM_ID: S6
+:LOCATION: dist/src/agent_doc_transforms/harnesses/protocol.py
+:SCOPE: external
+:DEP_CATEGORY: Local-substitutable
+:ADAPTER_COUNT: 1
+:STATUS: planned-wave-5
+:END:
+
+- *Interface* :: Minimal =HarnessAdapter= protocol (harness name, session resolution, raw transcript extraction into =Canonical IR=).
+- *Hidden Implementation* :: =ANTIGRAVITY_CONVERSATION_ID= -> =by-session= SHA-256 lookup -> conflict-guarded =by-cwd= lookup -> majority tool-call brain fallback in =harnesses/agy.py=, plus Emacs derived mode setup in =ai-integration-agy.el=.
+- *Adapters* :: One production adapter (=agy=) plus test fakes. Keep this **Interface** minimal (two to three methods) until a second AI CLI harness joins.
+- *Test Surface* :: Cross-session isolation regression suite with fake transcript directories and session conflict scenarios.
+
+** S7: Storage and Turn Staging Module (=dist/src/agent_doc_transforms/storage/=)
+:PROPERTIES:
+:SEAM_ID: S7
+:LOCATION: dist/src/agent_doc_transforms/storage/
+:SCOPE: internal-only
+:DEP_CATEGORY: Local-substitutable
+:ADAPTER_COUNT: 0
+:STATUS: planned-wave-4
+:END:
+
+- *Interface* :: Deep imperative shell exposing =resolve_cache_paths=, =open_turns_db=, =prepare_turn=, and =rebuild_index_from_disk= without an external repository port.
+- *Hidden Implementation* :: Mode-=0600= atomic turn file writes, session directory sanitization, =generate_turn_id=, sequential =parent_turn_id= linking, and SQLite upserts.
+- *Adapters* :: Zero external ports per Category-2 deepening discipline. Submodules (=paths.py=, =cache.py=, =db.py=, =turn_files.py=) remain **Internal Seams**.
+- *Test Surface* :: Direct tests across the =storage/= **Interface** using pytest =tmp_path= directories and temp WAL SQLite files.
+
+** S8: Literate Tangle and Detangle Seam (=ai-integration.org=, =agent-doc-transforms.org=)
+:PROPERTIES:
+:SEAM_ID: S8
+:LOCATION: ai-integration.org
+:SCOPE: build
+:DEP_CATEGORY: Local-substitutable
+:ADAPTER_COUNT: 2
+:STATUS: active
+:END:
+
+- *Interface* :: Org Babel tangle (=umask 0022=) and =org-babel-detangle= contract: =:comments no= on line-1 cookies and shebangs, unique =#+NAME:= plus =:comments link= on functional blocks, zero raw literal double-bracket links in Python sources.
+- *Hidden Implementation* :: Subtree organization, header-arg inheritance, and executable permissions (=0755=) on =dist/bin/*=.
+- *Adapters* :: Two notebooks (=ai-integration.org= for Elisp/Bash and =agent-doc-transforms.org= for Python).
+- *Test Surface* :: Temp-copy tangle and =org-babel-detangle= round-trip ERT checks plus Python source literal checks.
+
+** S9: Inference Provider Seam (=on-hold=, =ADR-0006=)
+:PROPERTIES:
+:SEAM_ID: S9
+:LOCATION: dist/src/agent_doc_transforms/ai/protocols.py
+:SCOPE: external
+:DEP_CATEGORY: True external
+:ADAPTER_COUNT: 0
+:STATUS: on-hold
+:END:
+
+- *Interface* :: Cross-language sync/async inference **Interface** (request, structured/text response, error envelope, metadata, optional streaming/JSON-schema/session capabilities) in Python =ai/protocols.py= and =ai-integration-inference-provider.el=.
+- *Hidden Implementation* :: Pure prompt rendering and parsing (=prompts.py=) isolated from HTTP/CLI transport (=clients/=) and provider auth/retries.
+- *Adapters* :: Deferred (=on-hold=) backends (=agy --print=, =agy acp=, Google AI Studio, Vertex AI, generic stdio starter kit) plus deterministic fake adapters for offline tests.
+- *Test Surface* :: Offline unit tests on pure =prompts.py= plus injected fake adapters satisfying the **Interface**.
+
+* Wave 4-7 Deepening Guidance
+
+- *agent-doc-transforms#09 (=storage/=)* :: Keep =storage/= deep behind =prepare_turn=, =open_turns_db=, and =rebuild_index_from_disk= instead of adding an artificial repository port. Test directly with =tmp_path=.
+- *agent-doc-transforms#10 (=harnesses/=)* :: Avoid speculative extension hooks on =HarnessAdapter= while only =agy= exists.
+- *emacs-package-submodules#09 (=ai-integration-cache.el=)* :: Accept a customizable =ai-integration-cache-search-command= at seam =S3= so ERT tests substitute fake search executables cleanly.
+- *emacs-package-submodules#06 (=ai-integration.el=)* :: Keep the facade as a thin autoload and =use-package= entry point. Never add shallow 1:1 wrapper functions forwarding to subpackages.

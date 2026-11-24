@@ -1,0 +1,23 @@
+#+TITLE: 0009: Deep-Module Vocabulary, Ontology Alignment, and Seam Discipline
+#+AUTHOR: chrstfer
+#+DATE: 2026-11-24
+#+PROPERTY: TYPE adr
+#+PROPERTY: STATUS accepted
+#+PROPERTY: CATEGORY architecture
+#+PROPERTY: SUBCATEGORY design-vocabulary
+#+OPTIONS: toc:nil num:nil
+
+* Context
+Previous specifications, glossaries, and ADRs mixed informal structural terms ("boundary", "component", "API") and retained stale pre-Wave-2 paths (=~/.cache/ai-integration/agy/edits/= and horizontal =transforms/{from_gfm,...}=).
+Before Wave 4 through Wave 7 implement =storage/=, =harnesses/=, =pipelines.py=, and the remaining Emacs subpackages (=templates=, =cache=, =sessions=, =agy= facade), the project needs one consistent design vocabulary and an explicit catalog of module seams and dependency categories.
+
+* Decision
+1. *Adopt Canonical Deep-Module Vocabulary*: Standardize all new specifications, ADRs, docstrings, and reviews on the eight =codebase-design= terms (**Module**, **Interface**, **Implementation**, **Depth**, **Seam**, **Adapter**, **Leverage**, **Locality**) defined in [[file:../../PROJECT_ONTOLOGY.org][PROJECT_ONTOLOGY.org]] and [[file:../../GLOSSARY.org][GLOSSARY.org]]. Avoid overloaded substitutes ("boundary", "component", "service", "unit", and narrow "API").
+2. *Maintain a Living Seam Catalog (=docs/SEAMS.org=)*: Catalog every external and build seam (=S1= through =S9=) in [[file:../SEAMS.org][docs/SEAMS.org]] with its location, **Dependency Category**, **Adapter** count, **Interface** contract, and test surface.
+3. *Apply Category-2 Deepening to =storage/=* (=agent-doc-transforms#09=): Because local filesystem (=tmp_path=) and SQLite (=:memory:= / temp WAL files) are *Local-substitutable*, keep =storage/= as a deep **Module** with private **Internal Seams** and zero external repository ports.
+4. *Keep 1-Adapter Seams Minimal and Facades Non-Shallow*: Keep =HarnessAdapter= (=S6=) minimal until a second CLI harness exists, and keep =ai-integration.el= as a thin autoload entry point rather than adding shallow pass-through wrappers.
+
+* Consequences
+- Agents and reviewers share one unambiguous structural vocabulary across Python, Emacs Lisp, and Bash.
+- Wave 4 through Wave 7 modules gain higher **Leverage** and **Locality** without speculative port indirection or shallow pass-through layers.
+- Stale pre-Wave-2 paths and horizontal-layer terminology are eliminated from canonical project docs.
