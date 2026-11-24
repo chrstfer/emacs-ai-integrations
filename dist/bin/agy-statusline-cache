@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*StatusLine Cache Helper (=bin/agy-statusline-cache=)][StatusLine Cache Helper (=bin/agy-statusline-cache=):1]]
+# [[file:../../ai-integration.org::*StatusLine Cache Helper (=bin/agy-statusline-cache=)][StatusLine Cache Helper (=bin/agy-statusline-cache=):1]]
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

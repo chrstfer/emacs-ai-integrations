@@ -1737,6 +1737,1916 @@ and updates the selected buffer when it is an active turn buffer."
 ;;; ai-integration-core.el ends here
 #+END_SRC
 
+** ai-integration-edit (=dist/lisp/ai-integration/ai-integration-edit.el=)
+:PROPERTIES:
+:HEADER-ARGS:emacs-lisp: :tangle dist/lisp/ai-integration/ai-integration-edit.el :comments link :padline yes
+:END:
+
+Turn editing lifecycle commands, persistent turn-file saving, =org-edit-src-save= bridge, and =* Input= extraction.
+
+*** Topmatter
+
+Place the =lexical-binding= cookie on line 1 with =:comments no= so Org does not insert a tangle link above it.
+
+#+BEGIN_SRC emacs-lisp :comments no
+;;; ai-integration-edit.el --- Turn editing, commit, abort, and save bridge -*- lexical-binding: t; -*-
+#+END_SRC
+
+#+NAME: ai-integration-edit-topmatter
+#+BEGIN_SRC emacs-lisp
+;; Author: chrstfer
+;; Version: 0.3.0
+;; Package-Requires: ((emacs "29.1") (org "9.6"))
+;; Keywords: tools, convenience, outlines
+
+;;; Commentary:
+
+;; Provides turn editing lifecycle commands and minor mode for
+;; `ai-integration': persistent turn-file saving (`C-x C-s'), the `C-c ''
+;; (`org-edit-special' / `org-edit-src-save') parent-save bridge,
+;; `* Input' extraction with heading-level reduction and trimming,
+;; target commit (`C-c C-]' / `C-x #'), and abort (`C-c C-k') with
+;; ADR-0005 unmodified-turn cleanup.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'org)
+(require 'subr-x)
+(require 'ai-integration-core)
+#+END_SRC
+
+*** Customizations
+
+Editing behavior and =ADR-0005= unmodified-turn cleanup options.
+
+#+NAME: ai-integration-edit-customizations
+#+BEGIN_SRC emacs-lisp
+(defcustom ai-integration-edit-reduce-input-headings t
+  "When non-nil, reduce heading levels inside `* Input' by 1 on commit.
+Because the top-level `* Input' heading is not returned to the harness,
+reducing nested headings turns `** Section' into `* Section'."
+  :type 'boolean
+  :group 'ai-integration)
+
+(defcustom ai-integration-edit-delete-unmodified-on-abort t
+  "When non-nil, delete the turn file on abort if `* Input' is unmodified.
+Implements ADR-0005 cleanup so untouched aborted turns do not accumulate
+on disk while modified turns are retained."
+  :type 'boolean
+  :group 'ai-integration)
+
+(defcustom ai-integration-edit-header-line nil
+  "Optional header line displayed in `ai-integration-edit-mode' buffers.
+When non-nil, sets buffer-local `header-line-format' on activation.
+Set to nil to leave `header-line-format' untouched for harness adapters."
+  :type '(choice (const :tag "Disabled" nil) string)
+  :group 'ai-integration)
+#+END_SRC
+
+*** Public API
+
+Public extraction helpers, interactive save, commit, and abort commands, and =ai-integration-edit-mode=.
+
+#+NAME: ai-integration-edit-public-api
+#+BEGIN_SRC emacs-lisp
+(defun ai-integration-edit-reduce-heading-levels (text)
+  "Reduce every Org heading level in TEXT by 1 star outside verbatim blocks.
+Lines starting with two or more asterisks followed by whitespace outside
+`#+begin_src', `#+begin_example', and `#+begin_verbatim' blocks lose one
+leading asterisk (for example `** Topic' becomes `* Topic')."
+  (let ((lines (split-string text "\n"))
+        (in-block nil)
+        (result nil))
+    (dolist (line lines)
+      (let ((delim (ai-integration-edit--verbatim-delimiter-kind line)))
+        (cond
+         ((and (not in-block) (eq (car delim) 'begin))
+          (setq in-block (cdr delim))
+          (push line result))
+         ((and in-block
+               (eq (car delim) 'end)
+               (string= (cdr delim) in-block))
+          (setq in-block nil)
+          (push line result))
+         ((and (not in-block)
+               (string-match "\\`\\*\\(\\*+[ \t]+.*\\)\\'" line))
+          (push (match-string 1 line) result))
+         (t
+          (push line result)))))
+    (mapconcat #'identity (nreverse result) "\n")))
+
+(defun ai-integration-edit-extract-input ()
+  "Extract the body of the level-1 `* Input' subtree without its heading line.
+Strips leading and trailing whitespace before returning the transformed text.
+When `ai-integration-edit-reduce-input-headings' is non-nil, reduce all
+nested Org heading levels inside the extracted text by 1."
+  (save-excursion
+    (save-restriction
+      (widen)
+      (unless (ai-integration-core-goto-level1-heading
+               ai-integration-core-input-heading)
+        (user-error "Cannot find top-level heading `* %s'"
+                    ai-integration-core-input-heading))
+      (let ((subtree-end (save-excursion (org-end-of-subtree t t) (point))))
+        (forward-line 1)
+        (let* ((body-start (point))
+               (raw (if (< body-start subtree-end)
+                        (buffer-substring-no-properties body-start subtree-end)
+                      ""))
+               (trimmed (string-trim raw))
+               (processed (if (and ai-integration-edit-reduce-input-headings
+                                   (not (string-empty-p trimmed)))
+                              (ai-integration-edit-reduce-heading-levels trimmed)
+                            trimmed)))
+          (string-trim processed))))))
+
+(defun ai-integration-edit-write-contents ()
+  "Persist a dissociated turn buffer during `save-buffer' or `org-edit-src-save'.
+Installed buffer-locally on `write-contents-functions' when no custom
+handler is already registered.  Invokes the active context's `save-fn' or
+`ai-integration-edit-save-edit' when a turn file is configured and returns
+t; returns nil when the current buffer is not an active turn buffer."
+  (when-let* ((ctx (ai-integration-core-current-context)))
+    (let ((save-fn (ai-integration-core-turn-context-save-fn ctx))
+          (turn-file (or (ai-integration-core-turn-context-turn-file ctx)
+                         buffer-file-name)))
+      (cond
+       (save-fn
+        (funcall save-fn)
+        t)
+       ((and (stringp turn-file) (not (string-empty-p turn-file)))
+        (ai-integration-edit-save-edit)
+        t)
+       (t nil)))))
+
+;;; Interactive Commands
+
+;;;###autoload
+(defun ai-integration-edit-save-edit ()
+  "Persist the current turn buffer (including edits and templates) to disk.
+Writes the widened buffer to the active context's `turn-file' (falling
+back to `buffer-file-name') and clears the buffer's modified flag."
+  (interactive)
+  (let* ((ctx (ai-integration-core-current-context))
+         (turn-file (or (and ctx (ai-integration-core-turn-context-turn-file ctx))
+                        buffer-file-name)))
+    (unless (and (stringp turn-file) (not (string-empty-p turn-file)))
+      (user-error "No persistent turn file associated with this buffer"))
+    (make-directory (file-name-directory (expand-file-name turn-file)) t)
+    (save-restriction
+      (widen)
+      (write-region (point-min) (point-max) turn-file nil 'silent))
+    (set-buffer-modified-p nil)
+    (when (called-interactively-p 'interactive)
+      (message "Saved turn edit to %s" turn-file))
+    turn-file))
+
+;;;###autoload
+(defun ai-integration-edit-commit ()
+  "Save the turn file, write `* Input' to target, and finish the turn."
+  (interactive)
+  (let* ((ctx (ai-integration-core-current-context))
+         (target (or (and ctx (ai-integration-core-turn-context-target-file ctx))
+                     (ai-integration-core-read-keyword "AI_INTEGRATION_TARGET")))
+         (turn-file (or (and ctx (ai-integration-core-turn-context-turn-file ctx))
+                        buffer-file-name)))
+    (unless (and (stringp target) (not (string-empty-p target)))
+      (user-error "No target file associated with this turn buffer"))
+    (when (and (stringp turn-file) (not (string-empty-p turn-file)))
+      (ai-integration-edit-save-edit))
+    (let ((input-text (ai-integration-edit-extract-input)))
+      (make-directory (file-name-directory (expand-file-name target)) t)
+      (write-region input-text nil target nil 'silent))
+    (ai-integration-core-finish-turn)))
+
+;;;###autoload
+(defun ai-integration-edit-abort ()
+  "Abort editing without modifying the target file and finish the turn.
+Deletes the persistent turn file when
+`ai-integration-edit-delete-unmodified-on-abort' is non-nil and `* Input'
+was never modified."
+  (interactive)
+  (let* ((ctx (ai-integration-core-current-context))
+         (turn-file (and ctx (ai-integration-core-turn-context-turn-file ctx))))
+    (when (and ai-integration-edit-delete-unmodified-on-abort
+               (stringp turn-file)
+               (not (string-empty-p turn-file))
+               (file-exists-p turn-file)
+               (not (ai-integration-core-input-modified-p)))
+      (delete-file turn-file))
+    (ai-integration-core-finish-turn)))
+
+(defvar-keymap ai-integration-edit-mode-map
+  :doc "Keymap active in `ai-integration-edit-mode' buffers."
+  "C-c C-]" #'ai-integration-edit-commit
+  "<remap> <server-edit>" #'ai-integration-edit-commit
+  "<remap> <save-buffer>" #'ai-integration-edit-save-edit
+  "C-c C-k" #'ai-integration-edit-abort)
+
+;;;###autoload
+(define-minor-mode ai-integration-edit-mode
+  "Minor mode for AI turn commit, abort, and persistent save commands."
+  :lighter " AIEdit"
+  :keymap ai-integration-edit-mode-map
+  :group 'ai-integration
+  (if ai-integration-edit-mode
+      (progn
+        (when ai-integration-edit-header-line
+          (setq-local header-line-format ai-integration-edit-header-line))
+        (unless write-contents-functions
+          (add-hook 'write-contents-functions
+                    #'ai-integration-edit-write-contents nil t)))
+    (when (and ai-integration-edit-header-line
+               (equal header-line-format ai-integration-edit-header-line))
+      (kill-local-variable 'header-line-format))
+    (remove-hook 'write-contents-functions
+                 #'ai-integration-edit-write-contents t)))
+#+END_SRC
+
+*** Internal State and Helpers
+
+Private delimiter helper for verbatim Org blocks.
+
+#+NAME: ai-integration-edit-internal-helpers
+#+BEGIN_SRC emacs-lisp
+(defun ai-integration-edit--verbatim-delimiter-kind (line)
+  "Return `(begin . TYPE)' or `(end . TYPE)' when LINE is a verbatim fence.
+Recognizes `#+begin_src', `#+begin_example', `#+begin_verbatim' and their
+corresponding `#+end_*' delimiters case-insensitively, or returns nil."
+  (let ((case-fold-search t))
+    (when (string-match
+           "\\`[ \t]*#\\+\\(begin\\|end\\)_\\(src\\|example\\|verbatim\\)\\(?:\\b\\|\\'\\)"
+           line)
+      (cons (intern (downcase (match-string 1 line)))
+            (downcase (match-string 2 line))))))
+#+END_SRC
+
+*** Footmatter
+
+#+NAME: ai-integration-edit-footmatter
+#+BEGIN_SRC emacs-lisp
+(provide 'ai-integration-edit)
+;;; ai-integration-edit.el ends here
+#+END_SRC
+
+** ai-integration-nav (=dist/lisp/ai-integration/ai-integration-nav.el=)
+:PROPERTIES:
+:HEADER-ARGS:emacs-lisp: :tangle dist/lisp/ai-integration/ai-integration-nav.el :comments link :padline yes
+:END:
+
+Position-preserving navigation between =* Last Agent Message= subheadings and =* Input=.
+
+*** Topmatter
+
+Place the =lexical-binding= cookie on line 1 with =:comments no= so Org does not insert a tangle link above it.
+
+#+BEGIN_SRC emacs-lisp :comments no
+;;; ai-integration-nav.el --- Section and heading navigation for AI turns -*- lexical-binding: t; -*-
+#+END_SRC
+
+#+NAME: ai-integration-nav-topmatter
+#+BEGIN_SRC emacs-lisp
+;; Author: chrstfer
+;; Version: 0.3.0
+;; Package-Requires: ((emacs "29.1") (org "9.6"))
+;; Keywords: tools, convenience, outlines
+
+;;; Commentary:
+
+;; Provides position-preserving navigation between `* Last Agent Message'
+;; subheadings and `* Input' for `ai-integration' turn buffers.
+
+;;; Code:
+
+(require 'org)
+(require 'subr-x)
+(require 'ai-integration-core)
+
+(defvar ai-integration-nav--last-message-pos)
+(defvar ai-integration-nav--input-pos)
+#+END_SRC
+
+*** Customizations
+
+No package-specific customization variables are defined in this subpackage.
+
+*** Public API
+
+Section bounds, position reset, interactive jump and toggle commands, and =ai-integration-nav-mode=.
+
+#+NAME: ai-integration-nav-public-api
+#+BEGIN_SRC emacs-lisp
+(defun ai-integration-nav-section-bounds (title)
+  "Return cons cell (START . END) of level-1 section TITLE, or nil."
+  (when (and (stringp title) (not (string-empty-p title)))
+    (save-excursion
+      (save-restriction
+        (widen)
+        (when (ai-integration-core-goto-level1-heading title)
+          (let ((start (point))
+                (end nil))
+            (forward-line 1)
+            (while (and (not end)
+                        (re-search-forward "^\\* " nil t))
+              (goto-char (line-beginning-position))
+              (if (and (not (ai-integration-nav--in-verbatim-block-p))
+                       (= (org-outline-level) 1))
+                  (setq end (point))
+                (forward-line 1)))
+            (cons start (or end (point-max)))))))))
+
+(defun ai-integration-nav-in-section-p (title)
+  "Return non-nil when point currently lies inside level-1 section TITLE."
+  (when-let* ((bounds (ai-integration-nav-section-bounds title)))
+    (ai-integration-nav--pos-in-bounds-p (point) bounds)))
+
+(defun ai-integration-nav-reset-positions ()
+  "Clear saved section navigation markers in the current buffer."
+  (when (markerp ai-integration-nav--last-message-pos)
+    (set-marker ai-integration-nav--last-message-pos nil))
+  (when (markerp ai-integration-nav--input-pos)
+    (set-marker ai-integration-nav--input-pos nil))
+  (setq-local ai-integration-nav--last-message-pos nil
+              ai-integration-nav--input-pos nil))
+
+;;; Interactive Commands
+
+;;;###autoload
+(defun ai-integration-nav-jump-to-input ()
+  "Jump to the `* Input' section, restoring the last editing position if known."
+  (interactive)
+  (ai-integration-nav--record-section-position)
+  (let ((bounds (ai-integration-nav-section-bounds
+                 ai-integration-core-input-heading)))
+    (unless bounds
+      (user-error "Cannot find top-level heading `* %s'"
+                  ai-integration-core-input-heading))
+    (if (and (markerp ai-integration-nav--input-pos)
+             (eq (marker-buffer ai-integration-nav--input-pos) (current-buffer))
+             (ai-integration-nav--pos-in-bounds-p
+              (marker-position ai-integration-nav--input-pos)
+              bounds))
+        (progn
+          (goto-char ai-integration-nav--input-pos)
+          (org-fold-show-context 'canonical))
+      (ai-integration-core-position-cursor-in-input))))
+
+;;;###autoload
+(defun ai-integration-nav-jump-to-last-message ()
+  "Jump to `* Last Agent Message', restoring the saved reading position."
+  (interactive)
+  (ai-integration-nav--record-section-position)
+  (let ((bounds (ai-integration-nav-section-bounds
+                 ai-integration-core-last-message-heading)))
+    (unless bounds
+      (user-error "Cannot find top-level heading `* %s'"
+                  ai-integration-core-last-message-heading))
+    (if (and (markerp ai-integration-nav--last-message-pos)
+             (eq (marker-buffer ai-integration-nav--last-message-pos)
+                 (current-buffer))
+             (ai-integration-nav--pos-in-bounds-p
+              (marker-position ai-integration-nav--last-message-pos)
+              bounds))
+        (progn
+          (goto-char ai-integration-nav--last-message-pos)
+          (org-fold-show-context 'canonical))
+      (goto-char (car bounds))
+      (org-fold-show-entry)
+      (org-fold-hide-drawer-all))))
+
+;;;###autoload
+(defun ai-integration-nav-toggle-section ()
+  "Toggle point between `* Last Agent Message' and `* Input'."
+  (interactive)
+  (if (ai-integration-nav-in-section-p ai-integration-core-input-heading)
+      (ai-integration-nav-jump-to-last-message)
+    (ai-integration-nav-jump-to-input)))
+
+;;;###autoload
+(defun ai-integration-nav-next-message-heading ()
+  "Move to the next subheading inside `* Last Agent Message' and reveal it."
+  (interactive)
+  (let ((bounds (ai-integration-nav-section-bounds
+                 ai-integration-core-last-message-heading)))
+    (unless bounds
+      (user-error "Cannot find top-level heading `* %s'"
+                  ai-integration-core-last-message-heading))
+    (let ((search-start (if (and (>= (point) (car bounds))
+                                 (< (point) (cdr bounds)))
+                            (line-end-position)
+                          (car bounds)))
+          (found nil))
+      (save-excursion
+        (goto-char search-start)
+        (while (and (not found)
+                    (re-search-forward "^\\*\\*+ " (cdr bounds) t))
+          (goto-char (line-beginning-position))
+          (unless (ai-integration-nav--in-verbatim-block-p)
+            (setq found (point)))
+          (unless found
+            (forward-line 1))))
+      (if found
+          (progn
+            (goto-char found)
+            (org-fold-show-entry)
+            (org-fold-show-children)
+            (ai-integration-nav--record-section-position)
+            found)
+        (message "No further subheadings in `* %s'"
+                 ai-integration-core-last-message-heading)
+        nil))))
+
+;;;###autoload
+(defun ai-integration-nav-previous-message-heading ()
+  "Move to the previous subheading inside `* Last Agent Message' and reveal it."
+  (interactive)
+  (let ((bounds (ai-integration-nav-section-bounds
+                 ai-integration-core-last-message-heading)))
+    (unless bounds
+      (user-error "Cannot find top-level heading `* %s'"
+                  ai-integration-core-last-message-heading))
+    (let ((search-start (if (and (> (point) (car bounds))
+                                 (<= (point) (cdr bounds)))
+                            (line-beginning-position)
+                          (cdr bounds)))
+          (found nil))
+      (save-excursion
+        (goto-char search-start)
+        (while (and (not found)
+                    (re-search-backward "^\\*\\*+ " (car bounds) t))
+          (goto-char (line-beginning-position))
+          (unless (ai-integration-nav--in-verbatim-block-p)
+            (setq found (point)))))
+      (if found
+          (progn
+            (goto-char found)
+            (org-fold-show-entry)
+            (org-fold-show-children)
+            (ai-integration-nav--record-section-position)
+            found)
+        (message "No earlier subheadings in `* %s'"
+                 ai-integration-core-last-message-heading)
+        nil))))
+
+(defvar-keymap ai-integration-nav-mode-map
+  :doc "Keymap active in `ai-integration-nav-mode' buffers."
+  "C-c C-x i" #'ai-integration-nav-jump-to-input
+  "C-c C-x h" #'ai-integration-nav-jump-to-last-message
+  "C-c C-x j" #'ai-integration-nav-toggle-section
+  "C-c C-x n" #'ai-integration-nav-next-message-heading
+  "C-c C-x N" #'ai-integration-nav-previous-message-heading)
+
+;;;###autoload
+(define-minor-mode ai-integration-nav-mode
+  "Minor mode for section and subheading navigation in AI turn buffers."
+  :lighter " AINav"
+  :keymap ai-integration-nav-mode-map
+  :group 'ai-integration)
+#+END_SRC
+
+*** Internal State and Helpers
+
+**** Internal Variables
+
+Buffer-local markers tracking the last cursor position inside each section.
+
+#+NAME: ai-integration-nav-internal-variables
+#+BEGIN_SRC emacs-lisp
+(defvar-local ai-integration-nav--last-message-pos nil
+  "Marker recording the last reading position inside `* Last Agent Message'.")
+
+(defvar-local ai-integration-nav--input-pos nil
+  "Marker recording the user's last editing position inside `* Input'.")
+#+END_SRC
+
+**** Internal Functions
+
+Private helpers for bounds checking, verbatim block detection, and marker updates.
+
+#+NAME: ai-integration-nav-internal-functions
+#+BEGIN_SRC emacs-lisp
+(defun ai-integration-nav--pos-in-bounds-p (pos bounds)
+  "Return non-nil when buffer position POS falls within section BOUNDS."
+  (and (>= pos (car bounds))
+       (if (= (cdr bounds) (save-restriction (widen) (point-max)))
+           (<= pos (cdr bounds))
+         (< pos (cdr bounds)))))
+
+(defun ai-integration-nav--in-verbatim-block-p (&optional pos)
+  "Return non-nil when POS (default point) lies inside a verbatim Org block.
+Tracks `#+begin_src', `#+begin_example', and `#+begin_verbatim' delimiters
+explicitly so unescaped leading asterisks inside code fences are skipped."
+  (or (save-excursion
+        (when pos (goto-char pos))
+        (org-in-src-block-p))
+      (save-excursion
+        (save-restriction
+          (widen)
+          (let ((target (or pos (point)))
+                (case-fold-search t)
+                (in-block nil))
+            (goto-char (point-min))
+            (while (re-search-forward
+                    "^[ \t]*#\\+\\(begin\\|end\\)_\\(?:src\\|example\\|verbatim\\)\\b"
+                    target t)
+              (setq in-block
+                    (string= (downcase (match-string-no-properties 1))
+                             "begin")))
+            in-block)))))
+
+(defun ai-integration-nav--record-section-position ()
+  "Save point into the buffer-local marker for the current section."
+  (cond
+   ((ai-integration-nav-in-section-p ai-integration-core-input-heading)
+    (when (markerp ai-integration-nav--input-pos)
+      (set-marker ai-integration-nav--input-pos nil))
+    (setq-local ai-integration-nav--input-pos (copy-marker (point))))
+   ((ai-integration-nav-in-section-p ai-integration-core-last-message-heading)
+    (when (markerp ai-integration-nav--last-message-pos)
+      (set-marker ai-integration-nav--last-message-pos nil))
+    (setq-local ai-integration-nav--last-message-pos (copy-marker (point))))))
+#+END_SRC
+
+*** Footmatter
+
+#+NAME: ai-integration-nav-footmatter
+#+BEGIN_SRC emacs-lisp
+(provide 'ai-integration-nav)
+;;; ai-integration-nav.el ends here
+#+END_SRC
+
+** ai-integration-ui (=dist/lisp/ai-integration/ai-integration-ui.el=)
+:PROPERTIES:
+:HEADER-ARGS:emacs-lisp: :tangle dist/lisp/ai-integration/ai-integration-ui.el :comments link :padline yes
+:END:
+
+Dependency-free Emacs 31 UI toolkit providing =completing-read= pickers, 5-preset sorting, =tabulated-list-mode= views, and a dynamic =transient= dispatch menu.
+
+*** Topmatter
+
+Place the =lexical-binding= cookie on line 1 with =:comments no= so Org does not insert a tangle link above it.
+
+#+BEGIN_SRC emacs-lisp :comments no
+;;; ai-integration-ui.el --- Shared UI toolkit for AI integrations -*- lexical-binding: t; -*-
+#+END_SRC
+
+#+NAME: ai-integration-ui-topmatter
+#+BEGIN_SRC emacs-lisp
+;; Author: chrstfer
+;; Version: 0.3.0
+;; Package-Requires: ((emacs "31.1"))
+;; Keywords: tools, convenience, outlines
+
+;;; Commentary:
+
+;; Provides the dependency-free, built-in Emacs 31 UI toolkit for
+;; `ai-integration':
+;; - `completing-read' candidate picker (`ai-integration-ui-pick')
+;; - Pure 5-preset item sorter (`ai-integration-ui-sort-items')
+;; - `tabulated-list-mode' view (`ai-integration-ui-list-mode' and
+;;   `ai-integration-ui-show-list') with `M-up'/`M-down' and `K'/`J' item
+;;   reordering, point preservation, selection, deletion, and refresh
+;; - Built-in `transient' dispatch menu (`ai-integration-ui-menu') bound to
+;;   `C-c C-x u' with dynamic suffix registration for sibling subpackages.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'seq)
+(require 'subr-x)
+(require 'tabulated-list)
+(require 'transient)
+(require 'ai-integration-core)
+
+(defvar ai-integration-ui--menu-actions)
+(defvar ai-integration-ui--list-records)
+(defvar ai-integration-ui--row-fn)
+(defvar ai-integration-ui--reorderable)
+(defvar ai-integration-ui--on-select)
+(defvar ai-integration-ui--on-reorder)
+(defvar ai-integration-ui--on-delete)
+(defvar ai-integration-ui--on-refresh)
+(defvar ai-integration-ui--meta-fn)
+(defvar ai-integration-ui--next-id)
+#+END_SRC
+
+*** Customizations
+
+Sort preset defaults and labels governed by =ADR-0007=.
+
+#+NAME: ai-integration-ui-customizations
+#+BEGIN_SRC emacs-lisp
+(defcustom ai-integration-ui-default-sort-preset 'push-order
+  "Default ADR-0007 sort preset used by `ai-integration-ui-sort-items'."
+  :type '(choice (const :tag "Push Order (oldest first)" push-order)
+                 (const :tag "Reverse Order (newest first)" reverse)
+                 (const :tag "Heading Level" heading-level)
+                 (const :tag "Alphabetical Preview" alphabetical)
+                 (const :tag "Element Type" element-type))
+  :group 'ai-integration)
+
+(defconst ai-integration-ui-sort-presets
+  '((push-order . "Push Order (oldest first)")
+    (reverse . "Reverse Order (newest first)")
+    (heading-level . "Heading Level")
+    (alphabetical . "Alphabetical Preview")
+    (element-type . "Element Type"))
+  "Alist mapping ADR-0007 sort preset symbols to human-readable labels.")
+#+END_SRC
+
+*** Public API
+
+Candidate picker, item sorter, list buffer builder, menu action registry, list mode, and =transient= dispatch menu.
+
+#+NAME: ai-integration-ui-public-api
+#+BEGIN_SRC emacs-lisp
+(cl-defun ai-integration-ui-pick
+    (prompt candidates &key format-fn annotate-fn (require-match t)
+            default initial-input history)
+  "Select one item from CANDIDATES using `completing-read' with PROMPT.
+CANDIDATES may be a list of strings, an alist of `(DISPLAY . VALUE)'
+cons cells, or arbitrary objects formatted with FORMAT-FN.
+When ANNOTATE-FN is non-nil, it is called with each candidate's value
+via `:annotation-function' in `completion-extra-properties'.
+REQUIRE-MATCH, DEFAULT, INITIAL-INPUT, and HISTORY match `completing-read'."
+  (unless candidates
+    (user-error "No candidates available for selection"))
+  (let ((mapping nil)
+        (seen-labels nil))
+    (dolist (cand candidates)
+      (let* ((pair
+              (cond
+               (format-fn
+                (cons (format "%s" (funcall format-fn cand)) cand))
+               ((and (consp cand) (stringp (car cand)))
+                (cons (car cand) (cdr cand)))
+               ((stringp cand)
+                (cons cand cand))
+               (t
+                (cons (format "%s" cand) cand))))
+             (base-label (car pair))
+             (label base-label)
+             (suffix 2))
+        (while (member label seen-labels)
+          (setq label (format "%s [%d]" base-label suffix))
+          (setq suffix (1+ suffix)))
+        (push label seen-labels)
+        (push (cons label (cdr pair)) mapping)))
+    (setq mapping (nreverse mapping))
+    (let* ((display-strings (mapcar #'car mapping))
+           (default-str
+            (cond
+             ((null default) nil)
+             ((and (stringp default) (assoc default mapping)) default)
+             ((cl-find default mapping :key #'cdr :test #'equal)
+              (car (cl-find default mapping :key #'cdr :test #'equal)))
+             ((stringp default) default)
+             (t (format "%s" default))))
+           (table
+            (lambda (string pred action)
+              (if (eq action 'metadata)
+                  '(metadata (display-sort-function . identity)
+                             (cycle-sort-function . identity))
+                (complete-with-action action display-strings string pred))))
+           (completion-extra-properties
+            (if annotate-fn
+                (append
+                 (list :annotation-function
+                       (lambda (cand-str)
+                         (let ((val (if-let* ((entry (assoc cand-str mapping)))
+                                        (cdr entry)
+                                      cand-str)))
+                           (funcall annotate-fn val))))
+                 completion-extra-properties)
+              completion-extra-properties))
+           (selected (completing-read prompt table nil require-match
+                                      initial-input history default-str)))
+      (if-let* ((entry (assoc selected mapping)))
+          (cdr entry)
+        selected))))
+
+(defun ai-integration-ui-sort-items (items preset &optional meta-fn)
+  "Return a new copy of ITEMS sorted according to ADR-0007 PRESET.
+PRESET must be one of `push-order', `reverse', `heading-level',
+`alphabetical', or `element-type'.  Optional META-FN extracts metadata
+from each item for sorting without coupling to caller structures."
+  (let ((indexed (cl-loop for item in items
+                          for idx from 0
+                          collect (cons idx item))))
+    (mapcar #'cdr
+            (ai-integration-ui--sort-indexed-entries
+             indexed preset meta-fn))))
+
+(defun ai-integration-ui-current-item ()
+  "Return the item at point in the current `ai-integration-ui-list-mode' buffer."
+  (when-let* ((id (tabulated-list-get-id))
+              (record (assoc id ai-integration-ui--list-records)))
+    (cdr record)))
+
+(defun ai-integration-ui-list-items ()
+  "Return a shallow copy of the ordered items in the current list buffer."
+  (mapcar #'cdr ai-integration-ui--list-records))
+
+(cl-defun ai-integration-ui-show-list
+    (buffer-name columns items row-fn
+                 &key (reorderable t) on-select on-reorder on-delete
+                 on-refresh meta-fn sort-preset (display t))
+  "Display ITEMS in a `tabulated-list-mode' buffer named BUFFER-NAME.
+COLUMNS defines `tabulated-list-format' as a vector or list of column
+specs.  ROW-FN maps each item to a column vector or `(ID VECTOR)'.
+When REORDERABLE is non-nil, `M-up'/`M-down' and `K'/`J' reorder items.
+Callbacks ON-SELECT, ON-REORDER, ON-DELETE, and ON-REFRESH receive list
+events.  META-FN extracts fields for sorting.  When SORT-PRESET is
+non-nil, ITEMS are sorted via `ai-integration-ui-sort-items' first.
+When DISPLAY is non-nil, shows the buffer with `pop-to-buffer'.
+Returns the populated buffer."
+  (let* ((buf (get-buffer-create buffer-name))
+         (col-vec (if (vectorp columns) columns (vconcat columns)))
+         (ordered-items (if sort-preset
+                            (ai-integration-ui-sort-items
+                             items sort-preset meta-fn)
+                          (copy-sequence items))))
+    (with-current-buffer buf
+      (ai-integration-ui-list-mode)
+      (setq tabulated-list-format col-vec
+            tabulated-list-sort-key nil)
+      (tabulated-list-init-header)
+      (setq-local ai-integration-ui--row-fn row-fn)
+      (setq-local ai-integration-ui--reorderable (not (null reorderable)))
+      (setq-local ai-integration-ui--on-select on-select)
+      (setq-local ai-integration-ui--on-reorder on-reorder)
+      (setq-local ai-integration-ui--on-delete on-delete)
+      (setq-local ai-integration-ui--on-refresh on-refresh)
+      (setq-local ai-integration-ui--meta-fn meta-fn)
+      (setq-local ai-integration-ui--next-id 0)
+      (setq-local ai-integration-ui--list-records
+                  (ai-integration-ui--build-records ordered-items))
+      (ai-integration-ui--render-list))
+    (when display
+      (pop-to-buffer buf))
+    buf))
+
+(defun ai-integration-ui-register-menu-action
+    (group key description command &optional predicate)
+  "Register a dynamic action in `ai-integration-ui-menu'.
+GROUP is a display label, KEY is the transient key string, DESCRIPTION
+is the suffix label, COMMAND is the command symbol, and optional
+PREDICATE is an `:if' visibility predicate."
+  (let ((entry (list :group group
+                     :key key
+                     :description description
+                     :command command
+                     :predicate predicate)))
+    (setq ai-integration-ui--menu-actions
+          (cl-remove-if
+           (lambda (existing)
+             (and (equal (plist-get existing :group) group)
+                  (equal (plist-get existing :key) key)))
+           ai-integration-ui--menu-actions))
+    (setq ai-integration-ui--menu-actions
+          (append ai-integration-ui--menu-actions (list entry)))
+    entry))
+
+(defun ai-integration-ui-unregister-menu-action (key &optional group)
+  "Unregister dynamic actions matching KEY (and optional GROUP)."
+  (setq ai-integration-ui--menu-actions
+        (cl-remove-if
+         (lambda (existing)
+           (and (equal (plist-get existing :key) key)
+                (or (null group)
+                    (equal (plist-get existing :group) group))))
+         ai-integration-ui--menu-actions)))
+
+(defun ai-integration-ui-bind-keymap (keymap)
+  "Bind `ai-integration-ui-menu' to `C-c C-x u' in KEYMAP."
+  (define-key keymap (kbd "C-c C-x u") #'ai-integration-ui-menu)
+  keymap)
+
+;;; Interactive Commands
+
+(defvar-keymap ai-integration-ui-list-mode-map
+  :doc "Keymap for `ai-integration-ui-list-mode'."
+  :parent tabulated-list-mode-map
+  "M-<up>"    #'ai-integration-ui-move-item-up
+  "M-<down>"  #'ai-integration-ui-move-item-down
+  "K"         #'ai-integration-ui-move-item-up
+  "J"         #'ai-integration-ui-move-item-down
+  "s"         #'ai-integration-ui-sort-by-preset
+  "g"         #'ai-integration-ui-refresh-list
+  "RET"       #'ai-integration-ui-select-item
+  "d"         #'ai-integration-ui-delete-item
+  "C-c C-x u" #'ai-integration-ui-menu
+  "?"         #'ai-integration-ui-menu)
+
+(define-derived-mode ai-integration-ui-list-mode tabulated-list-mode "AI-List"
+  "Major mode for inspecting and reordering `ai-integration' lists."
+  :group 'ai-integration
+  (setq-local tabulated-list-padding 2))
+
+(defvar-keymap ai-integration-ui-mode-map
+  :doc "Keymap for `ai-integration-ui-mode'."
+  "C-c C-x u" #'ai-integration-ui-menu)
+
+;;;###autoload
+(define-minor-mode ai-integration-ui-mode
+  "Minor mode exposing the `ai-integration-ui-menu' transient dispatch."
+  :lighter nil
+  :keymap ai-integration-ui-mode-map
+  :group 'ai-integration)
+
+(defun ai-integration-ui-move-item-up ()
+  "Move the item at point up one position, preserving point on that item."
+  (interactive)
+  (ai-integration-ui--move-item -1))
+
+(defun ai-integration-ui-move-item-down ()
+  "Move the item at point down one position, preserving point on that item."
+  (interactive)
+  (ai-integration-ui--move-item 1))
+
+(defun ai-integration-ui-sort-by-preset (&optional preset)
+  "Sort items in the current list buffer by ADR-0007 PRESET.
+When called interactively, prompts for PRESET using
+`ai-integration-ui-pick'."
+  (interactive
+   (list (ai-integration-ui-pick
+          "Sort preset: "
+          (mapcar (lambda (cell) (cons (cdr cell) (car cell)))
+                  ai-integration-ui-sort-presets)
+          :default ai-integration-ui-default-sort-preset)))
+  (unless (derived-mode-p 'ai-integration-ui-list-mode)
+    (user-error "Not in an `ai-integration-ui-list-mode' buffer"))
+  (let* ((chosen (or preset ai-integration-ui-default-sort-preset))
+         (cur-id (tabulated-list-get-id))
+         (meta-fn ai-integration-ui--meta-fn)
+         (indexed (cl-loop for rec in ai-integration-ui--list-records
+                           for idx from 0
+                           collect (cons idx rec)))
+         (sorted
+          (ai-integration-ui--sort-indexed-entries
+           indexed chosen
+           (lambda (rec key)
+             (ai-integration-ui--item-field (cdr rec) key meta-fn)))))
+    (setq ai-integration-ui--list-records (mapcar #'cdr sorted)
+          tabulated-list-sort-key nil)
+    (ai-integration-ui--render-list cur-id)
+    (let ((updated (ai-integration-ui-list-items)))
+      (when ai-integration-ui--on-reorder
+        (funcall ai-integration-ui--on-reorder updated))
+      updated)))
+
+(defun ai-integration-ui-refresh-list ()
+  "Refresh the current `ai-integration-ui-list-mode' buffer."
+  (interactive)
+  (unless (derived-mode-p 'ai-integration-ui-list-mode)
+    (user-error "Not in an `ai-integration-ui-list-mode' buffer"))
+  (let ((cur-id (tabulated-list-get-id)))
+    (when ai-integration-ui--on-refresh
+      (let* ((arity (func-arity ai-integration-ui--on-refresh))
+             (min-args (car arity))
+             (res (if (and (integerp min-args) (>= min-args 1))
+                      (funcall ai-integration-ui--on-refresh
+                               (ai-integration-ui-list-items))
+                    (funcall ai-integration-ui--on-refresh))))
+        (cond
+         ((eq res :empty)
+          (setq ai-integration-ui--list-records nil))
+         ((and res (listp res))
+          (setq ai-integration-ui--list-records
+                (ai-integration-ui--build-records res))))))
+    (ai-integration-ui--render-list cur-id)
+    (ai-integration-ui-list-items)))
+
+(defun ai-integration-ui-select-item ()
+  "Select the item at point and invoke the list's `:on-select' callback."
+  (interactive)
+  (unless (derived-mode-p 'ai-integration-ui-list-mode)
+    (user-error "Not in an `ai-integration-ui-list-mode' buffer"))
+  (let ((item (ai-integration-ui-current-item)))
+    (unless item
+      (user-error "No item at point"))
+    (when ai-integration-ui--on-select
+      (funcall ai-integration-ui--on-select item))
+    item))
+
+(defun ai-integration-ui-delete-item ()
+  "Delete the item at point and invoke `:on-delete' and `:on-reorder'."
+  (interactive)
+  (unless (derived-mode-p 'ai-integration-ui-list-mode)
+    (user-error "Not in an `ai-integration-ui-list-mode' buffer"))
+  (let ((id (tabulated-list-get-id))
+        (item (ai-integration-ui-current-item)))
+    (unless (and id item)
+      (user-error "No item at point"))
+    (let* ((idx (cl-position id ai-integration-ui--list-records
+                             :key #'car :test #'equal))
+           (remaining (cl-remove id ai-integration-ui--list-records
+                                 :key #'car :test #'equal))
+           (next-target
+            (when remaining
+              (car (nth (min idx (1- (length remaining))) remaining)))))
+      (setq ai-integration-ui--list-records remaining)
+      (ai-integration-ui--render-list next-target)
+      (when ai-integration-ui--on-delete
+        (funcall ai-integration-ui--on-delete item))
+      (when ai-integration-ui--on-reorder
+        (funcall ai-integration-ui--on-reorder (ai-integration-ui-list-items)))
+      item)))
+
+;;;###autoload
+(transient-define-prefix ai-integration-ui-menu ()
+  "Main dispatch menu for `ai-integration' UI actions."
+  ["List & Stack Controls"
+   :if (lambda () (derived-mode-p 'ai-integration-ui-list-mode))
+   ("K" "Move item up" ai-integration-ui-move-item-up)
+   ("J" "Move item down" ai-integration-ui-move-item-down)
+   ("s" "Sort by preset" ai-integration-ui-sort-by-preset)
+   ("g" "Refresh list" ai-integration-ui-refresh-list)
+   ("d" "Delete item" ai-integration-ui-delete-item)
+   ("RET" "Select item" ai-integration-ui-select-item)]
+  ["Registered Actions"
+   :class transient-column
+   :setup-children ai-integration-ui--build-menu-children])
+#+END_SRC
+
+*** Internal State and Helpers
+
+**** Internal Variables
+
+Buffer-local list state and the global dynamic transient action registry.
+
+#+NAME: ai-integration-ui-internal-variables
+#+BEGIN_SRC emacs-lisp
+(defvar ai-integration-ui--menu-actions nil
+  "Registered dynamic actions for `ai-integration-ui-menu'.
+Each entry is a plist with `:group', `:key', `:description', `:command',
+and optional `:predicate'.")
+
+(defvar-local ai-integration-ui--list-records nil
+  "Ordered list of `(ID . ITEM)' cons cells displayed in the list buffer.")
+
+(defvar-local ai-integration-ui--row-fn nil
+  "Function mapping each item to column vector or `(ID VECTOR)'.")
+
+(defvar-local ai-integration-ui--reorderable t
+  "Non-nil when manual item reordering is enabled in the list buffer.")
+
+(defvar-local ai-integration-ui--on-select nil
+  "Callback invoked with selected item when `RET' is pressed.")
+
+(defvar-local ai-integration-ui--on-reorder nil
+  "Callback invoked with updated item list after reordering or sorting.")
+
+(defvar-local ai-integration-ui--on-delete nil
+  "Callback invoked with deleted item after deletion.")
+
+(defvar-local ai-integration-ui--on-refresh nil
+  "Callback invoked when the user refreshes the list buffer.")
+
+(defvar-local ai-integration-ui--meta-fn nil
+  "Optional metadata extractor function for list sorting and ID lookup.")
+
+(defvar-local ai-integration-ui--next-id 0
+  "Monotonic buffer-local counter for generating unique row IDs.")
+#+END_SRC
+
+**** Internal Functions
+
+Private helpers for metadata extraction, sorting, row rendering, reordering, and transient suffix parsing.
+
+#+NAME: ai-integration-ui-internal-functions
+#+BEGIN_SRC emacs-lisp
+(defun ai-integration-ui--alist-lookup (alist key)
+  "Look up KEY in ALIST, matching keyword or stripped symbol keys."
+  (let ((alt-key (if (keywordp key)
+                     (intern (substring (symbol-name key) 1))
+                   key)))
+    (or (assoc key alist #'equal)
+        (and (not (eq alt-key key))
+             (assoc alt-key alist #'equal)))))
+
+(defun ai-integration-ui--raw-field (container key)
+  "Extract KEY from CONTAINER (plist or alist), returning nil if absent."
+  (cond
+   ((null container) nil)
+   ((not (and (listp container) (listp (cdr container)))) nil)
+   ((keywordp (car container))
+    (plist-get container key))
+   ((consp (car container))
+    (cdr (ai-integration-ui--alist-lookup container key)))
+   (t nil)))
+
+(defun ai-integration-ui--item-field (item key &optional meta-fn)
+  "Extract metadata KEY from ITEM using optional META-FN, plist, or alist."
+  (let ((from-meta
+         (when meta-fn
+           (let* ((arity (func-arity meta-fn))
+                  (min-args (car arity)))
+             (if (and (integerp min-args) (>= min-args 2))
+                 (funcall meta-fn item key)
+               (ai-integration-ui--raw-field (funcall meta-fn item) key))))))
+    (if (not (null from-meta))
+        from-meta
+      (ai-integration-ui--raw-field item key))))
+
+(defun ai-integration-ui--first-field (item keys &optional meta-fn)
+  "Return the first non-nil field among KEYS from ITEM via META-FN."
+  (let ((result nil))
+    (while (and keys (null result))
+      (setq result (ai-integration-ui--item-field item (car keys) meta-fn))
+      (setq keys (cdr keys)))
+    result))
+
+(defun ai-integration-ui--numeric-value (value fallback)
+  "Convert VALUE to a number when possible, otherwise return FALLBACK."
+  (cond
+   ((numberp value) value)
+   ((and (stringp value)
+         (string-match-p "\\`-?[0-9]+\\(\\.[0-9]+\\)?\\'" value))
+    (string-to-number value))
+   (t fallback)))
+
+(defun ai-integration-ui--string-value (value &optional fallback)
+  "Convert VALUE to a string, or return FALLBACK (default empty string)."
+  (cond
+   ((stringp value) value)
+   ((symbolp value) (if value (symbol-name value) (or fallback "")))
+   ((numberp value) (number-to-string value))
+   (t (or fallback ""))))
+
+(defun ai-integration-ui--push-index (item default-idx &optional meta-fn)
+  "Return numeric push index for ITEM, falling back to DEFAULT-IDX."
+  (let ((raw (ai-integration-ui--first-field
+              item '(:push-index :seq :order :index) meta-fn)))
+    (ai-integration-ui--numeric-value raw default-idx)))
+
+(defun ai-integration-ui--heading-level (item &optional meta-fn)
+  "Return numeric heading level for ITEM, or `most-positive-fixnum'."
+  (let ((raw (ai-integration-ui--first-field
+              item '(:heading-level :level) meta-fn)))
+    (ai-integration-ui--numeric-value raw most-positive-fixnum)))
+
+(defun ai-integration-ui--preview-key (item &optional meta-fn)
+  "Return lowercased preview string for alphabetical sorting of ITEM."
+  (let ((raw (or (ai-integration-ui--first-field
+                  item '(:preview :label :title :name :text) meta-fn)
+                 (when (stringp item) item))))
+    (downcase (ai-integration-ui--string-value raw ""))))
+
+(defun ai-integration-ui--element-type-key (item &optional meta-fn)
+  "Return lowercased element type string for sorting ITEM."
+  (let ((raw (ai-integration-ui--first-field
+              item '(:element-type :type) meta-fn)))
+    (downcase (ai-integration-ui--string-value raw ""))))
+
+(defun ai-integration-ui--sort-indexed-entries (entries preset &optional meta-fn)
+  "Sort ENTRIES (list of `(ORIG-IDX . ITEM)') by PRESET without mutating."
+  (unless (assq preset ai-integration-ui-sort-presets)
+    (user-error "Unknown sort preset: %S" preset))
+  (let ((copy (copy-sequence entries)))
+    (seq-sort
+     (pcase preset
+       ('push-order
+        (lambda (a b)
+          (let ((pa (ai-integration-ui--push-index (cdr a) (car a) meta-fn))
+                (pb (ai-integration-ui--push-index (cdr b) (car b) meta-fn)))
+            (if (= pa pb) (< (car a) (car b)) (< pa pb)))))
+       ('reverse
+        (lambda (a b)
+          (let ((pa (ai-integration-ui--push-index (cdr a) (car a) meta-fn))
+                (pb (ai-integration-ui--push-index (cdr b) (car b) meta-fn)))
+            (if (= pa pb) (> (car a) (car b)) (> pa pb)))))
+       ('heading-level
+        (lambda (a b)
+          (let ((la (ai-integration-ui--heading-level (cdr a) meta-fn))
+                (lb (ai-integration-ui--heading-level (cdr b) meta-fn)))
+            (if (= la lb)
+                (let ((pa (ai-integration-ui--push-index
+                           (cdr a) (car a) meta-fn))
+                      (pb (ai-integration-ui--push-index
+                           (cdr b) (car b) meta-fn)))
+                  (if (= pa pb) (< (car a) (car b)) (< pa pb)))
+              (< la lb)))))
+       ('alphabetical
+        (lambda (a b)
+          (let ((sa (ai-integration-ui--preview-key (cdr a) meta-fn))
+                (sb (ai-integration-ui--preview-key (cdr b) meta-fn)))
+            (if (string= sa sb)
+                (let ((pa (ai-integration-ui--push-index
+                           (cdr a) (car a) meta-fn))
+                      (pb (ai-integration-ui--push-index
+                           (cdr b) (car b) meta-fn)))
+                  (if (= pa pb) (< (car a) (car b)) (< pa pb)))
+              (string-lessp sa sb)))))
+       ('element-type
+        (lambda (a b)
+          (let ((ta (ai-integration-ui--element-type-key (cdr a) meta-fn))
+                (tb (ai-integration-ui--element-type-key (cdr b) meta-fn)))
+            (if (string= ta tb)
+                (let ((pa (ai-integration-ui--push-index
+                           (cdr a) (car a) meta-fn))
+                      (pb (ai-integration-ui--push-index
+                           (cdr b) (car b) meta-fn)))
+                  (if (= pa pb) (< (car a) (car b)) (< pa pb)))
+              (string-lessp ta tb))))))
+     copy)))
+
+(defun ai-integration-ui--allocate-id (preferred used-ids)
+  "Return a unique row ID, preferring PREFERRED when not in USED-IDS."
+  (if (and preferred (not (member preferred used-ids)))
+      preferred
+    (setq ai-integration-ui--next-id (1+ ai-integration-ui--next-id))
+    (let ((candidate (list 'ai-ui-row ai-integration-ui--next-id)))
+      (while (member candidate used-ids)
+        (setq ai-integration-ui--next-id (1+ ai-integration-ui--next-id))
+        (setq candidate (list 'ai-ui-row ai-integration-ui--next-id)))
+      candidate)))
+
+(defun ai-integration-ui--build-records (items)
+  "Build `(ID . ITEM)' records for ITEMS in the current list buffer."
+  (let ((used-ids nil)
+        (records nil))
+    (dolist (item items)
+      (let* ((rendered (and ai-integration-ui--row-fn
+                            (funcall ai-integration-ui--row-fn item)))
+             (preferred
+              (cond
+               ((and (consp rendered)
+                     (or (vectorp (cdr rendered))
+                         (and (consp (cdr rendered))
+                              (vectorp (cadr rendered)))))
+                (car rendered))
+               (t (ai-integration-ui--first-field
+                   item '(:id :turn-id :session-id)
+                   ai-integration-ui--meta-fn))))
+             (id (ai-integration-ui--allocate-id preferred used-ids)))
+        (push id used-ids)
+        (push (cons id item) records)))
+    (nreverse records)))
+
+(defun ai-integration-ui--entry-vector (item)
+  "Compute the `tabulated-list-entries' vector for ITEM."
+  (let ((rendered (funcall ai-integration-ui--row-fn item)))
+    (cond
+     ((vectorp rendered) rendered)
+     ((and (consp rendered) (vectorp (cdr rendered))) (cdr rendered))
+     ((and (consp rendered) (consp (cdr rendered)) (vectorp (cadr rendered)))
+      (cadr rendered))
+     (t (error "Row function must return a vector or (ID VECTOR): %S"
+               rendered)))))
+
+(defun ai-integration-ui--goto-item-id (target-id)
+  "Move point to the tabulated-list row whose ID matches TARGET-ID."
+  (when target-id
+    (let ((found nil))
+      (goto-char (point-min))
+      (while (and (not found) (not (eobp)))
+        (if (equal (tabulated-list-get-id) target-id)
+            (setq found t)
+          (forward-line 1)))
+      (unless found
+        (goto-char (point-min)))
+      found)))
+
+(defun ai-integration-ui--render-list (&optional target-id)
+  "Re-populate `tabulated-list-entries' and render the list buffer.
+When TARGET-ID is non-nil, move point onto that row after rendering."
+  (setq tabulated-list-entries
+        (mapcar (lambda (record)
+                  (list (car record)
+                        (ai-integration-ui--entry-vector (cdr record))))
+                ai-integration-ui--list-records))
+  (tabulated-list-print nil)
+  (cond
+   ((null ai-integration-ui--list-records)
+    (goto-char (point-min)))
+   ((and target-id (ai-integration-ui--goto-item-id target-id))
+    nil)
+   (t
+    (goto-char (point-min)))))
+
+(defun ai-integration-ui--swap-records (idx-a idx-b)
+  "Swap elements at IDX-A and IDX-B in `ai-integration-ui--list-records'."
+  (let* ((vec (vconcat ai-integration-ui--list-records))
+         (tmp (aref vec idx-a)))
+    (aset vec idx-a (aref vec idx-b))
+    (aset vec idx-b tmp)
+    (setq ai-integration-ui--list-records (append vec nil))))
+
+(defun ai-integration-ui--move-item (delta)
+  "Move the item at point by DELTA (-1 for up, +1 for down)."
+  (unless (derived-mode-p 'ai-integration-ui-list-mode)
+    (user-error "Not in an `ai-integration-ui-list-mode' buffer"))
+  (unless ai-integration-ui--reorderable
+    (user-error "This list cannot be reordered"))
+  (let ((id (tabulated-list-get-id)))
+    (unless id
+      (user-error "No item at point"))
+    (let* ((idx (cl-position id ai-integration-ui--list-records
+                             :key #'car :test #'equal))
+           (len (length ai-integration-ui--list-records))
+           (target-idx (and idx (+ idx delta))))
+      (unless idx
+        (user-error "No item at point"))
+      (cond
+       ((< target-idx 0)
+        (message "Already at top of list")
+        (ai-integration-ui-list-items))
+       ((>= target-idx len)
+        (message "Already at bottom of list")
+        (ai-integration-ui-list-items))
+       (t
+        (ai-integration-ui--swap-records idx target-idx)
+        (setq tabulated-list-sort-key nil)
+        (ai-integration-ui--render-list id)
+        (let ((updated (ai-integration-ui-list-items)))
+          (when ai-integration-ui--on-reorder
+            (funcall ai-integration-ui--on-reorder updated))
+          updated))))))
+
+(defun ai-integration-ui--build-menu-children (_children)
+  "Build parsed `transient' suffix objects from registered UI actions."
+  (when ai-integration-ui--menu-actions
+    (let ((specs
+           (mapcar
+            (lambda (entry)
+              (let* ((group (plist-get entry :group))
+                     (key (plist-get entry :key))
+                     (desc (plist-get entry :description))
+                     (cmd (plist-get entry :command))
+                     (pred (plist-get entry :predicate))
+                     (label (if (and (stringp group)
+                                     (not (string-empty-p group)))
+                                (format "[%s] %s" group desc)
+                              desc)))
+                (if pred
+                    (list key label cmd :if pred)
+                  (list key label cmd))))
+            ai-integration-ui--menu-actions)))
+      (transient-parse-suffixes 'ai-integration-ui-menu specs))))
+#+END_SRC
+
+*** Footmatter
+
+#+NAME: ai-integration-ui-footmatter
+#+BEGIN_SRC emacs-lisp
+(provide 'ai-integration-ui)
+;;; ai-integration-ui.el ends here
+#+END_SRC
+
+** ai-integration-db (=dist/lisp/ai-integration/ai-integration-db.el=)
+:PROPERTIES:
+:HEADER-ARGS:emacs-lisp: :tangle dist/lisp/ai-integration/ai-integration-db.el :comments link :padline yes
+:END:
+
+Native GNU Emacs 31 =sqlite= metadata and lineage index sharing =docs/schema/turns.sql= with Python.
+
+*** Topmatter
+
+Place the =lexical-binding= cookie on line 1 with =:comments no= so Org does not insert a tangle link above it.
+
+#+BEGIN_SRC emacs-lisp :comments no
+;;; ai-integration-db.el --- Native SQLite turn metadata index -*- lexical-binding: t; -*-
+#+END_SRC
+
+#+NAME: ai-integration-db-topmatter
+#+BEGIN_SRC emacs-lisp
+;; Author: chrstfer
+;; Version: 0.3.0
+;; Package-Requires: ((emacs "31.1"))
+;; Keywords: tools, convenience, outlines, data
+
+;;; Commentary:
+
+;; Provides the native GNU Emacs 31 `sqlite' metadata and lineage index
+;; for `ai-integration' turn files, sharing the authoritative v1 DDL in
+;; `docs/schema/turns.sql' with the Python `agent_org_documents' package.
+;; Both runtimes open `<cache-root>/turns.sqlite3' in WAL mode with
+;; `foreign_keys = ON', `busy_timeout = 3000', and explicit `BEGIN IMMEDIATE'
+;; write transactions with transient lock retries.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'seq)
+(require 'sqlite)
+(require 'subr-x)
+(require 'ai-integration-core)
+#+END_SRC
+
+*** Customizations
+
+Schema constants, column mappings, schema locator, and database path customizations.
+
+#+NAME: ai-integration-db-customizations
+#+BEGIN_SRC emacs-lisp
+(defconst ai-integration-db-schema-version 1
+  "Minimum `PRAGMA user_version' required for `turns.sqlite3'.")
+
+(defconst ai-integration-db-valid-statuses
+  '("open" "saved" "committed" "aborted")
+  "Valid `turns.status' values enforced by `docs/schema/turns.sql'.")
+
+(defconst ai-integration-db--turn-columns
+  '("turn_id" "session_id" "parent_turn_id" "turn_seq" "harness"
+    "project" "cwd" "status" "model" "step_index" "file_path"
+    "input_modified" "input_preview" "created_at" "updated_at"
+    "committed_at")
+  "Ordered column list selected from the `turns' table.")
+
+(defconst ai-integration-db--session-columns
+  '("session_id" "harness" "project" "cwd" "parent_session_id"
+    "branch_turn_id" "transcript_path" "created_at" "updated_at")
+  "Ordered column list selected from the `sessions' table.")
+
+(defconst ai-integration-db--column-keywords
+  '(("turn_id" . :turn-id)
+    ("session_id" . :session-id)
+    ("parent_turn_id" . :parent-turn-id)
+    ("turn_seq" . :turn-seq)
+    ("harness" . :harness)
+    ("project" . :project)
+    ("cwd" . :cwd)
+    ("status" . :status)
+    ("model" . :model)
+    ("step_index" . :step-index)
+    ("file_path" . :file-path)
+    ("input_modified" . :input-modified)
+    ("input_preview" . :input-preview)
+    ("created_at" . :created-at)
+    ("updated_at" . :updated-at)
+    ("committed_at" . :committed-at)
+    ("parent_session_id" . :parent-session-id)
+    ("branch_turn_id" . :branch-turn-id)
+    ("transcript_path" . :transcript-path))
+  "Mapping from SQLite column names to plist keywords.")
+
+(defun ai-integration-db-locate-schema (&optional start-dir)
+  "Locate the shared `docs/schema/turns.sql' schema file.
+Checks `../../../docs/schema/turns.sql' relative to START-DIR (or the
+directory containing `ai-integration-db.el'), then falls back to
+`locate-dominating-file' from that directory and `default-directory'
+when START-DIR is nil.  Returns an expanded readable path or nil."
+  (let* ((explicit-start (and start-dir (not (string-empty-p start-dir))))
+         (lib-file (or load-file-name
+                       byte-compile-current-file
+                       (locate-library "ai-integration-db")))
+         (base-dir (cond
+                    (explicit-start (file-name-as-directory
+                                     (expand-file-name start-dir)))
+                    (lib-file (file-name-directory (expand-file-name lib-file)))
+                    (t default-directory)))
+         (relative (and base-dir
+                        (expand-file-name "../../../docs/schema/turns.sql"
+                                          base-dir))))
+    (cond
+     ((and relative (file-readable-p relative))
+      relative)
+     ((when-let* ((root (and base-dir
+                             (locate-dominating-file
+                              base-dir "docs/schema/turns.sql"))))
+        (let ((candidate (expand-file-name "docs/schema/turns.sql" root)))
+          (when (file-readable-p candidate)
+            candidate))))
+     ((and (not explicit-start)
+           default-directory)
+      (when-let* ((root (locate-dominating-file
+                         default-directory "docs/schema/turns.sql")))
+        (let ((candidate (expand-file-name "docs/schema/turns.sql" root)))
+          (when (file-readable-p candidate)
+            candidate)))))))
+
+(defcustom ai-integration-db-schema-file
+  (ai-integration-db-locate-schema)
+  "Path to the shared authoritative SQLite DDL (`docs/schema/turns.sql')."
+  :type '(choice (const :tag "Auto-detect" nil) file)
+  :group 'ai-integration)
+
+(defcustom ai-integration-db-file nil
+  "Optional explicit path to the SQLite turns metadata database.
+When nil, `ai-integration-db-default-path' uses `turns.sqlite3' inside
+`ai-integration-core-cache-dir'."
+  :type '(choice (const :tag "Default in ai-integration-core-cache-dir" nil)
+                 file)
+  :group 'ai-integration)
+#+END_SRC
+
+*** Public API
+
+Database connection, transaction, upsert, pruning, query, and lineage API.
+
+#+NAME: ai-integration-db-public-api
+#+BEGIN_SRC emacs-lisp
+(defun ai-integration-db-default-path ()
+  "Return the default path to `turns.sqlite3'."
+  (cond
+   ((equal ai-integration-db-file ":memory:") ":memory:")
+   (ai-integration-db-file (expand-file-name ai-integration-db-file))
+   (t (expand-file-name "turns.sqlite3" ai-integration-core-cache-dir))))
+
+(defun ai-integration-db-load-ddl (&optional schema-file)
+  "Read the shared `turns.sql' v1 DDL text from SCHEMA-FILE.
+Falls back to `ai-integration-db-schema-file' and
+`ai-integration-db-locate-schema'."
+  (let ((path (or schema-file
+                  ai-integration-db-schema-file
+                  (ai-integration-db-locate-schema))))
+    (unless (and path (file-readable-p path))
+      (error "Cannot read turns SQLite schema file: %s" path))
+    (with-temp-buffer
+      (insert-file-contents path)
+      (buffer-string))))
+
+(defun ai-integration-db-open (&optional db-path schema-file)
+  "Open SQLite database DB-PATH with WAL pragmas and `turns.sql' v1 DDL.
+When DB-PATH is nil or `\":memory:\"', opens an in-memory SQLite database
+via `(sqlite-open nil)' without creating parent directories.  Executes
+all statements from SCHEMA-FILE (or `ai-integration-db-load-ddl') and
+verifies `PRAGMA user_version' is at least
+`ai-integration-db-schema-version'.  Returns the native `sqlite' handle."
+  (unless (and (fboundp 'sqlite-available-p) (sqlite-available-p))
+    (error "Emacs built-in SQLite support is unavailable"))
+  (let* ((memory-p (or (null db-path) (equal db-path ":memory:")))
+         (resolved-path (unless memory-p (expand-file-name db-path)))
+         (ddl (ai-integration-db-load-ddl schema-file))
+         (db nil))
+    (when resolved-path
+      (make-directory (file-name-directory resolved-path) t))
+    (setq db (sqlite-open resolved-path))
+    (condition-case err
+        (progn
+          (let ((cleaned (replace-regexp-in-string "^[ \t]*--.*$" "" ddl)))
+            (dolist (stmt (split-string cleaned ";" t "[ \t\n\r]+"))
+              (sqlite-execute db stmt)))
+          (let ((ver (caar (sqlite-select db "PRAGMA user_version"))))
+            (unless (and (integerp ver)
+                         (>= ver ai-integration-db-schema-version))
+              (error "Unexpected turns.sqlite3 user_version: %S" ver)))
+          db)
+      (error
+       (when db
+         (ignore-errors (sqlite-close db)))
+       (signal (car err) (cdr err))))))
+
+(defun ai-integration-db-close (db)
+  "Safely close SQLite handle DB when non-nil."
+  (when (and db (sqlitep db))
+    (sqlite-close db)))
+
+(defun ai-integration-db-call-with-db (fn &optional db-path schema-file)
+  "Open DB-PATH with SCHEMA-FILE, invoke FN with the handle, and close it."
+  (let ((db (ai-integration-db-open db-path schema-file)))
+    (unwind-protect
+        (funcall fn db)
+      (ai-integration-db-close db))))
+
+(defmacro ai-integration-db-with-db (spec &rest body)
+  "Open a SQLite handle per SPEC `(VAR &optional DB-PATH SCHEMA-FILE)' for BODY.
+Guarantees the handle is closed when BODY exits."
+  (declare (indent 1) (debug ((symbolp &optional form form) body)))
+  (let ((var (car spec))
+        (db-path (cadr spec))
+        (schema-file (caddr spec)))
+    `(ai-integration-db-call-with-db
+      (lambda (,var) ,@body)
+      ,db-path
+      ,schema-file)))
+
+(defun ai-integration-db-call-in-transaction (db fn &optional retries retry-delay-s)
+  "Run FN inside an explicit `BEGIN IMMEDIATE' transaction on DB.
+Retries transient busy or locked errors when acquiring the write lock up
+to RETRIES times (default 3) with linear backoff based on RETRY-DELAY-S
+\(default 0.05s).  Issues `COMMIT' on normal return and `ROLLBACK' on
+non-local exit."
+  (let ((max-retries (or retries 3))
+        (delay (or retry-delay-s 0.05))
+        (attempt 0)
+        (acquired nil))
+    (while (not acquired)
+      (condition-case err
+          (progn
+            (sqlite-execute db "BEGIN IMMEDIATE")
+            (setq acquired t))
+        (error
+         (if (and (< attempt max-retries)
+                  (ai-integration-db--transient-lock-error-p err))
+             (progn
+               (setq attempt (1+ attempt))
+               (sleep-for (* delay attempt)))
+           (signal (car err) (cdr err))))))
+    (let ((committed nil))
+      (unwind-protect
+          (prog1 (funcall fn)
+            (sqlite-execute db "COMMIT")
+            (setq committed t))
+        (unless committed
+          (ignore-errors (sqlite-execute db "ROLLBACK")))))))
+
+(defmacro ai-integration-db-with-transaction (db &rest body)
+  "Execute BODY inside an explicit `BEGIN IMMEDIATE' transaction on DB."
+  (declare (indent 1) (debug (form body)))
+  `(ai-integration-db-call-in-transaction
+    ,db
+    (lambda () ,@body)))
+
+(cl-defun ai-integration-db-upsert-session
+    (db &key session-id harness project cwd
+        parent-session-id branch-turn-id transcript-path
+        created-at updated-at)
+  "Upsert a session row in DB inside `BEGIN IMMEDIATE'.
+Requires SESSION-ID, HARNESS, PROJECT, and CWD.  Preserves existing
+`transcript_path', `parent_session_id', and `branch_turn_id' when the
+corresponding incoming values are nil.  Returns the session plist."
+  (ai-integration-db--require-non-empty session-id "session-id")
+  (ai-integration-db--require-non-empty harness "harness")
+  (ai-integration-db--require-non-empty project "project")
+  (ai-integration-db--require-non-empty cwd "cwd")
+  (let* ((norm-cwd (ai-integration-db--normalize-path cwd))
+         (norm-transcript (when transcript-path
+                            (ai-integration-db--normalize-path transcript-path)))
+         (now (ai-integration-db--utc-iso))
+         (eff-updated (or updated-at created-at now))
+         (eff-created (or created-at eff-updated)))
+    (ai-integration-db-with-transaction db
+      (ai-integration-db--upsert-session-stmt
+       db
+       session-id harness project norm-cwd
+       parent-session-id branch-turn-id norm-transcript
+       eff-created eff-updated))
+    (ai-integration-db-get-session db session-id)))
+
+(cl-defun ai-integration-db-upsert-turn
+    (db &key turn-id session-id parent-turn-id turn-seq
+        harness project cwd (status "open") model step-index
+        file-path input-modified (input-preview "")
+        created-at updated-at committed-at
+        parent-session-id branch-turn-id transcript-path)
+  "Upsert session and turn metadata in DB inside `BEGIN IMMEDIATE'.
+Upserts the parent `sessions' row before `turns' to satisfy foreign-key
+constraints, deletes any stale `turns' row owning FILE-PATH with a
+different TURN-ID, normalizes CWD and FILE-PATH, and coerces
+INPUT-MODIFIED to 0 or 1 for `STRICT' compliance.  Returns the turn plist."
+  (ai-integration-db--require-non-empty turn-id "turn-id")
+  (ai-integration-db--require-non-empty session-id "session-id")
+  (ai-integration-db--require-non-empty harness "harness")
+  (ai-integration-db--require-non-empty project "project")
+  (ai-integration-db--require-non-empty cwd "cwd")
+  (ai-integration-db--require-non-empty file-path "file-path")
+  (unless (and (integerp turn-seq) (>= turn-seq 1))
+    (error "Expected integer turn-seq >= 1, got %S" turn-seq))
+  (ai-integration-db--validate-status status)
+  (let* ((norm-cwd (ai-integration-db--normalize-path cwd))
+         (norm-file (ai-integration-db--normalize-path file-path))
+         (norm-transcript (when transcript-path
+                            (ai-integration-db--normalize-path transcript-path)))
+         (mod-int (ai-integration-db--bool-to-int input-modified))
+         (preview (or input-preview ""))
+         (now (ai-integration-db--utc-iso))
+         (eff-updated (or updated-at created-at now))
+         (eff-created (or created-at eff-updated))
+         (eff-committed (or committed-at
+                            (when (string= status "committed") eff-updated))))
+    (ai-integration-db-with-transaction db
+      (ai-integration-db--upsert-session-stmt
+       db
+       session-id harness project norm-cwd
+       parent-session-id branch-turn-id norm-transcript
+       eff-created eff-updated)
+      (sqlite-execute
+       db
+       "DELETE FROM turns WHERE file_path = ? AND turn_id != ?"
+       (list norm-file turn-id))
+      (sqlite-execute
+       db
+       "INSERT INTO turns (
+            turn_id, session_id, parent_turn_id, turn_seq, harness,
+            project, cwd, status, model, step_index, file_path,
+            input_modified, input_preview, created_at, updated_at,
+            committed_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(turn_id) DO UPDATE SET
+            session_id = excluded.session_id,
+            parent_turn_id = excluded.parent_turn_id,
+            turn_seq = excluded.turn_seq,
+            harness = excluded.harness,
+            project = excluded.project,
+            cwd = excluded.cwd,
+            status = excluded.status,
+            model = excluded.model,
+            step_index = excluded.step_index,
+            file_path = excluded.file_path,
+            input_modified = excluded.input_modified,
+            input_preview = excluded.input_preview,
+            updated_at = excluded.updated_at,
+            committed_at = COALESCE(excluded.committed_at, turns.committed_at)"
+       (list turn-id session-id parent-turn-id turn-seq harness
+             project norm-cwd status model step-index norm-file
+             mod-int preview eff-created eff-updated eff-committed)))
+    (ai-integration-db-get-turn db turn-id)))
+
+(cl-defun ai-integration-db-update-turn-status
+    (db turn-id status &key (input-modified nil input-modified-supplied)
+        (input-preview nil input-preview-supplied)
+        committed-at updated-at)
+  "Update STATUS and optional fields for TURN-ID in DB inside `BEGIN IMMEDIATE'.
+When STATUS is `\"committed\"' and COMMITTED-AT is nil, auto-populates
+`committed_at' with the UTC timestamp if not already set.  Returns the
+affected row count."
+  (ai-integration-db--require-non-empty turn-id "turn-id")
+  (ai-integration-db--validate-status status)
+  (let* ((eff-updated (or updated-at (ai-integration-db--utc-iso)))
+         (sets (list "status = ?" "updated_at = ?"))
+         (params (list status eff-updated)))
+    (when input-modified-supplied
+      (push "input_modified = ?" sets)
+      (push (ai-integration-db--bool-to-int input-modified) params))
+    (when input-preview-supplied
+      (push "input_preview = ?" sets)
+      (push (or input-preview "") params))
+    (cond
+     (committed-at
+      (push "committed_at = ?" sets)
+      (push committed-at params))
+     ((string= status "committed")
+      (push "committed_at = COALESCE(committed_at, ?)" sets)
+      (push eff-updated params)))
+    (let ((sql (format "UPDATE turns SET %s WHERE turn_id = ?"
+                       (string-join (nreverse sets) ", ")))
+          (full-params (append (nreverse params) (list turn-id))))
+      (ai-integration-db-with-transaction db
+        (sqlite-execute db sql full-params)))))
+
+(defun ai-integration-db-delete-turn (db turn-id)
+  "Delete turn TURN-ID from DB inside `BEGIN IMMEDIATE'.
+Returns the affected row count."
+  (ai-integration-db--require-non-empty turn-id "turn-id")
+  (ai-integration-db-with-transaction db
+    (sqlite-execute db "DELETE FROM turns WHERE turn_id = ?" (list turn-id))))
+
+(defun ai-integration-db-delete-turn-by-file (db file-path)
+  "Delete the turn matching normalized FILE-PATH inside `BEGIN IMMEDIATE'.
+Returns the affected row count."
+  (ai-integration-db--require-non-empty file-path "file-path")
+  (let ((norm-file (ai-integration-db--normalize-path file-path)))
+    (ai-integration-db-with-transaction db
+      (sqlite-execute db
+                      "DELETE FROM turns WHERE file_path = ?"
+                      (list norm-file)))))
+
+(defun ai-integration-db-prune-turns-older-than (db cutoff-iso &optional statuses)
+  "Delete turns in DB with `updated_at < CUTOFF-ISO' inside `BEGIN IMMEDIATE'.
+When STATUSES is non-nil, restricts pruning to turns whose status is in
+STATUSES.  Returns a list of deleted turn plists."
+  (ai-integration-db--require-non-empty cutoff-iso "cutoff-iso")
+  (dolist (st statuses)
+    (ai-integration-db--validate-status st))
+  (let* ((status-filter
+          (when statuses
+            (format " AND status IN (%s)"
+                    (mapconcat (lambda (_) "?") statuses ", "))))
+         (where-clause (concat "WHERE updated_at < ?" (or status-filter "")))
+         (params (cons cutoff-iso statuses))
+         (select-sql (format "SELECT %s FROM turns %s ORDER BY updated_at ASC, turn_seq ASC"
+                             (string-join ai-integration-db--turn-columns ", ")
+                             where-clause))
+         (delete-sql (format "DELETE FROM turns %s" where-clause)))
+    (ai-integration-db-with-transaction db
+      (let ((doomed (ai-integration-db--select-plists db select-sql params)))
+        (when doomed
+          (sqlite-execute db delete-sql params))
+        doomed))))
+
+(defun ai-integration-db-get-session (db session-id)
+  "Return the session plist for SESSION-ID in DB, or nil."
+  (ai-integration-db--require-non-empty session-id "session-id")
+  (car (ai-integration-db--select-plists
+        db
+        (format "SELECT %s FROM sessions WHERE session_id = ? LIMIT 1"
+                (string-join ai-integration-db--session-columns ", "))
+        (list session-id))))
+
+(defun ai-integration-db-get-turn (db turn-id)
+  "Return the turn plist for TURN-ID in DB, or nil."
+  (ai-integration-db--require-non-empty turn-id "turn-id")
+  (car (ai-integration-db--select-plists
+        db
+        (format "SELECT %s FROM turns WHERE turn_id = ? LIMIT 1"
+                (string-join ai-integration-db--turn-columns ", "))
+        (list turn-id))))
+
+(defun ai-integration-db-get-turn-by-file (db file-path)
+  "Return the turn plist matching normalized FILE-PATH in DB, or nil."
+  (ai-integration-db--require-non-empty file-path "file-path")
+  (let ((norm-file (ai-integration-db--normalize-path file-path)))
+    (car (ai-integration-db--select-plists
+          db
+          (format "SELECT %s FROM turns WHERE file_path = ? LIMIT 1"
+                  (string-join ai-integration-db--turn-columns ", "))
+          (list norm-file)))))
+
+(defun ai-integration-db-session-turns (db session-id)
+  "Return all turn plists for SESSION-ID in DB ordered by `turn_seq ASC'."
+  (ai-integration-db--require-non-empty session-id "session-id")
+  (ai-integration-db--select-plists
+   db
+   (format "SELECT %s FROM turns WHERE session_id = ? ORDER BY turn_seq ASC"
+           (string-join ai-integration-db--turn-columns ", "))
+   (list session-id)))
+
+(cl-defun ai-integration-db-query-turns
+    (db &key harness project session-id status parent-turn-id limit offset)
+  "Query turn plists from DB filtered by optional keyword criteria.
+Orders results by `updated_at DESC, turn_seq DESC' and applies optional
+LIMIT and OFFSET."
+  (when status
+    (ai-integration-db--validate-status status))
+  (let ((clauses nil)
+        (params nil))
+    (when harness
+      (push "harness = ?" clauses)
+      (push harness params))
+    (when project
+      (push "project = ?" clauses)
+      (push project params))
+    (when session-id
+      (push "session_id = ?" clauses)
+      (push session-id params))
+    (when status
+      (push "status = ?" clauses)
+      (push status params))
+    (when parent-turn-id
+      (push "parent_turn_id = ?" clauses)
+      (push parent-turn-id params))
+    (let* ((where-sql (if clauses
+                          (concat " WHERE "
+                                  (string-join (nreverse clauses) " AND "))
+                        ""))
+           (limit-sql (cond
+                       ((and limit offset) " LIMIT ? OFFSET ?")
+                       (limit " LIMIT ?")
+                       (offset " LIMIT -1 OFFSET ?")
+                       (t "")))
+           (tail-params (cond
+                         ((and limit offset) (list limit offset))
+                         (limit (list limit))
+                         (offset (list offset))
+                         (t nil)))
+           (sql (format "SELECT %s FROM turns%s ORDER BY updated_at DESC, turn_seq DESC%s"
+                        (string-join ai-integration-db--turn-columns ", ")
+                        where-sql
+                        limit-sql)))
+      (ai-integration-db--select-plists
+       db sql (append (nreverse params) tail-params)))))
+
+(cl-defun ai-integration-db-list-sessions
+    (db &key harness project parent-session-id limit)
+  "List session plists from DB ordered by `updated_at DESC'.
+Supports optional HARNESS, PROJECT, PARENT-SESSION-ID, and LIMIT filters."
+  (let ((clauses nil)
+        (params nil))
+    (when harness
+      (push "harness = ?" clauses)
+      (push harness params))
+    (when project
+      (push "project = ?" clauses)
+      (push project params))
+    (when parent-session-id
+      (push "parent_session_id = ?" clauses)
+      (push parent-session-id params))
+    (let* ((where-sql (if clauses
+                          (concat " WHERE "
+                                  (string-join (nreverse clauses) " AND "))
+                        ""))
+           (limit-sql (if limit " LIMIT ?" ""))
+           (tail-params (when limit (list limit)))
+           (sql (format "SELECT %s FROM sessions%s ORDER BY updated_at DESC%s"
+                        (string-join ai-integration-db--session-columns ", ")
+                        where-sql
+                        limit-sql)))
+      (ai-integration-db--select-plists
+       db sql (append (nreverse params) tail-params)))))
+
+(defun ai-integration-db-latest-committed-turn (db session-id)
+  "Return the latest committed turn plist for SESSION-ID in DB, or nil.
+Matches `agent_org_documents.staging.next_turn_lineage' ordering."
+  (ai-integration-db--require-non-empty session-id "session-id")
+  (car (ai-integration-db--select-plists
+        db
+        (format "SELECT %s FROM turns
+                 WHERE session_id = ? AND status = 'committed'
+                 ORDER BY COALESCE(committed_at, updated_at) DESC,
+                          turn_seq DESC,
+                          turn_id DESC
+                 LIMIT 1"
+                (string-join ai-integration-db--turn-columns ", "))
+        (list session-id))))
+
+(defun ai-integration-db-next-turn-seq (db session-id)
+  "Return the next integer `turn_seq' for SESSION-ID in DB (`>= 1')."
+  (ai-integration-db--require-non-empty session-id "session-id")
+  (let ((row (car (sqlite-select
+                   db
+                   "SELECT COALESCE(MAX(turn_seq), 0) + 1 FROM turns WHERE session_id = ?"
+                   (list session-id)))))
+    (or (car row) 1)))
+
+(defun ai-integration-db-turn-children (db parent-turn-id)
+  "Return turn plists whose `parent_turn_id' equals PARENT-TURN-ID.
+Ordered by `turn_seq ASC'."
+  (ai-integration-db--require-non-empty parent-turn-id "parent-turn-id")
+  (ai-integration-db--select-plists
+   db
+   (format "SELECT %s FROM turns WHERE parent_turn_id = ? ORDER BY turn_seq ASC"
+           (string-join ai-integration-db--turn-columns ", "))
+   (list parent-turn-id)))
+#+END_SRC
+
+*** Internal State and Helpers
+
+Private validation, path normalization, timestamp formatting, lock classification, and plist mapping helpers.
+
+#+NAME: ai-integration-db-internal-helpers
+#+BEGIN_SRC emacs-lisp
+(defun ai-integration-db--require-non-empty (value label)
+  "Signal an error unless VALUE is a non-empty string for LABEL."
+  (unless (and (stringp value) (not (string-empty-p value)))
+    (error "Expected non-empty string for %s, got %S" label value)))
+
+(defun ai-integration-db--validate-status (status)
+  "Signal an error unless STATUS is in `ai-integration-db-valid-statuses'."
+  (unless (member status ai-integration-db-valid-statuses)
+    (error "Invalid turn status %S (expected one of %S)"
+           status ai-integration-db-valid-statuses)))
+
+(defun ai-integration-db--bool-to-int (value)
+  "Convert Lisp boolean or integer VALUE into SQLite STRICT 0 or 1."
+  (if (or (null value) (eql value 0)) 0 1))
+
+(defun ai-integration-db--normalize-path (path)
+  "Return canonical expanded PATH with symlinks resolved."
+  (file-truename (expand-file-name path)))
+
+(defun ai-integration-db--utc-iso (&optional time)
+  "Format TIME (default now) as UTC ISO-8601 `%Y-%m-%dT%H:%M:%SZ'."
+  (format-time-string "%Y-%m-%dT%H:%M:%SZ" time t))
+
+(defun ai-integration-db--transient-lock-error-p (err)
+  "Return non-nil if ERR represents a transient SQLite busy/locked condition."
+  (or (eq (car err) 'sqlite-locked-error)
+      (let ((msg (downcase (error-message-string err))))
+        (or (string-match-p "locked" msg)
+            (string-match-p "busy" msg)))))
+
+(defun ai-integration-db--upsert-session-stmt
+    (db session-id harness project norm-cwd
+        parent-session-id branch-turn-id norm-transcript
+        created-at updated-at)
+  "Execute the `sessions' UPSERT statement on DB within an active transaction."
+  (sqlite-execute
+   db
+   "INSERT INTO sessions (
+        session_id, harness, project, cwd,
+        parent_session_id, branch_turn_id, transcript_path,
+        created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(session_id) DO UPDATE SET
+        harness = excluded.harness,
+        project = excluded.project,
+        cwd = excluded.cwd,
+        parent_session_id = COALESCE(excluded.parent_session_id, sessions.parent_session_id),
+        branch_turn_id = COALESCE(excluded.branch_turn_id, sessions.branch_turn_id),
+        transcript_path = COALESCE(excluded.transcript_path, sessions.transcript_path),
+        updated_at = excluded.updated_at"
+   (list session-id harness project norm-cwd
+         parent-session-id branch-turn-id norm-transcript
+         created-at updated-at)))
+
+(defun ai-integration-db--select-plists (db query &optional params)
+  "Execute QUERY with PARAMS on DB and return rows as keyword plists."
+  (let* ((res (sqlite-select db query params 'full))
+         (cols (car res))
+         (rows (cdr res))
+         (keys (mapcar (lambda (col)
+                         (or (cdr (assoc col ai-integration-db--column-keywords))
+                             (intern (concat ":" (replace-regexp-in-string
+                                                  "_" "-" col)))))
+                       cols)))
+    (mapcar (lambda (row)
+              (cl-loop for key in keys
+                       for val in row
+                       nconc (list key val)))
+            rows)))
+#+END_SRC
+
+*** Footmatter
+
+#+NAME: ai-integration-db-footmatter
+#+BEGIN_SRC emacs-lisp
+(provide 'ai-integration-db)
+;;; ai-integration-db.el ends here
+#+END_SRC
+
 * Shell Wrapper and Hook Scripts
 :PROPERTIES:
 :CATEGORY: wrappers
@@ -1927,6 +3837,411 @@ fi
 run_python "${CACHE_ARGS[@]}" || true
 #+END_SRC
 
+** Turn Org Search Helper (=dist/bin/ai-turn-search=)
+
+Search persisted turn Org files under the AI integration cache directory using =rg= and =jq=.
+Supports filtering by harness, project, and session, and emits =json= or =tsv= records.
+
+#+NAME: ai-turn-search
+#+BEGIN_SRC bash :tangle dist/bin/ai-turn-search :shebang "#!/usr/bin/env bash" :tangle-mode (identity #o755) :comments link :padline yes
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: ai-turn-search --query TEXT [OPTIONS]
+
+Search turn Org files under the AI integration cache directory.
+
+Options:
+  --query TEXT       Search query string (required, non-empty, literal match)
+  --harness NAME     Restrict search to a specific harness (for example: agy)
+  --project NAME     Filter results to a specific project name
+  --session ID       Filter results to a specific session ID
+  --limit N          Maximum number of matching lines to return (positive integer)
+  --format FMT       Output format: json (default) or tsv
+  --cache-dir DIR    Override AI integration cache root directory
+  -h, --help         Show this help message and exit
+EOF
+}
+
+die_usage() {
+    echo "ai-turn-search: $1" >&2
+    exit 2
+}
+
+QUERY=""
+HARNESS=""
+PROJECT=""
+SESSION=""
+LIMIT=""
+FORMAT="json"
+CACHE_DIR=""
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --query)
+            [[ $# -ge 2 ]] || die_usage "--query requires an argument"
+            QUERY="$2"
+            shift 2
+            ;;
+        --query=*)
+            QUERY="${1#--query=}"
+            shift
+            ;;
+        --harness)
+            [[ $# -ge 2 ]] || die_usage "--harness requires an argument"
+            [[ -n "$2" ]] || die_usage "--harness must not be empty"
+            HARNESS="$2"
+            shift 2
+            ;;
+        --harness=*)
+            HARNESS="${1#--harness=}"
+            [[ -n "$HARNESS" ]] || die_usage "--harness must not be empty"
+            shift
+            ;;
+        --project)
+            [[ $# -ge 2 ]] || die_usage "--project requires an argument"
+            [[ -n "$2" ]] || die_usage "--project must not be empty"
+            PROJECT="$2"
+            shift 2
+            ;;
+        --project=*)
+            PROJECT="${1#--project=}"
+            [[ -n "$PROJECT" ]] || die_usage "--project must not be empty"
+            shift
+            ;;
+        --session)
+            [[ $# -ge 2 ]] || die_usage "--session requires an argument"
+            [[ -n "$2" ]] || die_usage "--session must not be empty"
+            SESSION="$2"
+            shift 2
+            ;;
+        --session=*)
+            SESSION="${1#--session=}"
+            [[ -n "$SESSION" ]] || die_usage "--session must not be empty"
+            shift
+            ;;
+        --limit)
+            [[ $# -ge 2 ]] || die_usage "--limit requires an argument"
+            LIMIT="$2"
+            shift 2
+            ;;
+        --limit=*)
+            LIMIT="${1#--limit=}"
+            shift
+            ;;
+        --format)
+            [[ $# -ge 2 ]] || die_usage "--format requires an argument"
+            FORMAT="$2"
+            shift 2
+            ;;
+        --format=*)
+            FORMAT="${1#--format=}"
+            shift
+            ;;
+        --cache-dir)
+            [[ $# -ge 2 ]] || die_usage "--cache-dir requires an argument"
+            [[ -n "$2" ]] || die_usage "--cache-dir must not be empty"
+            CACHE_DIR="$2"
+            shift 2
+            ;;
+        --cache-dir=*)
+            CACHE_DIR="${1#--cache-dir=}"
+            [[ -n "$CACHE_DIR" ]] || die_usage "--cache-dir must not be empty"
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            die_usage "unknown option or unexpected argument: $1"
+            ;;
+    esac
+done
+
+if [[ -z "$QUERY" ]]; then
+    die_usage "--query is required and must be non-empty"
+fi
+
+case "$FORMAT" in
+    json|tsv) ;;
+    *) die_usage "invalid --format '$FORMAT' (expected json or tsv)" ;;
+esac
+
+if [[ -n "$LIMIT" ]]; then
+    if [[ ! "$LIMIT" =~ ^[0-9]+$ ]] || (( 10#$LIMIT < 1 )); then
+        die_usage "invalid --limit '$LIMIT' (expected positive integer)"
+    fi
+    LIMIT=$((10#$LIMIT))
+fi
+
+if [[ -n "$HARNESS" && ( "$HARNESS" == *"/"* || "$HARNESS" == *".."* ) ]]; then
+    die_usage "invalid --harness '$HARNESS'"
+fi
+
+if [[ -n "$SESSION" && ( "$SESSION" == *"/"* || "$SESSION" == *".."* ) ]]; then
+    die_usage "invalid --session '$SESSION'"
+fi
+
+emit_empty() {
+    if [[ "$FORMAT" == "json" ]]; then
+        printf '[]\n'
+    fi
+}
+
+if [[ -n "$CACHE_DIR" ]]; then
+    CACHE_ROOT="$CACHE_DIR"
+else
+    CACHE_ROOT="${AI_INTEGRATION_CACHE_DIR:-${XDG_CACHE_HOME:-${HOME}/.cache}/emacs/ai-integrations}"
+fi
+
+if [[ ! -d "$CACHE_ROOT" ]]; then
+    emit_empty
+    exit 0
+fi
+
+SEARCH_TARGETS=()
+shopt -s nullglob
+if [[ -n "$HARNESS" ]]; then
+    turns_dir="${CACHE_ROOT}/${HARNESS}/turns"
+    if [[ -d "$turns_dir" ]]; then
+        if [[ -n "$SESSION" ]]; then
+            if [[ -d "${turns_dir}/${SESSION}" ]]; then
+                SEARCH_TARGETS+=("${turns_dir}/${SESSION}")
+            else
+                for flat_file in "${turns_dir}"/*.org; do
+                    SEARCH_TARGETS+=("$flat_file")
+                done
+            fi
+        else
+            SEARCH_TARGETS+=("$turns_dir")
+        fi
+    fi
+else
+    for turns_dir in "${CACHE_ROOT}"/*/turns; do
+        [[ -d "$turns_dir" ]] || continue
+        if [[ -n "$SESSION" ]]; then
+            if [[ -d "${turns_dir}/${SESSION}" ]]; then
+                SEARCH_TARGETS+=("${turns_dir}/${SESSION}")
+            else
+                for flat_file in "${turns_dir}"/*.org; do
+                    SEARCH_TARGETS+=("$flat_file")
+                done
+            fi
+        else
+            SEARCH_TARGETS+=("$turns_dir")
+        fi
+    done
+fi
+shopt -u nullglob
+
+if [[ ${#SEARCH_TARGETS[@]} -eq 0 ]]; then
+    emit_empty
+    exit 0
+fi
+
+if ! command -v rg >/dev/null 2>&1; then
+    echo "ai-turn-search: required command 'rg' not found" >&2
+    exit 1
+fi
+if ! command -v jq >/dev/null 2>&1; then
+    echo "ai-turn-search: required command 'jq' not found" >&2
+    exit 1
+fi
+
+set +e
+RG_OUT="$(rg --json --fixed-strings --line-number --no-heading --no-ignore --sort path --glob '*.org' -- "$QUERY" "${SEARCH_TARGETS[@]}")"
+RG_RC=$?
+set -e
+
+if [[ $RG_RC -eq 1 ]]; then
+    emit_empty
+    exit 0
+elif [[ $RG_RC -ne 0 ]]; then
+    exit "$RG_RC"
+fi
+
+emit_meta_records() {
+    local fp line line_count
+    local turn_id session_id prop_turn_id prop_session_id cwd_val prop_project project
+    local fname parent_dir parent_name path_harness rest
+
+    while IFS= read -r -d '' fp; do
+        [[ -f "$fp" ]] || continue
+        line_count=0
+        turn_id=""
+        session_id=""
+        prop_turn_id=""
+        prop_session_id=""
+        cwd_val=""
+        prop_project=""
+
+        while IFS= read -r line || [[ -n "$line" ]]; do
+            line_count=$((line_count + 1))
+            line="${line%$'\r'}"
+            if [[ "$line" == "#+AI_INTEGRATION_TURN_ID:"* ]]; then
+                turn_id="${line#\#+AI_INTEGRATION_TURN_ID:}"
+                turn_id="${turn_id#"${turn_id%%[![:space:]]*}"}"
+                turn_id="${turn_id%"${turn_id##*[![:space:]]}"}"
+            elif [[ "$line" == "#+AI_INTEGRATION_SESSION_ID:"* ]]; then
+                session_id="${line#\#+AI_INTEGRATION_SESSION_ID:}"
+                session_id="${session_id#"${session_id%%[![:space:]]*}"}"
+                session_id="${session_id%"${session_id##*[![:space:]]}"}"
+            elif [[ "$line" == "#+AI_INTEGRATION_CWD:"* ]]; then
+                cwd_val="${line#\#+AI_INTEGRATION_CWD:}"
+                cwd_val="${cwd_val#"${cwd_val%%[![:space:]]*}"}"
+                cwd_val="${cwd_val%"${cwd_val##*[![:space:]]}"}"
+            elif [[ "$line" == ":TURN_ID:"* ]]; then
+                prop_turn_id="${line#:TURN_ID:}"
+                prop_turn_id="${prop_turn_id#"${prop_turn_id%%[![:space:]]*}"}"
+                prop_turn_id="${prop_turn_id%"${prop_turn_id##*[![:space:]]}"}"
+            elif [[ "$line" == ":SESSION_ID:"* ]]; then
+                prop_session_id="${line#:SESSION_ID:}"
+                prop_session_id="${prop_session_id#"${prop_session_id%%[![:space:]]*}"}"
+                prop_session_id="${prop_session_id%"${prop_session_id##*[![:space:]]}"}"
+            elif [[ "$line" == ":PROJECT:"* ]]; then
+                prop_project="${line#:PROJECT:}"
+                prop_project="${prop_project#"${prop_project%%[![:space:]]*}"}"
+                prop_project="${prop_project%"${prop_project##*[![:space:]]}"}"
+            fi
+            if [[ $line_count -ge 60 ]]; then
+                break
+            fi
+        done < "$fp"
+
+        turn_id="${turn_id:-$prop_turn_id}"
+        session_id="${session_id:-$prop_session_id}"
+
+        project=""
+        if [[ -n "$cwd_val" ]]; then
+            while [[ "$cwd_val" != "/" && "$cwd_val" == */ ]]; do
+                cwd_val="${cwd_val%/}"
+            done
+            if [[ "$cwd_val" == "/" ]]; then
+                project="workspace"
+            else
+                project="${cwd_val##*/}"
+            fi
+        elif [[ -n "$prop_project" ]]; then
+            project="$prop_project"
+        fi
+
+        fname="${fp##*/}"
+        parent_dir="${fp%/*}"
+        parent_name="${parent_dir##*/}"
+
+        path_harness=""
+        if [[ "$fp" =~ ^.*/([^/]+)/turns(/|$) ]]; then
+            path_harness="${BASH_REMATCH[1]}"
+        fi
+
+        if [[ -z "$session_id" ]]; then
+            if [[ -n "$parent_name" && "$parent_name" != "turns" ]]; then
+                session_id="$parent_name"
+            else
+                session_id="standalone"
+            fi
+        fi
+
+        if [[ -z "$turn_id" ]]; then
+            if [[ "$fname" =~ ([0-9]{8}-[0-9]{6}-[0-9a-f]{6}) ]]; then
+                turn_id="${BASH_REMATCH[1]}"
+            else
+                turn_id="${fname%.org}"
+            fi
+        fi
+
+        if [[ -z "$project" ]]; then
+            if [[ -n "$path_harness" && "$fname" == "ai-integration-${path_harness}-"* ]]; then
+                rest="${fname#ai-integration-${path_harness}-}"
+                if [[ "$rest" =~ ^(.+)-[0-9]{8}-[0-9]{6}-[0-9a-f]{6}(-[0-9]+)?\.org$ ]]; then
+                    project="${BASH_REMATCH[1]}"
+                fi
+            elif [[ "$fname" =~ ^ai-integration-[^-]+-(.+)-[0-9]{8}-[0-9]{6}-[0-9a-f]{6}(-[0-9]+)?\.org$ ]]; then
+                project="${BASH_REMATCH[1]}"
+            fi
+        fi
+
+        if [[ -n "$PROJECT" && "$project" != "$PROJECT" ]]; then
+            continue
+        fi
+        if [[ -n "$SESSION" && "$session_id" != "$SESSION" ]]; then
+            continue
+        fi
+
+        printf '%s\0%s\0%s\0' "$fp" "$turn_id" "$session_id"
+    done < <(printf '%s\n' "$RG_OUT" | jq -rj 'select(.type == "match") | .data.path.text, "\u0000"' | sort -zu)
+}
+
+META_JSON="$(
+    emit_meta_records | jq -Rs '
+        split("\u0000")
+        | . as $arr
+        | reduce range(0; ($arr | length) - 2; 3) as $i ({};
+            .[$arr[$i]] = {turn_id: $arr[$i + 1], session_id: $arr[$i + 2]}
+          )
+    '
+)"
+
+if [[ "$META_JSON" == "{}" ]]; then
+    emit_empty
+    exit 0
+fi
+
+if [[ "$FORMAT" == "json" ]]; then
+    printf '%s\n' "$RG_OUT" | jq -n \
+        --slurpfile meta <(printf '%s\n' "$META_JSON") \
+        --argjson limit "${LIMIT:-null}" \
+        '
+        ($meta[0]) as $m
+        | [
+            inputs
+            | select(.type == "match")
+            | .data.path.text as $fp
+            | select($m[$fp] != null)
+            | {
+                turn_id: $m[$fp].turn_id,
+                session_id: $m[$fp].session_id,
+                file_path: $fp,
+                line: .data.line_number,
+                snippet: ((.data.lines.text // "") | sub("[\\r\\n]+$"; ""))
+              }
+          ]
+        | if $limit != null then .[:$limit] else . end
+        '
+else
+    printf '%s\n' "$RG_OUT" | jq -nr \
+        --slurpfile meta <(printf '%s\n' "$META_JSON") \
+        --argjson limit "${LIMIT:-null}" \
+        '
+        ($meta[0]) as $m
+        | [
+            inputs
+            | select(.type == "match")
+            | .data.path.text as $fp
+            | select($m[$fp] != null)
+            | {
+                turn_id: $m[$fp].turn_id,
+                session_id: $m[$fp].session_id,
+                file_path: $fp,
+                line: .data.line_number,
+                snippet: ((.data.lines.text // "") | sub("[\\r\\n]+$"; ""))
+              }
+          ]
+        | (if $limit != null then .[:$limit] else . end)
+        | .[]
+        | [
+            (.turn_id | gsub("[\\t\\r\\n]+"; " ")),
+            (.session_id | gsub("[\\t\\r\\n]+"; " ")),
+            (.file_path | gsub("[\\t\\r\\n]+"; " ")),
+            (.line | tostring),
+            (.snippet | gsub("[\\t\\r\\n]+"; " "))
+          ]
+        | join("\t")
+        '
+fi
+#+END_SRC
 
 * Appendices 
 ** Appendix: Late-2026 Best Practices Followed

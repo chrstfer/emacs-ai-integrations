@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Install Hook Script (=dist/bin/agy-install-hooks=)][Install Hook Script (=dist/bin/agy-install-hooks=):1]]
+# [[file:../../ai-integration.org::*Install Hook Script (=dist/bin/agy-install-hooks=)][Install Hook Script (=dist/bin/agy-install-hooks=):1]]
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

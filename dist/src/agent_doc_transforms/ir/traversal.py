@@ -481,7 +481,13 @@ def plain_text(node: IRNode | SecondaryString) -> str:
         case Bold() | Italic() | StrikeThrough() | Paragraph():
             return "".join(plain_text(item) for item in node.children)
         case Headline():
-            return "".join(plain_text(item) for item in node.title)
+            title_str = "".join(plain_text(item) for item in node.title)
+            parts = [
+                title_str,
+                plain_text(node.properties) if node.properties else "",
+                *(plain_text(child) for child in node.children),
+            ]
+            return "\n".join(part for part in parts if part)
         case TableCell():
             return "".join(plain_text(item) for item in node.content)
         case SrcBlock():

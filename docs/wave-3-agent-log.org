@@ -1,0 +1,180 @@
+#+TITLE: Wave 3 Multi-Agent Execution Log
+#+AUTHOR: Antigravity
+#+DATE: 2026-11-24
+#+PROPERTY: TYPE agent-log
+#+PROPERTY: WAVE wave-3
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+:PROPERTIES:
+:BRANCH: main
+:BASE_COMMIT: aeba73c
+:STATUS: completed
+:END:
+
+Parallel execution log for **Wave 3** across six initial `/teamwork` milestone sub-orchestrators and three Option A closeout subagents covering all twelve actionable Wave 3 coding tickets.
+The coordinator reconciled remaining Org parser/emitter defects, synchronized =ai-integration.org=, ran combined Python, shell, and Emacs checks, updated all twelve ticket statuses, and committed cleanly.
+
+| Agent | Role | Feature Slug | AFW ID | Isolated Writable Paths |
+|-------+------+--------------+--------+-------------------------|
+| Milestone M1 | Pure IR Transforms Worker | =agent-doc-transforms= | =agent-doc-transforms#03= | =dist/src/agent_doc_transforms/ir/transforms.py=, =tests/doc_transforms/test_ir_transforms.py= |
+| Milestone M2 | Org Parser and Emitter Workers | =agent-doc-transforms= | =agent-doc-transforms#04=, =#05= | =dist/src/agent_doc_transforms/formats/org/*=, =tests/doc_transforms/test_formats_org_*.py= |
+| Milestone M3 | GFM and table.el Slice Worker | =agent-doc-transforms= | =agent-doc-transforms#06= | =dist/src/agent_doc_transforms/formats/gfm/*=, =tests/doc_transforms/test_formats_gfm.py= |
+| Milestone M4 | User Input and Transcript Workers | =agent-doc-transforms= | =agent-doc-transforms#07=, =#08= | =dist/src/agent_doc_transforms/formats/{user_input,agy_transcript}/*=, =tests/doc_transforms/test_formats_{user_input,agy_transcript}.py= |
+| Milestone M5 | Table.el Link Footnotes Worker | =gfm-table-el-conversion= | =gfm-table-el-conversion#04= | =dist/src/agent_org_documents/markdown_to_org.py=, =tests/test_markdown_to_org.py=, =agent-doc-transforms.org= |
+| Milestone M6 | Elisp Subpackages and Search CLI Workers | =emacs-package-submodules=, =agy-external-editor= | =emacs-package-submodules#02,#04,#07,#08=, =agy-external-editor#14= | =dist/lisp/ai-integration/ai-integration-{edit,nav,ui,db}.el=, =dist/bin/ai-turn-search=, =tests/test_ai_{integration_*,turn_search}.*= |
+| Subagent A | Org Slice Fixer and Python Verifier | =agent-doc-transforms= | =agent-doc-transforms#04=, =#05= | =dist/src/agent_doc_transforms/ir/traversal.py=, =dist/src/agent_doc_transforms/formats/org/parse.py=, =tests/doc_transforms/test_formats_org_emit.py= |
+| Subagent B | Literate Org Notebook Synchronizer | =emacs-package-submodules=, =agy-external-editor= | =emacs-package-submodules#02,#04,#07,#08=, =agy-external-editor#14= | =ai-integration.org=, =dist/bin/ai-turn-search=, =dist/lisp/ai-integration/ai-integration-{edit,nav,ui,db}.el= |
+| Subagent C | Wave 3 Spec Compliance Auditor | =agent-doc-transforms=, =agy-external-editor=, =emacs-package-submodules=, =gfm-table-el-conversion= | All 12 Wave 3 tickets | Read-only audit across workspace |
+
+* Milestone M1: Pure IR Transforms (=agent-doc-transforms#03=)
+:PROPERTIES:
+:AGENT_ROLE: Pure IR Transforms Worker
+:FEATURE_SLUG: agent-doc-transforms
+:AFW_ID: agent-doc-transforms#03
+:CONVERSATION_ID: 61045f80-79a2-4cdc-aba8-96f8a69966db
+:STATUS: completed
+:END:
+
+** Instructions
+- Implement pure IR-to-IR transforms in =dist/src/agent_doc_transforms/ir/transforms.py= (normalization, emoji normalization, grilling Q/A transforms, and heading shifts) importing only =ir= and Python stdlib.
+- Add comprehensive unit tests in =tests/doc_transforms/test_ir_transforms.py= and verify =ruff=, =mypy --strict=, and =pytest=.
+
+** Accomplishments
+- Created =dist/src/agent_doc_transforms/ir/transforms.py= with pure immutable IR-to-IR transforms and zero side effects.
+- Added unit tests in =tests/doc_transforms/test_ir_transforms.py= verifying idempotence, structural invariants, and boundary compliance.
+
+* Milestone M2: Org Parser and Emitter (=agent-doc-transforms#04=, =#05=)
+:PROPERTIES:
+:AGENT_ROLE: Org Parser and Emitter Workers
+:FEATURE_SLUG: agent-doc-transforms
+:AFW_ID: agent-doc-transforms#04, agent-doc-transforms#05
+:CONVERSATION_ID: 9b6da9e1-f84f-4e02-abb3-b7b12e95afae
+:STATUS: completed
+:END:
+
+** Instructions
+- Implement the vertical slice =formats/org/= schema, fault-tolerant parser, and layout emitter under =dist/src/agent_doc_transforms/formats/org/{__init__,schema,parse,emit}.py= importing only =ir= and self.
+- Author parser and emitter test suites in =tests/doc_transforms/test_formats_org_parse.py= and =tests/doc_transforms/test_formats_org_emit.py=.
+
+** Accomplishments
+- Implemented =formats/org/{__init__,schema,parse,emit}.py= supporting headlines, property drawers, blocks, lists, footnotes, Org tables, and =table.el= grids without raw literal double-bracket link strings.
+- Authored parser, emitter, and Emacs =org-element-parse-buffer= round-trip tests in =tests/doc_transforms/test_formats_org_{parse,emit}.py=.
+
+* Milestone M3: GFM and table.el Slice (=agent-doc-transforms#06=)
+:PROPERTIES:
+:AGENT_ROLE: GFM and table.el Slice Worker
+:FEATURE_SLUG: agent-doc-transforms
+:AFW_ID: agent-doc-transforms#06
+:CONVERSATION_ID: 0b4d5129-a175-48ff-b34b-4a02b48809ed
+:STATUS: completed
+:END:
+
+** Instructions
+- Implement =dist/src/agent_doc_transforms/formats/gfm/{__init__,schema,parse,table_el}.py= importing only =ir= and self, covering GFM parsing, =table.el= width allocation, and =[fn:tbl-N]= link extraction.
+- Author unit tests in =tests/doc_transforms/test_formats_gfm.py=.
+
+** Accomplishments
+- Implemented =formats/gfm/{__init__,schema,parse,table_el}.py= with pure IR parsing, proportional =table.el= wrapping, and footnote link extraction.
+- Verified all GFM and =table.el= cases in =tests/doc_transforms/test_formats_gfm.py= pass cleanly.
+
+* Milestone M4: User Input and Transcript Slices (=agent-doc-transforms#07=, =#08=)
+:PROPERTIES:
+:AGENT_ROLE: User Input and Transcript Workers
+:FEATURE_SLUG: agent-doc-transforms
+:AFW_ID: agent-doc-transforms#07, agent-doc-transforms#08
+:CONVERSATION_ID: ca7e9ed1-881a-44ad-8f4c-2338785b7cf9
+:STATUS: completed
+:END:
+
+** Instructions
+- Implement fault-tolerant user draft parsing in =dist/src/agent_doc_transforms/formats/user_input/{__init__,schema,parse}.py= and zero-I/O JSONL transcript parsing in =dist/src/agent_doc_transforms/formats/agy_transcript/{__init__,schema,parse}.py=.
+- Author unit tests in =tests/doc_transforms/test_formats_user_input.py= and =tests/doc_transforms/test_formats_agy_transcript.py=.
+
+** Accomplishments
+- Implemented both pure vertical slices under =formats/user_input/= and =formats/agy_transcript/= importing only =ir= and self.
+- Verified all unit tests in =tests/doc_transforms/test_formats_{user_input,agy_transcript}.py= pass cleanly.
+
+* Milestone M5: Table.el Overflow Link Footnotes (=gfm-table-el-conversion#04=)
+:PROPERTIES:
+:AGENT_ROLE: Table.el Link Footnotes Worker
+:FEATURE_SLUG: gfm-table-el-conversion
+:AFW_ID: gfm-table-el-conversion#04
+:CONVERSATION_ID: 598bc761-1fce-48f1-83d4-9e13172eecd8
+:STATUS: completed
+:END:
+
+** Instructions
+- Extract overflowing Org links inside =table.el= cells into document-unique =[fn:tbl-N]= footnotes in =dist/src/agent_org_documents/markdown_to_org.py=, detangle back to =agent-doc-transforms.org=, and add tests in =tests/test_markdown_to_org.py=.
+
+** Accomplishments
+- Implemented overflowing link footnote extraction with unique =[fn:tbl-N]= numbering in =dist/src/agent_org_documents/markdown_to_org.py= and synchronized changes into =agent-doc-transforms.org=.
+- Verified =tests/test_markdown_to_org.py= passes cleanly.
+
+* Milestone M6: Elisp Subpackages and Search CLI (=emacs-package-submodules#02,#04,#07,#08=, =agy-external-editor#14=)
+:PROPERTIES:
+:AGENT_ROLE: Elisp Subpackages and Search CLI Workers
+:FEATURE_SLUG: emacs-package-submodules, agy-external-editor
+:AFW_ID: emacs-package-submodules#02, emacs-package-submodules#04, emacs-package-submodules#07, emacs-package-submodules#08, agy-external-editor#14
+:CONVERSATION_ID: a1560686-feb3-4784-a840-8dddb9503077
+:STATUS: completed
+:END:
+
+** Instructions
+- Extract =ai-integration-{edit,nav,ui,db}.el= under =dist/lisp/ai-integration/= and implement =dist/bin/ai-turn-search= encapsulating =rg= behind a JSON/TSV CLI contract.
+- Author ERT suites (=tests/test_ai_integration_{edit,nav,ui,db}.el=) and CLI E2E tests (=tests/test_ai_turn_search.py=).
+
+** Accomplishments
+- Created =ai-integration-edit.el=, =ai-integration-nav.el=, =ai-integration-ui.el= (=C-c C-x u= transient, =M-up=/=M-down= and =K=/=J= reordering, 5 sort presets), and =ai-integration-db.el= (native Emacs 31 SQLite, =turns.sql= v1, WAL, =BEGIN IMMEDIATE=).
+- Created =dist/bin/ai-turn-search= and verified all 26 CLI E2E tests in =tests/test_ai_turn_search.py= and all ERT tests pass.
+
+* Subagent A: Org Slice Fixer and Python Verifier (=agent-doc-transforms#04=, =#05=)
+:PROPERTIES:
+:AGENT_ROLE: Org Slice Fixer and Python Verifier
+:FEATURE_SLUG: agent-doc-transforms
+:AFW_ID: agent-doc-transforms#04, agent-doc-transforms#05
+:CONVERSATION_ID: 3e30c721-6bbb-4fb0-9b60-aaf5e24ec8e5
+:STATUS: completed
+:END:
+
+** Instructions
+- Resolve the 5 remaining =pytest= failures in =ir/traversal.py=, =formats/org/parse.py=, and =tests/doc_transforms/test_formats_org_emit.py=.
+- Verify =ruff check=, =mypy --strict=, and full =pytest=.
+
+** Accomplishments
+- Updated =plain_text= in =dist/src/agent_doc_transforms/ir/traversal.py= to traverse headline properties and children.
+- Updated =parse_org= and =_parse_plain_list= in =dist/src/agent_doc_transforms/formats/org/parse.py= to strip a single trailing newline and support column-0 =*= bullets inside list items without triggering headline parsing.
+- Updated =tests/doc_transforms/test_formats_org_emit.py= horizontal-rule and =table.el= round-trip assertions.
+- Verified =ruff check= passed, =mypy= passed across 39 source files, and =pytest= passed 164/164 tests.
+
+* Subagent B: Literate Org Notebook Synchronizer (=emacs-package-submodules#02,#04,#07,#08=, =agy-external-editor#14=)
+:PROPERTIES:
+:AGENT_ROLE: Literate Org Notebook Synchronizer
+:FEATURE_SLUG: emacs-package-submodules, agy-external-editor
+:AFW_ID: emacs-package-submodules#02, emacs-package-submodules#04, emacs-package-submodules#07, emacs-package-submodules#08, agy-external-editor#14
+:CONVERSATION_ID: 6dd4b5d9-b764-436a-b3ce-b85f9ad893bf
+:STATUS: completed
+:END:
+
+** Instructions
+- Add literate subtrees in =ai-integration.org= for =dist/bin/ai-turn-search= and =dist/lisp/ai-integration/ai-integration-{edit,nav,ui,db}.el= using =:comments no= on line-1 lexical cookies and unique =#+NAME:= + =:comments link= on functional blocks.
+- Tangle with =umask 0022= and verify byte-compilation, ERT, =bash -n=, and =tests/test_ai_turn_search.py=.
+
+** Accomplishments
+- Added five canonical subtrees in =ai-integration.org= and tangled 53 code blocks cleanly under =umask 0022=.
+- Verified line-1 =lexical-binding: t= cookies across all 8 =.el= files, zero-warning byte-compilation under =byte-compile-error-on-warn t=, 42/42 ERT tests, =bash -n dist/bin/*=, and 26/26 CLI tests.
+
+* Subagent C: Wave 3 Spec Compliance Auditor
+:PROPERTIES:
+:AGENT_ROLE: Wave 3 Spec Compliance Auditor
+:FEATURE_SLUG: agent-doc-transforms, agy-external-editor, emacs-package-submodules, gfm-table-el-conversion
+:AFW_ID: All 12 Wave 3 tickets
+:CONVERSATION_ID: dfdd32a4-d30f-4875-83d9-7bc382123168
+:STATUS: completed
+:END:
+
+** Instructions
+- Audit all 12 Wave 3 ticket =.org= specifications read-only against source code, tests, vertical-slice import boundaries, Python 3.14 typing, detangle-safe link literals, and =agent-doc-transforms.org= sync.
+
+** Accomplishments
+- Confirmed strict vertical-slice import isolation across =ir/= and =formats/*=, zero =from __future__ import annotations=, zero raw double-bracket link literals in Python sources, and exact detangle sync between =markdown_to_org.py= and =agent-doc-transforms.org=.

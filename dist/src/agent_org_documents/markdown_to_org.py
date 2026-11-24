@@ -73,12 +73,18 @@ _EMOJI_MAP: tuple[tuple[str, str], ...] = (
 _UNICODE_EMOJI_RE = re.compile(
     r"[\U0001F300-\U0001FAFF\U00002600-\U000027BF\uFE0E\uFE0F\u200D]"
 )
+_ORG_LINK_DESC_PAT = r"(?:[^\[\]\n]|\[[^\[\]\n]*\])+"
 _ORG_LINK_PAT = (
-    r"\[" r"\[" r"[^\[\]\n]+" r"(?:\]" r"\[" r"[^\[\]\n]+)?" r"\]" r"\]"
+    r"\[" r"\[" r"[^\[\]\n]+" rf"(?:\]" r"\[" rf"{_ORG_LINK_DESC_PAT})?" r"\]" r"\]"
 )
 _ORG_VERBATIM_PAT = r"(?<![\w=])=(?!\s)[^=\n]+?(?<!\s)=(?![\w=])"
+_ORG_FOOTNOTE_REF_PAT = r"\[fn:[^\]\s]+\]"
 _ORG_LINK_RE = re.compile(_ORG_LINK_PAT)
-_CELL_CHUNK_RE = re.compile(rf"(?:{_ORG_LINK_PAT}|{_ORG_VERBATIM_PAT}|\S)+")
+_ORG_FOOTNOTE_REF_RE = re.compile(_ORG_FOOTNOTE_REF_PAT)
+_CELL_LINK_SCAN_RE = re.compile(rf"({_ORG_VERBATIM_PAT})|({_ORG_LINK_PAT})")
+_CELL_CHUNK_RE = re.compile(
+    rf"(?:{_ORG_LINK_PAT}|{_ORG_VERBATIM_PAT}|{_ORG_FOOTNOTE_REF_PAT}|\S)+"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,7 +124,27 @@ class _RawBlock:
     lines: tuple[str, ...]
 
 
-type _Block = _HeadingBlock | _ParagraphBlock | _ListBlock | _RawBlock
+@dataclass(frozen=True, slots=True)
+class _FootnoteBlock:
+    lines: tuple[str, ...]
+
+
+@dataclass(slots=True)
+class _FootnoteCounter:
+    next_index: int = 1
+
+    def peek_ref(self) -> str:
+        return f"[fn:tbl-{self.next_index}]"
+
+    def allocate_ref(self) -> str:
+        ref = self.peek_ref()
+        self.next_index += 1
+        return ref
+
+
+type _Block = (
+    _HeadingBlock | _ParagraphBlock | _ListBlock | _RawBlock | _FootnoteBlock
+)
 
 
 def escape_org_block_line(line: str) -> str:
@@ -496,7 +522,11 @@ def _wrap_table_el_cell(cell: str, width: int) -> list[str]:
         if current:
             lines.append(current)
 
-        if len(chunk) <= width or _ORG_LINK_RE.search(chunk):
+        if (
+            len(chunk) <= width
+            or _ORG_LINK_RE.search(chunk)
+            or _ORG_FOOTNOTE_REF_RE.search(chunk)
+        ):
             current = chunk
         else:
             wrapped = textwrap.wrap(
@@ -513,16 +543,68 @@ def _wrap_table_el_cell(cell: str, width: int) -> list[str]:
     return lines or [""]
 
 
-def _render_table_el(rows: list[list[str]], options: ConvertOptions) -> list[str]:
+def _extract_overflow_links_in_cell(
+    cell: str, max_width: int, counter: _FootnoteCounter
+) -> tuple[str, list[str]]:
+    """Replace overflowing non-verbatim Org links in a cell with [fn:tbl-N] refs."""
+    extracted: list[str] = []
+
+    def replace_match(match: re.Match[str]) -> str:
+        if match.lastindex == 1:
+            return match.group(1)
+        link_text = match.group(2)
+        if len(link_text) > max_width and len(link_text) > len(counter.peek_ref()):
+            ref = counter.allocate_ref()
+            extracted.append(f"{ref} {link_text}")
+            return ref
+        return link_text
+
+    updated = _CELL_LINK_SCAN_RE.sub(replace_match, cell)
+    return updated, extracted
+
+
+def _render_table_el(
+    rows: list[list[str]],
+    options: ConvertOptions,
+    footnote_counter: _FootnoteCounter | None = None,
+) -> tuple[list[str], list[str]]:
     """Render parsed GFM table rows into a closed Emacs ``table.el`` ASCII grid."""
     converted_rows = [[convert_inline(cell, options) for cell in row] for row in rows]
     col_count = max(len(r) for r in converted_rows)
     padded_rows = [r + [""] * (col_count - len(r)) for r in converted_rows]
+    overhead = 3 * col_count + 1
+    counter = (
+        footnote_counter if footnote_counter is not None else _FootnoteCounter()
+    )
+    footnotes: list[str] = []
+
+    if options.max_table_width is not None:
+        while True:
+            natural_widths = [
+                max(1, *(len(row[col]) for row in padded_rows))
+                for col in range(col_count)
+            ]
+            if sum(natural_widths) + overhead <= options.max_table_width:
+                break
+            target_widths = _allocate_table_el_widths(
+                natural_widths, options.max_table_width
+            )
+            extracted_any = False
+            for row in padded_rows:
+                for col in range(col_count):
+                    updated_cell, cell_footnotes = _extract_overflow_links_in_cell(
+                        row[col], target_widths[col], counter
+                    )
+                    if cell_footnotes:
+                        row[col] = updated_cell
+                        footnotes.extend(cell_footnotes)
+                        extracted_any = True
+            if not extracted_any:
+                break
+
     natural_widths = [
         max(1, *(len(row[col]) for row in padded_rows)) for col in range(col_count)
     ]
-
-    overhead = 3 * col_count + 1
     needs_wrap = (
         options.max_table_width is not None
         and sum(natural_widths) + overhead > options.max_table_width
@@ -535,8 +617,6 @@ def _render_table_el(rows: list[list[str]], options: ConvertOptions) -> list[str
         target_widths = _allocate_table_el_widths(
             natural_widths, options.max_table_width
         )
-        # Seam for gfm-tbl-04: extract Org links exceeding target_widths[col]
-        # into [fn:tbl-N] footnotes before wrapping cells below.
         wrapped_rows = [
             [
                 _wrap_table_el_cell(row[col], target_widths[col])
@@ -548,8 +628,8 @@ def _render_table_el(rows: list[list[str]], options: ConvertOptions) -> list[str
             max(1, *(len(line) for row in wrapped_rows for line in row[col]))
             for col in range(col_count)
         ]
-        # If an intact Org link widened a column beyond target_widths, re-wrap
-        # that column so sibling rows use the uniform widened width cleanly.
+        # If an intact Org link or footnote ref widened a column beyond
+        # target_widths, re-wrap that column so sibling rows stay aligned.
         for col in range(col_count):
             if widths[col] > target_widths[col]:
                 for row_idx, row in enumerate(padded_rows):
@@ -574,7 +654,7 @@ def _render_table_el(rows: list[list[str]], options: ConvertOptions) -> list[str
             )
             output.append(f"| {inner} |")
         output.append(border)
-    return output
+    return output, footnotes
 
 
 def _convert_list_item(
@@ -650,13 +730,19 @@ def _min_heading_level(lines: list[str]) -> int:
     return min_level if min_level is not None else 1
 
 
-def _parse_blocks(lines: list[str], options: ConvertOptions) -> list[_Block]:
+def _parse_blocks(
+    lines: list[str],
+    options: ConvertOptions,
+    *,
+    footnote_counter: _FootnoteCounter | None = None,
+) -> list[_Block]:
     """Parse Markdown lines into structured Org blocks."""
     level_reduction = (
         max(0, _min_heading_level(lines) - 1) if options.normalize_heading_levels else 0
     )
     blocks: list[_Block] = []
     current_heading_level = max(1, options.heading_level_shift)
+    counter = footnote_counter if footnote_counter is not None else _FootnoteCounter()
     i = 0
     total = len(lines)
 
@@ -715,7 +801,9 @@ def _parse_blocks(lines: list[str], options: ConvertOptions) -> list[_Block]:
                     break
                 quote_lines.append(qmatch.group(1))
                 i += 1
-            inner_org = markdown_to_org("\n".join(quote_lines), options)
+            inner_org = _emit_blocks(
+                _parse_blocks(quote_lines, options, footnote_counter=counter)
+            )
             rendered_quote = ["#+begin_quote"]
             for qline in inner_org.splitlines():
                 if options.escape_org_code_lines:
@@ -731,12 +819,16 @@ def _parse_blocks(lines: list[str], options: ConvertOptions) -> list[_Block]:
             while i < total and "|" in lines[i] and lines[i].strip():
                 table_rows.append(_split_table_row(lines[i]))
                 i += 1
-            rendered_table = (
-                _render_table_el(table_rows, options)
-                if options.table_format == "table.el"
-                else _render_org_table(table_rows, options)
-            )
+            if options.table_format == "table.el":
+                rendered_table, table_footnotes = _render_table_el(
+                    table_rows, options, counter
+                )
+            else:
+                rendered_table = _render_org_table(table_rows, options)
+                table_footnotes = []
             blocks.append(_RawBlock(tuple(rendered_table)))
+            if table_footnotes:
+                blocks.append(_FootnoteBlock(tuple(table_footnotes)))
             continue
 
         if _is_list_line(line):
@@ -845,12 +937,15 @@ def _emit_blocks(blocks: list[_Block]) -> str:
             last_heading_level = block.level
         else:
             if prev_block is not None and not isinstance(prev_block, _HeadingBlock):
-                out.append("")
+                if isinstance(prev_block, _FootnoteBlock):
+                    out.extend(["", ""])
+                else:
+                    out.append("")
             if isinstance(block, _ParagraphBlock):
                 out.append(block.text)
             elif isinstance(block, _ListBlock):
                 out.extend(block.items)
-            elif isinstance(block, _RawBlock):
+            elif isinstance(block, _RawBlock | _FootnoteBlock):
                 out.extend(block.lines)
         prev_block = block
 
