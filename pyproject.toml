@@ -20,12 +20,22 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["dist/src/agent_org_documents"]
+packages = [
+    "dist/src/agent_org_documents",
+    "dist/src/agent_doc_transforms",
+]
 dev-mode-dirs = ["dist/src"]
-only-include = ["dist/src/agent_org_documents"]
+only-include = [
+    "dist/src/agent_org_documents",
+    "dist/src/agent_doc_transforms",
+    "docs/schema/turns.sql",
+]
 
 [tool.hatch.build.targets.wheel.sources]
 "dist/src" = ""
+
+[tool.hatch.build.targets.wheel.force-include]
+"docs/schema/turns.sql" = "agent_org_documents/_schema/turns.sql"
 
 [tool.ruff]
 target-version = "py314"

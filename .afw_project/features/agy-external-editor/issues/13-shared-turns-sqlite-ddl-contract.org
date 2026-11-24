@@ -5,7 +5,7 @@
 :ID: agy-ed-13
 :FEATURE_SLUG: agy-external-editor
 :TYPE: task
-:STATUS: open
+:STATUS: done
 :BLOCKED_BY: #02
 :ADR: [[file:../../../../docs/adr/0007-turn-storage-sqlite-index-and-builtin-ui.org][ADR-0007]]
 :WRITABLE_PATHS: docs/schema/turns.sql, pyproject.toml, dist/src/agent_org_documents/, ai-integration.org, tests/

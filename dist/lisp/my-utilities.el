@@ -1,6 +1,6 @@
 ;;; my-utilities.el --- Personal Emacs editing utilities -*- lexical-binding: t; -*-
 
-;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Header][Header:2]]
+;; [[file:../../ai-integration.org::*Header][Header:2]]
 ;; Author: chrstfer
 ;; Version: 0.1.0
 ;; Package-Requires: ((emacs "29.1"))
@@ -13,7 +13,7 @@
 ;;; Code:
 ;; Header:2 ends here
 
-;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Window-Relative Fill Column][Window-Relative Fill Column:1]]
+;; [[file:../../ai-integration.org::*Window-Relative Fill Column][Window-Relative Fill Column:1]]
 (defgroup my-utilities nil
   "Personal Emacs editing and window utilities."
   :group 'convenience

@@ -257,3 +257,36 @@ def test_grilling_session_transformed_to_q_and_a_subtrees() -> None:
         "*Yes*, pass =--max-table-width=."
     )
     assert org == expected
+
+
+def test_gfm_table_renders_to_table_el_grid_when_enabled() -> None:
+    md = (
+        "| Tool | Notes |\n"
+        "| :--- | :--- |\n"
+        "| `emacs` | Runs **native** |\n"
+        "| `uv` | Fast |"
+    )
+    grid = markdown_to_org(md, ConvertOptions(table_format="table.el"))
+    assert grid == (
+        "+---------+---------------+\n"
+        "| Tool    | Notes         |\n"
+        "+---------+---------------+\n"
+        "| =emacs= | Runs *native* |\n"
+        "+---------+---------------+\n"
+        "| =uv=    | Fast          |\n"
+        "+---------+---------------+"
+    )
+    # Default mode preserves Org pipe table format.
+    pipe = markdown_to_org(md)
+    assert pipe.splitlines()[0].startswith("| Tool")
+    assert pipe.splitlines()[1].startswith("|---")
+
+
+def test_table_el_grid_pads_uneven_rows_uniformly() -> None:
+    md = "| A | B | C |\n|---|---|---|\n| 1 |\n| 2 | 3 | 4 |"
+    grid = markdown_to_org(md, ConvertOptions(table_format="table.el"))
+    lines = grid.splitlines()
+    assert len({len(line) for line in lines}) == 1
+    assert lines[0] == "+---+---+---+"
+    assert lines[3] == "| 1 |   |   |"
+    assert lines[-1] == "+---+---+---+"

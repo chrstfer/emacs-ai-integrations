@@ -279,6 +279,72 @@
                 #'my-utilities-set-fill-column-to-window-width))
     (should (eq (key-binding (kbd "C-c C-c")) #'org-ctrl-c-ctrl-c))))
 
+(ert-deftest test-ai-org-edit-special-save-updates-edit-file ()
+  "`C-c '' edit followed by `org-edit-src-save' persists to the edit file cleanly."
+  (let* ((tmp-dir (make-temp-file "ai-src-save-" t))
+         (target (expand-file-name "agy.txt" tmp-dir))
+         (edit-file (expand-file-name "ai-integration-agy-src.org" tmp-dir)))
+    (unwind-protect
+        (progn
+          (write-region "" nil target nil 'silent)
+          (write-region
+           (test-ai--make-staging
+            target tmp-dir
+            "#+begin_src python\nx = 1\n#+end_src")
+           nil edit-file nil 'silent)
+          (ai-integration-agy-enable)
+          (let ((buf (find-file-noselect edit-file)))
+            (unwind-protect
+                (with-current-buffer buf
+                  (should-not buffer-file-name)
+                  (goto-char (point-min))
+                  (search-forward "x = 1")
+                  (beginning-of-line)
+                  (org-edit-special)
+                  (let ((src-buf (current-buffer)))
+                    (should (bound-and-true-p org-src-mode))
+                    (erase-buffer)
+                    (insert "x = 42\n")
+                    (org-edit-src-save)
+                    (org-edit-src-exit)
+                    (should-not (buffer-live-p src-buf)))
+                  (let ((saved (with-temp-buffer
+                                 (insert-file-contents edit-file)
+                                 (buffer-string))))
+                    (should (string-match-p "x = 42" saved))))
+              (when (buffer-live-p buf)
+                (with-current-buffer buf (set-buffer-modified-p nil))
+                (kill-buffer buf)))))
+      (delete-directory tmp-dir t))))
+
+(ert-deftest test-ai-sqlite-turns-ddl-opens-wal-and-checks-strict ()
+  "`ai-integration-turns-db-open' loads shared turns.sql v1 with WAL and STRICT."
+  (skip-unless (and (fboundp 'sqlite-available-p) (sqlite-available-p)))
+  (let* ((tmp-dir (make-temp-file "ai-sqlite-" t))
+         (db-path (expand-file-name "turns.sqlite3" tmp-dir))
+         (db (ai-integration-turns-db-open db-path)))
+    (unwind-protect
+        (progn
+          (should (equal (downcase (caar (sqlite-select db "PRAGMA journal_mode")))
+                         "wal"))
+          (should (= (caar (sqlite-select db "PRAGMA user_version")) 1))
+          (should (= (caar (sqlite-select db "PRAGMA foreign_keys")) 1))
+          (sqlite-execute db "BEGIN IMMEDIATE")
+          (sqlite-execute
+           db
+           "INSERT INTO sessions (session_id, harness, project, cwd, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+           '("s1" "agy" "demo" "/tmp/demo" "2026-11-23T22:00:00Z" "2026-11-23T22:00:00Z"))
+          (sqlite-execute
+           db
+           "INSERT INTO turns (turn_id, session_id, turn_seq, harness, project, cwd, status, file_path, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+           '("20261123-220000-abcdef" "s1" 1 "agy" "demo" "/tmp/demo" "open" "/tmp/t1.org" "2026-11-23T22:00:00Z" "2026-11-23T22:00:00Z"))
+          (sqlite-execute db "COMMIT")
+          (should (equal (caar (sqlite-select db "SELECT status FROM turns WHERE turn_id = ?"
+                                              '("20261123-220000-abcdef")))
+                         "open")))
+      (sqlite-close db)
+      (delete-directory tmp-dir t))))
+
 (ert-deftest test-ai-detangle-roundtrip ()
   "Edits made in tangled files propagate back into ai-integration.org via org-babel-detangle."
   (let* ((tmp-dir (make-temp-file "ai-detangle-" t))

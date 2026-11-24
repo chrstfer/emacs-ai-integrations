@@ -3,6 +3,7 @@
 
 import re
 from dataclasses import dataclass
+from typing import Literal
 
 _FENCE_OPEN_RE = re.compile(r"^([ \t]{0,3})(`{3,}|~{3,})[ \t]*([^\s`~]*).*$")
 _HEADING_RE = re.compile(r"^[ \t]{0,3}(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$")
@@ -85,6 +86,7 @@ class ConvertOptions:
     replace_emojis: bool = True
     transform_grilling_questions: bool = True
     grilling_preview_max_chars: int = 60
+    table_format: Literal["org", "table.el"] = "org"
 
 
 @dataclass(frozen=True, slots=True)
@@ -387,6 +389,24 @@ def _render_org_table(rows: list[list[str]], options: ConvertOptions) -> list[st
     return output
 
 
+def _render_table_el(rows: list[list[str]], options: ConvertOptions) -> list[str]:
+    """Render parsed GFM table rows into a closed Emacs ``table.el`` ASCII grid."""
+    converted_rows = [[convert_inline(cell, options) for cell in row] for row in rows]
+    col_count = max(len(r) for r in converted_rows)
+    padded_rows = [r + [""] * (col_count - len(r)) for r in converted_rows]
+    widths = [
+        max(1, *(len(row[col]) for row in padded_rows)) for col in range(col_count)
+    ]
+
+    border = "+" + "+".join("-" * (w + 2) for w in widths) + "+"
+    output: list[str] = [border]
+    for row in padded_rows:
+        inner = " | ".join(cell.ljust(widths[idx]) for idx, cell in enumerate(row))
+        output.append(f"| {inner} |")
+        output.append(border)
+    return output
+
+
 def _convert_list_item(
     indent: str, marker: str, body: str, options: ConvertOptions
 ) -> str:
@@ -541,7 +561,12 @@ def _parse_blocks(lines: list[str], options: ConvertOptions) -> list[_Block]:
             while i < total and "|" in lines[i] and lines[i].strip():
                 table_rows.append(_split_table_row(lines[i]))
                 i += 1
-            blocks.append(_RawBlock(tuple(_render_org_table(table_rows, options))))
+            rendered_table = (
+                _render_table_el(table_rows, options)
+                if options.table_format == "table.el"
+                else _render_org_table(table_rows, options)
+            )
+            blocks.append(_RawBlock(tuple(rendered_table)))
             continue
 
         if _is_list_line(line):

@@ -1,6 +1,6 @@
 ;;; ai-integration.el --- Emacs Org-mode integrations for AI CLI tools -*- lexical-binding: t; -*-
 
-;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Package Header and Dependencies][Package Header and Dependencies:2]]
+;; [[file:../../ai-integration.org::*Package Header and Dependencies][Package Header and Dependencies:2]]
 ;; Author: chrstfer
 ;; Version: 0.2.0
 ;; Package-Requires: ((emacs "29.1") (org "9.6"))
@@ -25,7 +25,7 @@
 (defvar kirigami-fold-list)
 ;; Package Header and Dependencies:2 ends here
 
-;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Customization Group and Session Variables][Customization Group and Session Variables:1]]
+;; [[file:../../ai-integration.org::*Customization Group and Session Variables][Customization Group and Session Variables:1]]
 (defgroup ai-integration nil
   "Integrations between GNU Emacs and external AI tools."
   :group 'tools
@@ -100,7 +100,7 @@ or `ai-integration-agy-template-file'.  Set to nil to start blank."
   "Marker recording the user's last editing position inside `* Input'.")
 ;; Customization Group and Session Variables:1 ends here
 
-;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Frame Parameter Handler Integration][Frame Parameter Handler Integration:1]]
+;; [[file:../../ai-integration.org::*Frame Parameter Handler Integration][Frame Parameter Handler Integration:1]]
 (defun ai-integration-agy--handle-fill-column-param (frame value)
   "Apply frame parameter VALUE as the default `fill-column' on FRAME.
 Stores the numeric width on FRAME's `ai-integration-fill-column' parameter
@@ -123,7 +123,7 @@ and updates the current buffer when it uses `ai-integration-agy-org-mode'."
    #'ai-integration-agy--handle-fill-column-param))
 ;; Frame Parameter Handler Integration:1 ends here
 
-;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Buffer-Scoped Metadata Readers][Buffer-Scoped Metadata Readers:1]]
+;; [[file:../../ai-integration.org::*Buffer-Scoped Metadata Readers][Buffer-Scoped Metadata Readers:1]]
 (defun ai-integration-agy--read-buffer-keyword (keyword)
   "Read Org buffer KEYWORD from the first 2048 characters of the buffer."
   (save-excursion
@@ -145,7 +145,7 @@ and updates the current buffer when it uses `ai-integration-agy-org-mode'."
      (t ai-integration-agy-default-fill-column))))
 ;; Buffer-Scoped Metadata Readers:1 ends here
 
-;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Heading Navigation, Folding, and Extraction][Heading Navigation, Folding, and Extraction:1]]
+;; [[file:../../ai-integration.org::*Heading Navigation, Folding, and Extraction][Heading Navigation, Folding, and Extraction:1]]
 (defun ai-integration-agy--goto-level1-heading (title)
   "Move point to the first level-1 Org heading titled TITLE outside code blocks.
 Returns non-nil if found, or nil otherwise."
@@ -388,7 +388,7 @@ nested Org heading levels inside the extracted text by 1."
                  ai-integration-agy-last-message-heading)))))
 ;; Heading Navigation, Folding, and Extraction:1 ends here
 
-;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Prompt Template Management][Prompt Template Management:1]]
+;; [[file:../../ai-integration.org::*Prompt Template Management][Prompt Template Management:1]]
 (defun ai-integration-agy--read-templates-from-directory (dir)
   "Return an alist of (NAME . CONTENT) templates from files in DIR."
   (when (and dir (file-directory-p dir))
@@ -501,7 +501,7 @@ nested Org heading levels inside the extracted text by 1."
       (ai-integration-agy-replace-input-with-template (car entry)))))
 ;; Prompt Template Management:1 ends here
 
-;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Focus-Safe Server Teardown, Commit, and Abort][Focus-Safe Server Teardown, Commit, and Abort:1]]
+;; [[file:../../ai-integration.org::*Focus-Safe Server Teardown, Commit, and Abort][Focus-Safe Server Teardown, Commit, and Abort:1]]
 (defun ai-integration-agy--finish-session ()
   "Close the staging buffer and TTY client frame without raising other frames."
   (let ((buf (current-buffer))
@@ -533,6 +533,49 @@ and clears the buffer's modified flag."
       (message "Saved agy edit to %s" edit-file))
     edit-file))
 
+(defun ai-integration-agy--write-contents ()
+  "Persist dissociated staging buffer via `ai-integration-agy-save-edit'.
+Installed buffer-locally on `write-contents-functions' so callers such as
+`org-edit-src-save' save the parent buffer when `buffer-file-name' is nil."
+  (when ai-integration-agy--edit-file
+    (ai-integration-agy-save-edit)
+    t))
+
+(defcustom ai-integration-turns-schema-file
+  (let* ((lib (or load-file-name (locate-library "ai-integration")))
+         (base (and lib (file-name-directory lib))))
+    (and base
+         (expand-file-name "../../docs/schema/turns.sql" base)))
+  "Path to the shared authoritative SQLite DDL (`docs/schema/turns.sql')."
+  :type '(choice (const :tag "Unconfigured" nil) file)
+  :group 'ai-integration)
+
+(defun ai-integration-turns-load-ddl (&optional schema-file)
+  "Read the shared `turns.sql' v1 DDL text from SCHEMA-FILE."
+  (let ((path (or schema-file ai-integration-turns-schema-file)))
+    (unless (and path (file-readable-p path))
+      (error "Cannot read turns SQLite schema file: %s" path))
+    (with-temp-buffer
+      (insert-file-contents path)
+      (buffer-string))))
+
+(defun ai-integration-turns-db-open (db-path &optional schema-file)
+  "Open SQLite DB at DB-PATH with WAL pragmas and idempotent `turns.sql' DDL.
+Returns the opened native Emacs `sqlite' handle."
+  (unless (and (fboundp 'sqlite-available-p) (sqlite-available-p))
+    (error "Emacs built-in SQLite support is unavailable"))
+  (make-directory (file-name-directory (expand-file-name db-path)) t)
+  (let* ((db (sqlite-open (expand-file-name db-path)))
+         (ddl (ai-integration-turns-load-ddl schema-file))
+         (cleaned (replace-regexp-in-string "^--.*$" "" ddl)))
+    (dolist (stmt (split-string cleaned ";" t "[ \t\n\r]+"))
+      (sqlite-execute db stmt))
+    (let ((ver (caar (sqlite-select db "PRAGMA user_version"))))
+      (unless (and (integerp ver) (>= ver 1))
+        (sqlite-close db)
+        (error "Unexpected turns.sqlite3 user_version: %S" ver)))
+    db))
+
 ;;;###autoload
 (defun ai-integration-agy-commit ()
   "Save the edit file, write `* Input' to `agy''s temp file, and close frame."
@@ -554,7 +597,7 @@ and clears the buffer's modified flag."
   (ai-integration-agy--finish-session))
 ;; Focus-Safe Server Teardown, Commit, and Abort:1 ends here
 
-;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Minor Mode, Derived Major Mode, and Zero-Global-Hook Activation][Minor Mode, Derived Major Mode, and Zero-Global-Hook Activation:1]]
+;; [[file:../../ai-integration.org::*Minor Mode, Derived Major Mode, and Zero-Global-Hook Activation][Minor Mode, Derived Major Mode, and Zero-Global-Hook Activation:1]]
 (defvar-keymap ai-integration-agy-edit-mode-map
   :doc "Keymap active in `ai-integration-agy-edit-mode' buffers."
   "C-c C-]" #'ai-integration-agy-commit
@@ -615,7 +658,9 @@ and clears the buffer's modified flag."
         (unlock-buffer)
         (setq buffer-file-name nil
               buffer-file-truename nil)
-        (rename-buffer (ai-integration-agy--descriptive-buffer-name cwd) t))
+        (rename-buffer (ai-integration-agy--descriptive-buffer-name cwd) t)
+        (add-hook 'write-contents-functions
+                  #'ai-integration-agy--write-contents nil t))
       (when (and cwd (file-directory-p cwd))
         (setq-local default-directory (file-name-as-directory cwd)))
       (ai-integration-agy-edit-mode 1)

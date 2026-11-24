@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Uninstall Hook Script (=dist/bin/agy-uninstall-hooks=)][Uninstall Hook Script (=dist/bin/agy-uninstall-hooks=):1]]
+# [[file:../../ai-integration.org::*Uninstall Hook Script (=dist/bin/agy-uninstall-hooks=)][Uninstall Hook Script (=dist/bin/agy-uninstall-hooks=):1]]
 set -euo pipefail
 
 HOOK_NAME="ai-integration-transcript-cache"

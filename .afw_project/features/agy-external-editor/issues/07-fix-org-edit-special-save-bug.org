@@ -5,7 +5,7 @@
 :ID: agy-ed-07
 :FEATURE_SLUG: agy-external-editor
 :TYPE: task
-:STATUS: open
+:STATUS: done
 :BLOCKED_BY: #02
 :WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration.el, tests/test_ai_integration.el
 :END:

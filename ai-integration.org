@@ -1020,6 +1020,49 @@ and clears the buffer's modified flag."
       (message "Saved agy edit to %s" edit-file))
     edit-file))
 
+(defun ai-integration-agy--write-contents ()
+  "Persist dissociated staging buffer via `ai-integration-agy-save-edit'.
+Installed buffer-locally on `write-contents-functions' so callers such as
+`org-edit-src-save' save the parent buffer when `buffer-file-name' is nil."
+  (when ai-integration-agy--edit-file
+    (ai-integration-agy-save-edit)
+    t))
+
+(defcustom ai-integration-turns-schema-file
+  (let* ((lib (or load-file-name (locate-library "ai-integration")))
+         (base (and lib (file-name-directory lib))))
+    (and base
+         (expand-file-name "../../docs/schema/turns.sql" base)))
+  "Path to the shared authoritative SQLite DDL (`docs/schema/turns.sql')."
+  :type '(choice (const :tag "Unconfigured" nil) file)
+  :group 'ai-integration)
+
+(defun ai-integration-turns-load-ddl (&optional schema-file)
+  "Read the shared `turns.sql' v1 DDL text from SCHEMA-FILE."
+  (let ((path (or schema-file ai-integration-turns-schema-file)))
+    (unless (and path (file-readable-p path))
+      (error "Cannot read turns SQLite schema file: %s" path))
+    (with-temp-buffer
+      (insert-file-contents path)
+      (buffer-string))))
+
+(defun ai-integration-turns-db-open (db-path &optional schema-file)
+  "Open SQLite DB at DB-PATH with WAL pragmas and idempotent `turns.sql' DDL.
+Returns the opened native Emacs `sqlite' handle."
+  (unless (and (fboundp 'sqlite-available-p) (sqlite-available-p))
+    (error "Emacs built-in SQLite support is unavailable"))
+  (make-directory (file-name-directory (expand-file-name db-path)) t)
+  (let* ((db (sqlite-open (expand-file-name db-path)))
+         (ddl (ai-integration-turns-load-ddl schema-file))
+         (cleaned (replace-regexp-in-string "^--.*$" "" ddl)))
+    (dolist (stmt (split-string cleaned ";" t "[ \t\n\r]+"))
+      (sqlite-execute db stmt))
+    (let ((ver (caar (sqlite-select db "PRAGMA user_version"))))
+      (unless (and (integerp ver) (>= ver 1))
+        (sqlite-close db)
+        (error "Unexpected turns.sqlite3 user_version: %S" ver)))
+    db))
+
 ;;;###autoload
 (defun ai-integration-agy-commit ()
   "Save the edit file, write `* Input' to `agy''s temp file, and close frame."
@@ -1107,7 +1150,9 @@ Normal Org buffers and normal =emacsclient= invocations never run any =ai-integr
         (unlock-buffer)
         (setq buffer-file-name nil
               buffer-file-truename nil)
-        (rename-buffer (ai-integration-agy--descriptive-buffer-name cwd) t))
+        (rename-buffer (ai-integration-agy--descriptive-buffer-name cwd) t)
+        (add-hook 'write-contents-functions
+                  #'ai-integration-agy--write-contents nil t))
       (when (and cwd (file-directory-p cwd))
         (setq-local default-directory (file-name-as-directory cwd)))
       (ai-integration-agy-edit-mode 1)
