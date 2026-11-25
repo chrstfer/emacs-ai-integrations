@@ -2,11 +2,14 @@
 
 import os
 from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING
 
 from agent_doc_transforms.formats.agy_transcript import (
     TranscriptAssistantMessage,
     extract_conversation_id_from_path,
     extract_last_assistant_message_from_lines,
+    is_pure_subpath,
+    is_user_conversation_transcript,
     score_transcript_workspace_ownership,
 )
 from agent_doc_transforms.storage.cache import (
@@ -15,7 +18,18 @@ from agent_doc_transforms.storage.cache import (
     read_session_cache,
 )
 
-_MAX_BRAIN_SCAN_CANDIDATES = 12
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+_MAX_BRAIN_SCAN_CANDIDATES = 40
+_PROJECT_MARKERS = (
+    ".git",
+    ".afw_project",
+    "pyproject.toml",
+    "Cargo.toml",
+    "package.json",
+    "go.mod",
+)
 
 
 def default_brain_dir() -> Path:
@@ -57,6 +71,31 @@ def _is_in_git_workspace(anc: PurePosixPath, desc: PurePosixPath) -> bool:
     return _same_git_workspace(Path(str(anc)), Path(str(desc)))
 
 
+def _has_project_marker(cwd: Path) -> bool:
+    """Return True if ``cwd`` contains a recognized project root marker."""
+    return any((cwd / marker).exists() for marker in _PROJECT_MARKERS)
+
+
+def _first_matching_transcript(
+    candidates: list[Path],
+    target_str: str,
+    is_in_workspace: Callable[[PurePosixPath, PurePosixPath], bool],
+) -> tuple[Path, str | None] | None:
+    for candidate in candidates:
+        try:
+            with candidate.open("r", encoding="utf-8", errors="replace") as handle:
+                score = score_transcript_workspace_ownership(
+                    handle,
+                    target_str,
+                    is_in_workspace=is_in_workspace,
+                )
+        except OSError:
+            continue
+        if score.owns_workspace:
+            return candidate, extract_conversation_id_from_path(candidate.as_posix())
+    return None
+
+
 def _resolve_from_env_conversation(
     brain_dir: Path | None,
 ) -> tuple[Path, str | None] | None:
@@ -95,19 +134,37 @@ def _discover_from_brain_dir(
         return None
 
     candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
-    target_str = str(cwd.resolve())
-    for candidate in candidates[:_MAX_BRAIN_SCAN_CANDIDATES]:
+    user_candidates: list[Path] = []
+    for candidate in candidates:
         try:
             with candidate.open("r", encoding="utf-8", errors="replace") as handle:
-                score = score_transcript_workspace_ownership(
-                    handle,
-                    target_str,
-                    is_in_workspace=_is_in_git_workspace,
-                )
+                if not is_user_conversation_transcript(handle):
+                    continue
         except OSError:
             continue
-        if score.owns_workspace:
-            return candidate, extract_conversation_id_from_path(candidate.as_posix())
+        user_candidates.append(candidate)
+        if len(user_candidates) >= _MAX_BRAIN_SCAN_CANDIDATES:
+            break
+
+    if not user_candidates:
+        return None
+
+    resolved_cwd = cwd.resolve()
+    target_str = str(resolved_cwd)
+    pass1_match = _first_matching_transcript(
+        user_candidates,
+        target_str,
+        _is_in_git_workspace,
+    )
+    if pass1_match is not None:
+        return pass1_match
+
+    if _has_project_marker(resolved_cwd):
+        return _first_matching_transcript(
+            user_candidates,
+            target_str,
+            is_pure_subpath,
+        )
 
     return None
 

@@ -21,6 +21,7 @@
 (require 'subr-x)
 (require 'frame-param-handlers)
 (require 'my-utilities)
+(require 'ai-integration-transforms nil t)
 
 (defvar kirigami-fold-list)
 ;; Package Header and Dependencies:2 ends here

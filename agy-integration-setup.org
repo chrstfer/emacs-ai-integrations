@@ -1,0 +1,929 @@
+#+TITLE: agy-integration-setup: Setup, Shell Wrappers, Hook Scripts, and Appendices
+#+AUTHOR: chrstfer
+#+PROPERTY: header-args :mkdirp yes :comments link :padline yes
+
+* Overview
+:PROPERTIES:
+:ID: agy-integration-setup-root
+:PACKAGE: agy-integration-setup
+:END:
+=agy-integration-setup= documents user configuration, Antigravity CLI (=agy=) shell wrappers, lifecycle hook installers, turn search scripts, and reference appendices.
+
+This notebook complements the Emacs Lisp software notebook ([[file:ai-integration.org][ai-integration.org]]) and the companion Python 3.14 document transform notebook ([[file:agent-doc-transforms.org][agent-doc-transforms.org]]).
+
+Every functional source block carries =:comments link= so edits in tangled files round-trip cleanly into this notebook through =org-babel-detangle=.
+
+** Tangled Artifacts
+
+| Target File                         | Purpose                                                                      |
+|-------------------------------------+------------------------------------------------------------------------------|
+| =dist/bin/agy-install-hooks=        | Idempotently installs =ai-integration-transcript-cache= into =hooks.json=.   |
+| =scripts/install_hook.py=           | Python helper invoked by =agy-install-hooks= to update =hooks.json=.         |
+| =dist/bin/agy-uninstall-hooks=      | Removes =ai-integration-transcript-cache= cleanly from =hooks.json=.         |
+| =dist/bin/agy-emacs-editor=         | Wrapper invoked by =agy= on =Ctrl+g= launching =emacsclient -c -nw +LINE=.   |
+| =dist/bin/agy-hook-cache=           | Hook command for =agy= =Stop= and =SessionStart= events.                     |
+| =dist/bin/agy-statusline-cache=     | Helper callable from a custom =agy= =statusLine= script.                     |
+| =dist/bin/ai-turn-search=           | Search persisted turn Org files under the AI integration cache directory.    |
+
+* Setup and Configuration
+:PROPERTIES:
+:CATEGORY: setup
+:END:
+
+** Emacs Configuration (=use-package=)
+
+Load the three tangled packages from =dist/lisp/= using built-in =use-package= (standard in Emacs 29+ and Emacs 31).
+This configuration registers zero global =org-mode-hook= or =server-visit-hook= callbacks for staging detection because =ai-integration-agy-org-mode= activates strictly via =auto-mode-alist=.
+
+#+BEGIN_SRC emacs-lisp :tangle no
+  ;; TODO: convert these to use straight (and thus clone into .emacs.d/straight/repos)
+
+  (use-package my-utilities
+    :load-path "/home/chrstfer/devel/one-off-sessions/agy-editor-emacs-integration/dist/lisp"
+    :commands (my-utilities-set-fill-column-to-window-width))
+
+  (use-package frame-param-handlers
+    :load-path "/home/chrstfer/devel/one-off-sessions/agy-editor-emacs-integration/dist/lisp"
+    :config
+    (frame-param-handlers-mode 1))
+
+  (use-package ai-integration
+    :load-path "/home/chrstfer/devel/one-off-sessions/agy-editor-emacs-integration/dist/lisp"
+    :after (org frame-param-handlers)
+    :mode ("/ai-integration-agy-[^/]+\\.org\\'" . ai-integration-agy-org-mode)
+    :custom
+    (ai-integration-agy-default-fill-column 120)
+    (ai-integration-agy-reduce-input-headings t)
+    ;; Optional template sources (set either or both):
+    ;; (ai-integration-agy-template-directory "~/org/edit_templates/ai_integrations/")
+    ;; TODO: write a template file to disk if none exists
+    (ai-integration-agy-template-file "~/org/edit_templates/ai_integrations.org")
+    ;; (ai-integration-agy-default-template "default")
+    :config
+    (ai-integration-agy-enable))
+#+END_SRC
+
+#+RESULTS:
+: ((/ai-integration-agy-[^/]+\.org\' . ai-integration-agy-org-mode) (^yang\.settings$ . jsonc-mode) (\.dockerfile\' . dockerfile-ts-mode) (Containerfile\' . dockerfile-ts-mode) (Dockerfile\' . dockerfile-ts-mode) (\.ya?ml\' . yaml-mode) (\.\(e?ya?\|ra\)ml\' . yaml-mode) (\.[mg]?awk\' . awk-ts-mode) (\.rs\' . rustic-mode) (\.tsx\' . tsx-ts-mode) (\.ts\' . typescript-ts-mode) (\.gv\' . graphviz-dot-mode) (\.dot\' . graphviz-dot-mode) (/git-rebase-todo\' . git-rebase-mode) (\.\(?:md\|markdown\|mkd\|mdown\|mkdn\|mdwn\|mdx\)\' . markdown-mode) (\.mmd\' . mermaid-mode) (/nginx/.+\.conf\' . nginx-mode) (nginx\.conf\' . nginx-mode) (\.tsv\' . tsv-mode) (\.[Cc][Ss][Vv]\' . csv-mode) (\.log\' . auto-revert-tail-mode) (\.elc\' . elisp-byte-code-mode) (\.gpg\(~\|\.~[0-9]+~\)?\' nil epa-file) (\.zst\' nil jka-compr) (\.dz\' nil jka-compr) (\.xz\' nil jka-compr) (\.lzma\' nil jka-compr) (\.lz\' nil jka-compr) (\.g?z\' nil jka-compr) (\.bz2\' nil jka-compr) (\.Z\' nil jka-compr) (\.ya?ml\' . yaml-ts-mode-maybe) (\.vr[hi]?\' . vera-mode) (\.tsx\' . tsx-ts-mode-maybe) (\.ts\' . typescript-ts-mode-maybe) (\.rs\' . rust-ts-mode-maybe) (\(?:\.\(?:rbw?\|ru\|rake\|thor\|axlsx\|jbuilder\|rabl\|gemspec\|podspec\)\|/\(?:Gem\|Rake\|Cap\|Thor\|Puppet\|Berks\|Brew\|Fast\|Vagrant\|Guard\|Pod\)file\)\' . ruby-mode) (\.re?st\' . rst-mode) (/\(?:Pipfile\|\.?flake8\)\' . conf-mode) (\(?:\.\(?:p\(?:th\|y[iw]?\)\)\|/\(?:SCons\(?:\(?:crip\|truc\)t\)\)\)\' . python-mode) (/\.php_cs\(?:\.dist\)?\' . php-ts-mode-maybe) (\.\(?:php\|inc\|stub\)\' . php-ts-mode-maybe) (\.\(?:php[s345]?\|phtml\)\' . php-ts-mode-maybe) (\.m\' . octave-maybe-mode) (\.lua\' . lua-mode) (\.less\' . less-css-mode) (\.[hl]?eex\' . heex-ts-mode-maybe) (/go\.work\' . go-work-ts-mode-maybe) (/go\.mod\' . go-mod-ts-mode-maybe) (\.go\' . go-ts-mode-maybe) (mix\.lock . elixir-ts-mode-maybe) (\.exs\' . elixir-ts-mode-maybe) (\.ex\' . elixir-ts-mode-maybe) (\.elixir\' . elixir-ts-mode-maybe) (\.editorconfig\' . editorconfig-conf-mode) (\(?:\(?:\(?:Contain\|Dock\)erfile\)\(?:\..*\)?\|\.[Dd]ockerfile\)\' . dockerfile-ts-mode-maybe) (\.scss\' . scss-mode) (\.cs\' . csharp-mode) (\(?:CMakeLists\.txt\|\.cmake\)\' . cmake-ts-mode-maybe) (\.awk\' . awk-mode) (\.\(u?lpc\|pike\|pmod\(\.in\)?\)\' . pike-mode) (\.idl\' . idl-mode) (\.java\' . java-mode) (\.m\' . objc-mode) (\.ii\' . c++-mode) (\.i\' . c-mode) (\.lex\' . c-mode) (\.y\(acc\)?\' . c-mode) (\.h\' . c-or-c++-mode) (\.c\' . c-mode) (\.\(CC?\|HH?\)\' . c++-mode) (\.[ch]\(pp\|xx\|\+\+\)\' . c++-mode) (\.\(cc\|hh\)\' . c++-mode) (\.\(bat\|cmd\)\' . bat-mode) (\.[sx]?html?\(\.[a-zA-Z_]+\)?\' . mhtml-mode) (\.svgz?\' . image-mode) (\.svgz?\' . xml-mode) (\.x[bp]m\' . image-mode) (\.x[bp]m\' . c-mode) (\.p[bpgn]m\' . image-mode) (\.tiff?\' . image-mode) (\.gif\' . image-mode) (\.png\' . image-mode) (\.jpe?g\' . image-mode) (\.webp\' . image-mode) (\.te?xt\' . text-mode) (\.[tT]e[xX]\' . tex-mode) (\.ins\' . tex-mode) (\.ltx\' . latex-mode) (\.dtx\' . doctex-mode) (\.org\' . org-mode) (\.dir-locals\(?:-2\)?\.el\' . lisp-data-mode) (\.eld\' . lisp-data-mode) (eww-bookmarks\' . lisp-data-mode) (tramp\' . lisp-data-mode) (/archive-contents\' . lisp-data-mode) (places\' . lisp-data-mode) (\.emacs-places\' . lisp-data-mode) (\.el\' . emacs-lisp-mode) (Project\.ede\' . emacs-lisp-mode) (\(?:\.\(?:scm\|sls\|sld\|stk\|ss\|sch\)\|/\.guile\)\' . scheme-mode) (\.l\' . lisp-mode) (\.li?sp\' . lisp-mode) (\.[fF]\' . fortran-mode) (\.for\' . fortran-mode) (\.p\' . pascal-mode) (\.pas\' . pascal-mode) (\.\(dpr\|DPR\)\' . opascal-mode) (\.\([pP]\([Llm]\|erl\|od\)\|al\)\' . perl-mode) (Imakefile\' . makefile-imake-mode) (Makeppfile\(?:\.mk\)?\' . makefile-makepp-mode) (\.makepp\' . makefile-makepp-mode) (\.mk\' . makefile-gmake-mode) (\.make\' . makefile-gmake-mode) ([Mm]akefile\' . makefile-gmake-mode) (\.am\' . makefile-automake-mode) (\.texinfo\' . texinfo-mode) (\.te?xi\' . texinfo-mode) (\.[sS]\' . asm-mode) (\.asm\' . asm-mode) (\.css\' . css-mode) (\.mixal\' . mixal-mode) (\.gcov\' . compilation-mode) (/[._]?[A-Za-z0-9-]*\(?:gdbinit\(?:\.\(?:ini?\|loader\)\)?\|gdb\.ini\)\' . gdb-script-mode) (-gdb\.gdb . gdb-script-mode) ([cC]hange\.?[lL]og?\' . change-log-mode) ([cC]hange[lL]og[-.][0-9]+\' . change-log-mode) (\$CHANGE_LOG\$\.TXT . change-log-mode) (\.scm\.[0-9]*\' . scheme-mode) (\.[ckz]?sh\'\|\.shar\'\|/\.z?profile\' . sh-mode) (\.bash\' . sh-mode) (/bash-fc\.[0-9A-Za-z]\{6\}\' . sh-mode) (\`/etc/profile\' . sh-mode) (/PKGBUILD\' . sh-mode) (\(/\|\`\)\.\(bash_\(profile\|history\|log\(in\|out\)\)\|z?log\(in\|out\)\)\' . sh-mode) (\(/\|\`\)\.\(shrc\|zshrc\|m?kshrc\|bashrc\|t?cshrc\|esrc\)\' . sh-mode) (\(/\|\`\)\.\([kz]shenv\|xinitrc\|startxrc\|xsession\)\' . sh-mode) (\.m?spec\' . sh-mode) (\.m[mes]\' . nroff-mode) (\.man\' . nroff-mode) (\.sty\' . latex-mode) (\.cl[so]\' . latex-mode) (\.bbl\' . latex-mode) (\.bib\' . bibtex-mode) (\.bst\' . bibtex-style-mode) (\.sql\' . sql-mode) (\(acinclude\|aclocal\|acsite\)\.m4\' . autoconf-mode) (\.m[4c]\' . m4-mode) (\.mf\' . metafont-mode) (\.mp\' . metapost-mode) (\.vhdl?\' . vhdl-mode) (\.article\' . text-mode) (\.letter\' . text-mode) (\.i?tcl\' . tcl-mode) (\.exp\' . tcl-mode) (\.itk\' . tcl-mode) (\.icn\' . icon-mode) (\.sim\' . simula-mode) (\.mss\' . scribe-mode) (\.f9[05]\' . f90-mode) (\.f0[38]\' . f90-mode) (\.srt\' . srecode-template-mode) (\.prolog\' . prolog-mode) (\.tar\' . tar-mode) (\.\(arc\|zip\|lzh\|lha\|zoo\|[jew]ar\|xpi\|rar\|cbr\|7z\|squashfs\|ARC\|ZIP\|LZH\|LHA\|ZOO\|[JEW]AR\|XPI\|RAR\|CBR\|7Z\|SQUASHFS\)\' . archive-mode) (\.oxt\' . archive-mode) (\.\(deb\|[oi]pk\)\' . archive-mode) (\`/tmp/Re . text-mode) (/Message[0-9]*\' . text-mode) (\`/tmp/fol/ . text-mode) (\.oak\' . scheme-mode) (\.sgml?\' . sgml-mode) (\.x[ms]l\' . xml-mode) (\.slnx\' . xml-mode) (\.dbk\' . xml-mode) (\.dtd\' . sgml-mode) (\.ds\(ss\)?l\' . dsssl-mode) (\.js[mx]?\' . javascript-mode) (\.har\' . javascript-mode) (\.json\' . js-json-mode) (\.[ds]?va?h?\' . verilog-mode) (\.by\' . bovine-grammar-mode) (\.wy\' . wisent-grammar-mode) (\.erts\' . erts-mode) ([:/\]\..*\(emacs\|gnus\|viper\)\' . emacs-lisp-mode) (\`\..*emacs\' . emacs-lisp-mode) ([:/]_emacs\' . emacs-lisp-mode) (/crontab\.X*[0-9]+\' . shell-script-mode) (\.ml\' . lisp-mode) (\.ld[si]?\' . ld-script-mode) (ld\.?script\' . ld-script-mode) (\.xs\' . c-mode) (\.x[abdsru]?[cnw]?\' . ld-script-mode) (\.zone\' . dns-mode) (\.soa\' . dns-mode) (\.asd\' . lisp-mode) (\.\(asn\|mib\|smi\)\' . snmp-mode) (\.\(as\|mi\|sm\)2\' . snmpv2-mode) (\.\(diffs?\|patch\|rej\)\' . diff-mode) (\.\(dif\|pat\)\' . diff-mode) (\.[eE]?[pP][sS]\' . ps-mode) (\.\(?:PDF\|EPUB\|CBZ\|FB2\|O?XPS\|DVI\|OD[FGPST]\|DOCX\|XLSX?\|PPTX?\|pdf\|epub\|cbz\|fb2\|o?xps\|djvu\|dvi\|od[fgpst]\|docx\|xlsx?\|pptx?\)\' . doc-view-mode-maybe) (configure\.\(ac\|in\)\' . autoconf-mode) (\.s\(v\|iv\|ieve\)\' . sieve-mode) (BROWSE\' . ebrowse-tree-mode) (\.ebrowse\' . ebrowse-tree-mode) (#\*mail\* . mail-mode) (\.g\' . antlr-mode) (\.g4\' . antlr-v4-mode) (\.mod\' . m2-mode) (\.ses\' . ses-mode) (\.docbook\' . sgml-mode) (\.com\' . dcl-mode) (/config\.\(?:bat\|log\)\' . fundamental-mode) (/\.?\(authinfo\|netrc\)\' . authinfo-mode) (\.\(?:[iI][nN][iI]\|[lL][sS][tT]\|[rR][eE][gG]\|[sS][yY][sS]\)\' . conf-mode) (\.la\' . conf-unix-mode) (\.ppd\' . conf-ppd-mode) (java.+\.conf\' . conf-javaprop-mode) (\.properties\(?:\.[a-zA-Z0-9._-]+\)?\' . conf-javaprop-mode) (\.toml\' . conf-toml-mode) (\.desktop\' . conf-desktop-mode) (npmrc\' . conf-npmrc-mode) (/\.redshift\.conf\' . conf-windows-mode) (\`/etc/\(?:DIR_COLORS\|ethers\|.?fstab\|.*hosts\|lesskey\|login\.?de\(?:fs\|vperm\)\|magic\|mtab\|pam\.d/.*\|permissions\(?:\.d/.+\)?\|protocols\|rpc\|services\)\' . conf-space-mode) (\`/etc/\(?:acpid?/.+\|aliases\(?:\.d/.+\)?\|default/.+\|group-?\|hosts\..+\|inittab\|ksysguarddrc\|opera6rc\|passwd-?\|shadow-?\|sysconfig/.+\)\' . conf-mode) ([cC]hange[lL]og[-.][-0-9a-z]+\' . change-log-mode) (/\.?\(?:gitconfig\|gnokiirc\|hgrc\|kde.*rc\|mime\.types\|wgetrc\)\' . conf-mode) (/\.mailmap\' . conf-unix-mode) (/\.\(?:asound\|enigma\|fetchmail\|gltron\|gtk\|hxplayer\|mairix\|mbsync\|msmtp\|net\|neverball\|nvidia-settings-\|offlineimap\|qt/.+\|realplayer\|reportbug\|rtorrent\.\|screen\|scummvm\|sversion\|sylpheed/.+\|xmp\)rc\' . conf-mode) (/\.\(?:gdbtkinit\|grip\|mpdconf\|notmuch-config\|orbital/.+txt\|rhosts\|tuxracer/options\)\' . conf-mode) (/\.?X\(?:default\|resource\|re\)s\> . conf-xdefaults-mode) (/X11.+app-defaults/\|\.ad\' . conf-xdefaults-mode) (/X11.+locale/.+/Compose\' . conf-colon-mode) (/X11.+locale/compose\.dir\' . conf-javaprop-mode) (\.~?[0-9]+\.[0-9][-.0-9]*~?\' nil t) (\.\(?:orig\|in\|[bB][aA][kK]\)\' nil t) ([/.]c\(?:on\)?f\(?:i?g\)?\(?:\.[a-zA-Z0-9._-]+\)?\' . conf-mode-maybe) (\.[1-9]\' . nroff-mode) (\.avif\' . image-mode) (\.art\' . image-mode) (\.avs\' . image-mode) (\.bmp\' . image-mode) (\.cmyk\' . image-mode) (\.cmyka\' . image-mode) (\.crw\' . image-mode) (\.dcm\' . image-mode) (\.dcr\' . image-mode) (\.dcx\' . image-mode) (\.dng\' . image-mode) (\.dpx\' . image-mode) (\.fax\' . image-mode) (\.heic\' . image-mode) (\.hrz\' . image-mode) (\.icb\' . image-mode) (\.icc\' . image-mode) (\.icm\' . image-mode) (\.ico\' . image-mode) (\.icon\' . image-mode) (\.jbg\' . image-mode) (\.jbig\' . image-mode) (\.jng\' . image-mode) (\.jnx\' . image-mode) (\.miff\' . image-mode) (\.mng\' . image-mode) (\.mvg\' . image-mode) (\.otb\' . image-mode) (\.p7\' . image-mode) (\.pcx\' . image-mode) (\.pdb\' . image-mode) (\.pfa\' . image-mode) (\.pfb\' . image-mode) (\.picon\' . image-mode) (\.pict\' . image-mode) (\.rgb\' . image-mode) (\.rgba\' . image-mode) (\.six\' . image-mode) (\.tga\' . image-mode) (\.wbmp\' . image-mode) (\.wmf\' . image-mode) (\.wpg\' . image-mode) (\.xcf\' . image-mode) (\.xmp\' . image-mode) (\.xwd\' . image-mode) (\.yuv\' . image-mode) (\.tgz\' . tar-mode) (\.tbz2?\' . tar-mode) (\.txz\' . tar-mode) (\.tzst\' . tar-mode) (\.kts?\' . kotlin-mode))
+
+** Antigravity CLI (=agy=) Editor Setting
+
+Set ="editor"= in =~/.gemini/antigravity-cli/settings.json= (or export =$VISUAL=):
+
+#+BEGIN_SRC json :tangle no
+  {
+    "editor": "/home/chrstfer/devel/one-off-sessions/agy-editor-emacs-integration/dist/bin/agy-emacs-editor"
+  }
+#+END_SRC
+
+** Antigravity Lifecycle Hook (=hooks.json=)
+
+Install or remove the =ai-integration-transcript-cache= entry in =~/.gemini/config/hooks.json= (global default) or =.agents/hooks.json= (workspace-local) without clobbering any other user hooks.
+
+#+BEGIN_SRC bash :tangle no
+# Install globally (~/.gemini/config/hooks.json)
+./dist/bin/agy-install-hooks
+
+# Install only in the current workspace (.agents/hooks.json)
+./dist/bin/agy-install-hooks --scope workspace
+
+# Install into an explicit hooks.json path
+./dist/bin/agy-install-hooks --target /path/to/hooks.json
+
+# Uninstall cleanly
+./dist/bin/agy-uninstall-hooks
+./dist/bin/agy-uninstall-hooks --scope workspace
+#+END_SRC
+
+*** Install Hook Script (=dist/bin/agy-install-hooks=)
+
+#+BEGIN_SRC bash :tangle dist/bin/agy-install-hooks :shebang "#!/usr/bin/env bash" :tangle-mode (identity #o755) :comments link :padline yes
+  set -euo pipefail
+
+  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  ENV_PY="uv --project=$HOME/.cache/afw/workspace"
+  HOOK_CMD="${SCRIPT_DIR}/agy-hook-cache"
+  HOOK_NAME="ai-integration-transcript-cache"
+  SCOPE="global"
+  TARGET=""
+
+  while [[ $# -gt 0 ]]; do
+      case "$1" in
+          --scope)
+              SCOPE="${2:?--scope requires global or workspace}"
+              shift 2
+              ;;
+          --target)
+              TARGET="${2:?--target requires a file path}"
+              shift 2
+              ;;
+          -h|--help)
+              echo "Usage: agy-install-hooks [--scope global|workspace] [--target PATH]"
+              exit 0
+              ;;
+          ,*)
+              echo "Unknown option: $1" >&2
+              exit 2
+              ;;
+      esac
+  done
+
+  if [[ -z "$TARGET" ]]; then
+      case "$SCOPE" in
+          global) TARGET="${HOME}/.gemini/config/hooks.json" ;;
+          workspace) TARGET="${PWD}/.agents/hooks.json" ;;
+          ,*)
+              echo "Unsupported --scope: ${SCOPE} (expected global or workspace)" >&2
+              exit 2
+              ;;
+      esac
+  fi
+
+  $ENV_PY scripts/install_hook.py "$TARGET" "$HOOK_NAME" "$HOOK_CMD"
+#+END_SRC
+
+#+begin_src python :tangle scripts/install_hook.py
+  # no shebang because depends on having afw workspace setup and if not we've rather fail faster
+  import json
+  import os
+  import sys
+  from pathlib import Path
+
+  target = Path(sys.argv[1]).expanduser()
+  hook_name = sys.argv[2]
+  hook_cmd = sys.argv[3]
+
+  data: dict[str, object] = {}
+  if target.is_file():
+      raw_lines = [
+          line for line in target.read_text(encoding="utf-8").splitlines()
+          if not line.lstrip().startswith("//")
+      ]
+      raw = "\n".join(raw_lines).strip()
+      if raw:
+          parsed = json.loads(raw)
+          if not isinstance(parsed, dict):
+              raise SystemExit(f"Expected JSON object in {target}")
+          data = parsed
+
+  data[hook_name] = {
+      "SessionStart": [{"type": "command", "command": hook_cmd, "timeout": 5}],
+      "Stop": [{"type": "command", "command": hook_cmd, "timeout": 5}],
+  }
+
+  target.parent.mkdir(parents=True, exist_ok=True)
+  tmp = target.with_suffix(f".{os.getpid()}.tmp")
+  tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+  tmp.replace(target)
+  print(f"Installed hook '{hook_name}' in {target}")
+#+end_src
+
+*** Uninstall Hook Script (=dist/bin/agy-uninstall-hooks=)
+
+#+BEGIN_SRC bash :tangle dist/bin/agy-uninstall-hooks :shebang "#!/usr/bin/env bash" :tangle-mode (identity #o755) :comments link :padline yes
+  set -euo pipefail
+
+  HOOK_NAME="ai-integration-transcript-cache"
+  SCOPE="global"
+  TARGET=""
+
+  while [[ $# -gt 0 ]]; do
+      case "$1" in
+          --scope)
+              SCOPE="${2:?--scope requires global or workspace}"
+              shift 2
+              ;;
+          --target)
+              TARGET="${2:?--target requires a file path}"
+              shift 2
+              ;;
+          -h|--help)
+              echo "Usage: agy-uninstall-hooks [--scope global|workspace] [--target PATH]"
+              exit 0
+              ;;
+          ,*)
+              echo "Unknown option: $1" >&2
+              exit 2
+              ;;
+      esac
+  done
+
+  if [[ -z "$TARGET" ]]; then
+      case "$SCOPE" in
+          global) TARGET="${HOME}/.gemini/config/hooks.json" ;;
+          workspace) TARGET="${PWD}/.agents/hooks.json" ;;
+          ,*)
+              echo "Unsupported --scope: ${SCOPE} (expected global or workspace)" >&2
+              exit 2
+              ;;
+      esac
+  fi
+
+  # TODO: combine the hook installers into one python script, and store it in the plugin.
+  python3 - "$TARGET" "$HOOK_NAME" <<'PY'
+  import json
+  import os
+  import sys
+  from pathlib import Path
+
+  target = Path(sys.argv[1]).expanduser()
+  hook_name = sys.argv[2]
+
+  if not target.is_file():
+      print(f"No hooks file found at {target}; nothing to remove.")
+      raise SystemExit(0)
+
+  raw_lines = [
+      line for line in target.read_text(encoding="utf-8").splitlines()
+      if not line.lstrip().startswith("//")
+  ]
+  raw = "\n".join(raw_lines).strip()
+  if not raw:
+      print(f"Empty hooks file at {target}; nothing to remove.")
+      raise SystemExit(0)
+
+  data = json.loads(raw)
+  if not isinstance(data, dict):
+      raise SystemExit(f"Expected JSON object in {target}")
+
+  if hook_name not in data:
+      print(f"Hook '{hook_name}' not present in {target}.")
+      raise SystemExit(0)
+
+  del data[hook_name]
+  tmp = target.with_suffix(f".{os.getpid()}.tmp")
+  tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+  tmp.replace(target)
+  print(f"Removed hook '{hook_name}' from {target}")
+  PY
+#+END_SRC
+
+
+* Shell Wrapper and Hook Scripts
+:PROPERTIES:
+:CATEGORY: wrappers
+:END:
+** External Editor Wrapper (=bin/agy-emacs-editor=)
+
+Configure =agy= (=~/.gemini/antigravity-cli/settings.json= ="editor"= or =$VISUAL= / =$EDITOR=) to invoke this script.
+The script builds a private temporary =.org= staging file, runs =agent-org-documents= to populate the last assistant reply and draft text, constructs frame parameters via =build_frame_params= (including default =fill-column= 120), passes =+LINE= so point lands inside =* Input=, runs =emacsclient -c -nw=, and deletes the staging file on exit.
+
+#+BEGIN_SRC bash :tangle dist/bin/agy-emacs-editor :shebang "#!/usr/bin/env bash" :tangle-mode (identity #o755) :comments link :padline yes
+set -euo pipefail
+
+if [[ $# -lt 1 ]]; then
+    echo "Usage: agy-emacs-editor <temp-file>" >&2
+    exit 2
+fi
+
+TARGET_FILE="$1"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+SESSION_CWD="$PWD"
+DEFAULT_FILL_COLUMN="${AI_INTEGRATION_FILL_COLUMN:-120}"
+if [[ ! "$DEFAULT_FILL_COLUMN" =~ ^[0-9]+$ ]] || [[ "$DEFAULT_FILL_COLUMN" -le 0 ]]; then
+    DEFAULT_FILL_COLUMN=120
+fi
+
+TERM_COLS=""
+if command -v tput >/dev/null 2>&1; then
+    TERM_COLS="$(tput cols 2>/dev/null || true)"
+fi
+if [[ "$TERM_COLS" =~ ^[0-9]+$ ]] && [[ "$TERM_COLS" -gt 4 ]]; then
+    EFFECTIVE_WIDTH=$(( TERM_COLS - 4 ))
+else
+    EFFECTIVE_WIDTH=100
+fi
+if [[ "$EFFECTIVE_WIDTH" -gt "$DEFAULT_FILL_COLUMN" ]]; then
+    EFFECTIVE_WIDTH="$DEFAULT_FILL_COLUMN"
+fi
+
+run_python() {
+    if [[ -x "$PROJECT_ROOT/.venv/bin/python" ]]; then
+        "$PROJECT_ROOT/.venv/bin/python" -m agent_doc_transforms "$@"
+    elif command -v uv >/dev/null 2>&1; then
+        uv run --project "$PROJECT_ROOT" python -m agent_doc_transforms "$@"
+    else
+        PYTHONPATH="$PROJECT_ROOT/dist/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_doc_transforms "$@"
+    fi
+}
+
+elisp_escape() {
+    local val="$1"
+    val="${val//\\/\\\\}"
+    val="${val//\"/\\\"}"
+    printf '%s' "$val"
+}
+
+# Build an Emacs Lisp frame-parameter alist from typed "type:key=value" specs.
+# Supported types: str (quoted string), raw (verbatim Lisp atom/number/boolean).
+build_frame_params() {
+    local pairs=()
+    local spec type rest key val escaped
+    for spec in "$@"; do
+        type="${spec%%:*}"
+        rest="${spec#*:}"
+        key="${rest%%=*}"
+        val="${rest#*=}"
+        case "$type" in
+            str)
+                escaped="$(elisp_escape "$val")"
+                pairs+=("(${key} . \"${escaped}\")")
+                ;;
+            raw)
+                pairs+=("(${key} . ${val})")
+                ;;
+            *)
+                echo "build_frame_params: unsupported type '$type'" >&2
+                return 2
+                ;;
+        esac
+    done
+    local IFS=' '
+    printf '(%s)' "${pairs[*]}"
+}
+
+detect_session_key() {
+    if [[ -n "${AI_INTEGRATION_SESSION_KEY:-}" ]]; then
+        printf '%s' "$AI_INTEGRATION_SESSION_KEY"
+    elif [[ -n "${TMUX_PANE:-}" ]]; then
+        printf 'tmux:%s' "$TMUX_PANE"
+    elif tty_path="$(tty 2>/dev/null)" && [[ "$tty_path" == /* ]]; then
+        printf 'tty:%s' "$tty_path"
+    fi
+}
+
+SESSION_KEY="$(detect_session_key)"
+
+PREP_ARGS=(
+    prepare-staging
+    --target "$TARGET_FILE"
+    --cwd "$SESSION_CWD"
+    --max-table-width "$EFFECTIVE_WIDTH"
+    --table-format "${AI_INTEGRATION_TABLE_FORMAT:-table.el}"
+    --profile "${AI_INTEGRATION_PROFILE:-auto}"
+    --print-profile-meta
+)
+if [[ -n "$SESSION_KEY" ]]; then
+    PREP_ARGS+=(--session-key "$SESSION_KEY")
+fi
+if [[ -n "${AI_INTEGRATION_TRANSCRIPT:-}" ]]; then
+    PREP_ARGS+=(--transcript "$AI_INTEGRATION_TRANSCRIPT")
+fi
+if [[ -n "${AI_INTEGRATION_CACHE_DIR:-}" ]]; then
+    PREP_ARGS+=(--cache-dir "$AI_INTEGRATION_CACHE_DIR")
+fi
+if [[ -n "${AI_INTEGRATION_BRAIN_DIR:-}" ]]; then
+    PREP_ARGS+=(--brain-dir "$AI_INTEGRATION_BRAIN_DIR")
+fi
+
+OLD_UMASK="$(umask)"
+umask 0077
+META_OUT="$(run_python "${PREP_ARGS[@]}")"
+umask "$OLD_UMASK"
+
+IFS=$'\t' read -r PROFILE OPEN_FILE INPUT_LINE <<<"$META_OUT"
+
+FRAME_ARG_SPECS=(
+    "str:name=agy-editor"
+    "raw:ai-integration-fill-column=${EFFECTIVE_WIDTH}"
+)
+if [[ "$PROFILE" == "artifact-org" || "$PROFILE" == "artifact-md" ]]; then
+    FRAME_ARG_SPECS+=(
+        "str:ai-integration-profile=${PROFILE}"
+        "str:ai-integration-target=${TARGET_FILE}"
+    )
+fi
+FRAME_PARAMS="$(build_frame_params "${FRAME_ARG_SPECS[@]}")"
+
+set +e
+if [[ "$PROFILE" == "passthrough" ]]; then
+    "${EMACSCLIENT:-emacsclient}" -c -nw -F "$FRAME_PARAMS" "$OPEN_FILE"
+    EDITOR_STATUS=$?
+elif [[ "$INPUT_LINE" =~ ^[0-9]+$ ]] && [[ "$INPUT_LINE" -gt 0 ]]; then
+    "${EMACSCLIENT:-emacsclient}" -c -nw -F "$FRAME_PARAMS" "+${INPUT_LINE}" "$OPEN_FILE"
+    EDITOR_STATUS=$?
+else
+    "${EMACSCLIENT:-emacsclient}" -c -nw -F "$FRAME_PARAMS" "$OPEN_FILE"
+    EDITOR_STATUS=$?
+fi
+set -e
+exit "$EDITOR_STATUS"
+#+END_SRC
+
+** Antigravity Lifecycle Hook Cache Updater (=bin/agy-hook-cache=)
+
+Invoke from =agy= =Stop= and =SessionStart= hooks in =hooks.json=.
+Updates the workspace-to-transcript cache and always prints ={}= to =stdout=.
+
+#+BEGIN_SRC bash :tangle dist/bin/agy-hook-cache :shebang "#!/usr/bin/env bash" :tangle-mode (identity #o755) :comments link :padline yes
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+
+run_python() {
+    if [[ -x "$PROJECT_ROOT/.venv/bin/python" ]]; then
+        "$PROJECT_ROOT/.venv/bin/python" -m agent_doc_transforms "$@"
+    elif command -v uv >/dev/null 2>&1; then
+        uv run --project "$PROJECT_ROOT" python -m agent_doc_transforms "$@"
+    else
+        PYTHONPATH="$PROJECT_ROOT/dist/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_doc_transforms "$@"
+    fi
+}
+
+CACHE_ARGS=(cache-hook)
+if [[ -n "${AI_INTEGRATION_CACHE_DIR:-}" ]]; then
+    CACHE_ARGS+=(--cache-dir "$AI_INTEGRATION_CACHE_DIR")
+fi
+if [[ -n "${AI_INTEGRATION_SESSION_KEY:-}" ]]; then
+    CACHE_ARGS+=(--session-key "$AI_INTEGRATION_SESSION_KEY")
+elif [[ -n "${TMUX_PANE:-}" ]]; then
+    CACHE_ARGS+=(--session-key "tmux:${TMUX_PANE}")
+fi
+
+if ! run_python "${CACHE_ARGS[@]}"; then
+    printf '{}\n'
+fi
+#+END_SRC
+
+** StatusLine Cache Helper (=bin/agy-statusline-cache=)
+Pipe the =statusLine= JSON payload into this script to keep the workspace transcript cache fresh on every TUI redraw.
+
+#+BEGIN_SRC bash :tangle dist/bin/agy-statusline-cache :shebang "#!/usr/bin/env bash" :tangle-mode (identity #o755) :comments link :padline yes
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+
+run_python() {
+    if [[ -x "$PROJECT_ROOT/.venv/bin/python" ]]; then
+        "$PROJECT_ROOT/.venv/bin/python" -m agent_doc_transforms "$@"
+    elif command -v uv >/dev/null 2>&1; then
+        uv run --project "$PROJECT_ROOT" python -m agent_doc_transforms "$@"
+    else
+        PYTHONPATH="$PROJECT_ROOT/dist/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_doc_transforms "$@"
+    fi
+}
+
+CACHE_ARGS=(cache-statusline)
+if [[ -n "${AI_INTEGRATION_CACHE_DIR:-}" ]]; then
+    CACHE_ARGS+=(--cache-dir "$AI_INTEGRATION_CACHE_DIR")
+fi
+if [[ -n "${AI_INTEGRATION_SESSION_KEY:-}" ]]; then
+    CACHE_ARGS+=(--session-key "$AI_INTEGRATION_SESSION_KEY")
+elif [[ -n "${TMUX_PANE:-}" ]]; then
+    CACHE_ARGS+=(--session-key "tmux:${TMUX_PANE}")
+fi
+
+run_python "${CACHE_ARGS[@]}" || true
+#+END_SRC
+
+** Turn Org Search Helper (=dist/bin/ai-turn-search=)
+
+Search persisted turn Org files under the AI integration cache directory using =rg= and =jq=.
+Supports filtering by harness, project, and session, and emits =json= or =tsv= records.
+
+#+NAME: ai-turn-search
+#+BEGIN_SRC bash :tangle dist/bin/ai-turn-search :shebang "#!/usr/bin/env bash" :tangle-mode (identity #o755) :comments link :padline yes
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: ai-turn-search --query TEXT [OPTIONS]
+
+Search turn Org files under the AI integration cache directory.
+
+Options:
+  --query TEXT       Search query string (required, non-empty, literal match)
+  --harness NAME     Restrict search to a specific harness (for example: agy)
+  --project NAME     Filter results to a specific project name
+  --session ID       Filter results to a specific session ID
+  --limit N          Maximum number of matching lines to return (positive integer)
+  --format FMT       Output format: json (default) or tsv
+  --cache-dir DIR    Override AI integration cache root directory
+  -h, --help         Show this help message and exit
+EOF
+}
+
+die_usage() {
+    echo "ai-turn-search: $1" >&2
+    exit 2
+}
+
+QUERY=""
+HARNESS=""
+PROJECT=""
+SESSION=""
+LIMIT=""
+FORMAT="json"
+CACHE_DIR=""
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --query)
+            [[ $# -ge 2 ]] || die_usage "--query requires an argument"
+            QUERY="$2"
+            shift 2
+            ;;
+        --query=*)
+            QUERY="${1#--query=}"
+            shift
+            ;;
+        --harness)
+            [[ $# -ge 2 ]] || die_usage "--harness requires an argument"
+            [[ -n "$2" ]] || die_usage "--harness must not be empty"
+            HARNESS="$2"
+            shift 2
+            ;;
+        --harness=*)
+            HARNESS="${1#--harness=}"
+            [[ -n "$HARNESS" ]] || die_usage "--harness must not be empty"
+            shift
+            ;;
+        --project)
+            [[ $# -ge 2 ]] || die_usage "--project requires an argument"
+            [[ -n "$2" ]] || die_usage "--project must not be empty"
+            PROJECT="$2"
+            shift 2
+            ;;
+        --project=*)
+            PROJECT="${1#--project=}"
+            [[ -n "$PROJECT" ]] || die_usage "--project must not be empty"
+            shift
+            ;;
+        --session)
+            [[ $# -ge 2 ]] || die_usage "--session requires an argument"
+            [[ -n "$2" ]] || die_usage "--session must not be empty"
+            SESSION="$2"
+            shift 2
+            ;;
+        --session=*)
+            SESSION="${1#--session=}"
+            [[ -n "$SESSION" ]] || die_usage "--session must not be empty"
+            shift
+            ;;
+        --limit)
+            [[ $# -ge 2 ]] || die_usage "--limit requires an argument"
+            LIMIT="$2"
+            shift 2
+            ;;
+        --limit=*)
+            LIMIT="${1#--limit=}"
+            shift
+            ;;
+        --format)
+            [[ $# -ge 2 ]] || die_usage "--format requires an argument"
+            FORMAT="$2"
+            shift 2
+            ;;
+        --format=*)
+            FORMAT="${1#--format=}"
+            shift
+            ;;
+        --cache-dir)
+            [[ $# -ge 2 ]] || die_usage "--cache-dir requires an argument"
+            [[ -n "$2" ]] || die_usage "--cache-dir must not be empty"
+            CACHE_DIR="$2"
+            shift 2
+            ;;
+        --cache-dir=*)
+            CACHE_DIR="${1#--cache-dir=}"
+            [[ -n "$CACHE_DIR" ]] || die_usage "--cache-dir must not be empty"
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            die_usage "unknown option or unexpected argument: $1"
+            ;;
+    esac
+done
+
+if [[ -z "$QUERY" ]]; then
+    die_usage "--query is required and must be non-empty"
+fi
+
+case "$FORMAT" in
+    json|tsv) ;;
+    *) die_usage "invalid --format '$FORMAT' (expected json or tsv)" ;;
+esac
+
+if [[ -n "$LIMIT" ]]; then
+    if [[ ! "$LIMIT" =~ ^[0-9]+$ ]] || (( 10#$LIMIT < 1 )); then
+        die_usage "invalid --limit '$LIMIT' (expected positive integer)"
+    fi
+    LIMIT=$((10#$LIMIT))
+fi
+
+if [[ -n "$HARNESS" && ( "$HARNESS" == *"/"* || "$HARNESS" == *".."* ) ]]; then
+    die_usage "invalid --harness '$HARNESS'"
+fi
+
+if [[ -n "$SESSION" && ( "$SESSION" == *"/"* || "$SESSION" == *".."* ) ]]; then
+    die_usage "invalid --session '$SESSION'"
+fi
+
+emit_empty() {
+    if [[ "$FORMAT" == "json" ]]; then
+        printf '[]\n'
+    fi
+}
+
+if [[ -n "$CACHE_DIR" ]]; then
+    CACHE_ROOT="$CACHE_DIR"
+else
+    CACHE_ROOT="${AI_INTEGRATION_CACHE_DIR:-${XDG_CACHE_HOME:-${HOME}/.cache}/emacs/ai-integrations}"
+fi
+
+if [[ ! -d "$CACHE_ROOT" ]]; then
+    emit_empty
+    exit 0
+fi
+
+SEARCH_TARGETS=()
+shopt -s nullglob
+if [[ -n "$HARNESS" ]]; then
+    turns_dir="${CACHE_ROOT}/${HARNESS}/turns"
+    if [[ -d "$turns_dir" ]]; then
+        if [[ -n "$SESSION" ]]; then
+            if [[ -d "${turns_dir}/${SESSION}" ]]; then
+                SEARCH_TARGETS+=("${turns_dir}/${SESSION}")
+            else
+                for flat_file in "${turns_dir}"/*.org; do
+                    SEARCH_TARGETS+=("$flat_file")
+                done
+            fi
+        else
+            SEARCH_TARGETS+=("$turns_dir")
+        fi
+    fi
+else
+    for turns_dir in "${CACHE_ROOT}"/*/turns; do
+        [[ -d "$turns_dir" ]] || continue
+        if [[ -n "$SESSION" ]]; then
+            if [[ -d "${turns_dir}/${SESSION}" ]]; then
+                SEARCH_TARGETS+=("${turns_dir}/${SESSION}")
+            else
+                for flat_file in "${turns_dir}"/*.org; do
+                    SEARCH_TARGETS+=("$flat_file")
+                done
+            fi
+        else
+            SEARCH_TARGETS+=("$turns_dir")
+        fi
+    done
+fi
+shopt -u nullglob
+
+if [[ ${#SEARCH_TARGETS[@]} -eq 0 ]]; then
+    emit_empty
+    exit 0
+fi
+
+if ! command -v rg >/dev/null 2>&1; then
+    echo "ai-turn-search: required command 'rg' not found" >&2
+    exit 1
+fi
+if ! command -v jq >/dev/null 2>&1; then
+    echo "ai-turn-search: required command 'jq' not found" >&2
+    exit 1
+fi
+
+set +e
+RG_OUT="$(rg --json --fixed-strings --line-number --no-heading --no-ignore --sort path --glob '*.org' -- "$QUERY" "${SEARCH_TARGETS[@]}")"
+RG_RC=$?
+set -e
+
+if [[ $RG_RC -eq 1 ]]; then
+    emit_empty
+    exit 0
+elif [[ $RG_RC -ne 0 ]]; then
+    exit "$RG_RC"
+fi
+
+emit_meta_records() {
+    local fp line line_count
+    local turn_id session_id prop_turn_id prop_session_id cwd_val prop_project project
+    local fname parent_dir parent_name path_harness rest
+
+    while IFS= read -r -d '' fp; do
+        [[ -f "$fp" ]] || continue
+        line_count=0
+        turn_id=""
+        session_id=""
+        prop_turn_id=""
+        prop_session_id=""
+        cwd_val=""
+        prop_project=""
+
+        while IFS= read -r line || [[ -n "$line" ]]; do
+            line_count=$((line_count + 1))
+            line="${line%$'\r'}"
+            if [[ "$line" == "#+AI_INTEGRATION_TURN_ID:"* ]]; then
+                turn_id="${line#\#+AI_INTEGRATION_TURN_ID:}"
+                turn_id="${turn_id#"${turn_id%%[![:space:]]*}"}"
+                turn_id="${turn_id%"${turn_id##*[![:space:]]}"}"
+            elif [[ "$line" == "#+AI_INTEGRATION_SESSION_ID:"* ]]; then
+                session_id="${line#\#+AI_INTEGRATION_SESSION_ID:}"
+                session_id="${session_id#"${session_id%%[![:space:]]*}"}"
+                session_id="${session_id%"${session_id##*[![:space:]]}"}"
+            elif [[ "$line" == "#+AI_INTEGRATION_CWD:"* ]]; then
+                cwd_val="${line#\#+AI_INTEGRATION_CWD:}"
+                cwd_val="${cwd_val#"${cwd_val%%[![:space:]]*}"}"
+                cwd_val="${cwd_val%"${cwd_val##*[![:space:]]}"}"
+            elif [[ "$line" == ":TURN_ID:"* ]]; then
+                prop_turn_id="${line#:TURN_ID:}"
+                prop_turn_id="${prop_turn_id#"${prop_turn_id%%[![:space:]]*}"}"
+                prop_turn_id="${prop_turn_id%"${prop_turn_id##*[![:space:]]}"}"
+            elif [[ "$line" == ":SESSION_ID:"* ]]; then
+                prop_session_id="${line#:SESSION_ID:}"
+                prop_session_id="${prop_session_id#"${prop_session_id%%[![:space:]]*}"}"
+                prop_session_id="${prop_session_id%"${prop_session_id##*[![:space:]]}"}"
+            elif [[ "$line" == ":PROJECT:"* ]]; then
+                prop_project="${line#:PROJECT:}"
+                prop_project="${prop_project#"${prop_project%%[![:space:]]*}"}"
+                prop_project="${prop_project%"${prop_project##*[![:space:]]}"}"
+            fi
+            if [[ $line_count -ge 60 ]]; then
+                break
+            fi
+        done < "$fp"
+
+        turn_id="${turn_id:-$prop_turn_id}"
+        session_id="${session_id:-$prop_session_id}"
+
+        project=""
+        if [[ -n "$cwd_val" ]]; then
+            while [[ "$cwd_val" != "/" && "$cwd_val" == */ ]]; do
+                cwd_val="${cwd_val%/}"
+            done
+            if [[ "$cwd_val" == "/" ]]; then
+                project="workspace"
+            else
+                project="${cwd_val##*/}"
+            fi
+        elif [[ -n "$prop_project" ]]; then
+            project="$prop_project"
+        fi
+
+        fname="${fp##*/}"
+        parent_dir="${fp%/*}"
+        parent_name="${parent_dir##*/}"
+
+        path_harness=""
+        if [[ "$fp" =~ ^.*/([^/]+)/turns(/|$) ]]; then
+            path_harness="${BASH_REMATCH[1]}"
+        fi
+
+        if [[ -z "$session_id" ]]; then
+            if [[ -n "$parent_name" && "$parent_name" != "turns" ]]; then
+                session_id="$parent_name"
+            else
+                session_id="standalone"
+            fi
+        fi
+
+        if [[ -z "$turn_id" ]]; then
+            if [[ "$fname" =~ ([0-9]{8}-[0-9]{6}-[0-9a-f]{6}) ]]; then
+                turn_id="${BASH_REMATCH[1]}"
+            else
+                turn_id="${fname%.org}"
+            fi
+        fi
+
+        if [[ -z "$project" ]]; then
+            if [[ -n "$path_harness" && "$fname" == "ai-integration-${path_harness}-"* ]]; then
+                rest="${fname#ai-integration-${path_harness}-}"
+                if [[ "$rest" =~ ^(.+)-[0-9]{8}-[0-9]{6}-[0-9a-f]{6}(-[0-9]+)?\.org$ ]]; then
+                    project="${BASH_REMATCH[1]}"
+                fi
+            elif [[ "$fname" =~ ^ai-integration-[^-]+-(.+)-[0-9]{8}-[0-9]{6}-[0-9a-f]{6}(-[0-9]+)?\.org$ ]]; then
+                project="${BASH_REMATCH[1]}"
+            fi
+        fi
+
+        if [[ -n "$PROJECT" && "$project" != "$PROJECT" ]]; then
+            continue
+        fi
+        if [[ -n "$SESSION" && "$session_id" != "$SESSION" ]]; then
+            continue
+        fi
+
+        printf '%s\0%s\0%s\0' "$fp" "$turn_id" "$session_id"
+    done < <(printf '%s\n' "$RG_OUT" | jq -rj 'select(.type == "match") | .data.path.text, "\u0000"' | sort -zu)
+}
+
+META_JSON="$(
+    emit_meta_records | jq -Rs '
+        split("\u0000")
+        | . as $arr
+        | reduce range(0; ($arr | length) - 2; 3) as $i ({};
+            .[$arr[$i]] = {turn_id: $arr[$i + 1], session_id: $arr[$i + 2]}
+          )
+    '
+)"
+
+if [[ "$META_JSON" == "{}" ]]; then
+    emit_empty
+    exit 0
+fi
+
+if [[ "$FORMAT" == "json" ]]; then
+    printf '%s\n' "$RG_OUT" | jq -n \
+        --slurpfile meta <(printf '%s\n' "$META_JSON") \
+        --argjson limit "${LIMIT:-null}" \
+        '
+        ($meta[0]) as $m
+        | [
+            inputs
+            | select(.type == "match")
+            | .data.path.text as $fp
+            | select($m[$fp] != null)
+            | {
+                turn_id: $m[$fp].turn_id,
+                session_id: $m[$fp].session_id,
+                file_path: $fp,
+                line: .data.line_number,
+                snippet: ((.data.lines.text // "") | sub("[\\r\\n]+$"; ""))
+              }
+          ]
+        | if $limit != null then .[:$limit] else . end
+        '
+else
+    printf '%s\n' "$RG_OUT" | jq -nr \
+        --slurpfile meta <(printf '%s\n' "$META_JSON") \
+        --argjson limit "${LIMIT:-null}" \
+        '
+        ($meta[0]) as $m
+        | [
+            inputs
+            | select(.type == "match")
+            | .data.path.text as $fp
+            | select($m[$fp] != null)
+            | {
+                turn_id: $m[$fp].turn_id,
+                session_id: $m[$fp].session_id,
+                file_path: $fp,
+                line: .data.line_number,
+                snippet: ((.data.lines.text // "") | sub("[\\r\\n]+$"; ""))
+              }
+          ]
+        | (if $limit != null then .[:$limit] else . end)
+        | .[]
+        | [
+            (.turn_id | gsub("[\\t\\r\\n]+"; " ")),
+            (.session_id | gsub("[\\t\\r\\n]+"; " ")),
+            (.file_path | gsub("[\\t\\r\\n]+"; " ")),
+            (.line | tostring),
+            (.snippet | gsub("[\\t\\r\\n]+"; " "))
+          ]
+        | join("\t")
+        '
+fi
+#+END_SRC
+
+* Appendices 
+** Appendix: Late-2026 Best Practices Followed
+:PROPERTIES:
+:CATEGORY: standards
+:END:
+*** Emacs Lisp and Emacs 31 Standards
+- *Lexical binding on line 1*: Every tangled =.el= file places =-*- lexical-binding: t; -*-= on line 1 (via =:comments no= on the cookie block) to pass strict byte-compilation.
+- *Modern keymaps (=defvar-keymap=)*: Uses Emacs 29+ declarative =defvar-keymap= with command remapping (=<remap> <server-edit>=) rather than manual =make-sparse-keymap= and =define-key= boilerplate.
+- *Strict namespace discipline*: Every public symbol uses its package prefix (=ai-integration-=, =frame-param-handlers-=, =my-utilities-=); internal helpers use double dashes (=--=).
+- *Detailed docstrings and =defcustom= types*: Every public function and customizable variable documents its contract, defaults, arguments, and return value with accurate Customize =:type= specs.
+- *Built-in =use-package=*: Setup snippets target built-in Emacs =use-package= with =:mode=, =:custom=, and =:after= to keep startup lazy and declarative.
+- *Zero global hook pollution*: Derived major mode (=define-derived-mode ... org-mode=) paired with a tight =auto-mode-alist= pattern replaces global =org-mode-hook= and =server-visit-hook= listeners.
+- *Buffer-local state isolation*: Target file, working directory, and =fill-column= stay strictly buffer-local so unrelated buffers in the same TTY frame never leak project directories or mode state.
+- *Warning-free byte-compilation*: All tangled Emacs Lisp passes =byte-compile-error-on-warn t= and ERT regression tests in batch mode.
+
+*** Org-Mode Package Standards
+- *Org 9.7+ folding API*: Uses =org-fold-hide-drawer-all=, =org-fold-hide-subtree=, =org-fold-show-entry=, and =org-fold-show-subtree= instead of deprecated outline/org visibility shims.
+- *Per-file startup directives*: Staging files declare =#+STARTUP: show2levels hidedrawers= so initial visibility does not depend on the user's global =org-startup-folded= value.
+- *Source-block-aware heading scans*: Every heading lookup and heading-level rewrite skips lines inside =#+begin_src= / =#+begin_example= / =#+begin_verbatim= blocks.
+- *Respect for =C-c C-c=*: Minor mode bindings mirror =org-capture-mode= (=C-c C-k= abort) and avoid shadowing =org-ctrl-c-ctrl-c=.
+
+*** Literate Org-Mode Notebook Standards
+- *Round-trip detangling (=:comments link=)*: Every functional code block uses =:comments link= and =:padline yes= so edits made in tangled files propagate back via =org-babel-detangle=.
+- *Modular multi-target tangling*: General utilities (=my-utilities.el=) and the reusable frame dispatcher (=frame-param-handlers.el=) tangle to independent files with clean =provide= boundaries.
+- *Executable permissions via Org header args*: Shell scripts declare =:shebang= and =:tangle-mode (identity #o755)= declaratively rather than relying on manual =chmod= steps.
+- *Automated tangle and detangle testing*: The ERT suite verifies both tangling and =org-babel-detangle= round-trips programmatically.
+
+** Appendix: Emacs Tips and Ideas to Explore Later
+:PROPERTIES:
+:CATEGORY: emacs-tips
+:END:
+A running list of built-in Emacs 31 features and config patterns worth exploring together in a dedicated Emacs config session:
+
+- *=ibuffer=* (=C-x C-b= remap): Filter, group by project/VC root (=ibuffer-vc= / =ibuffer-project=), mark, save, and batch-kill buffers instead of vanilla =list-buffers=.
+- *=visual-wrap-prefix-mode=* (built-in Emacs 30+): Indents wrapped continuation lines cleanly under Org list bullets and prose prefixes alongside =visual-line-mode=.
+- *=defvar-keymap=* and =<remap>=: Remapping commands (=<remap> <save-buffer>=, =<remap> <server-edit>=) adapts automatically to whatever keys you bind globally instead of hardcoding chords.
+- *=server-buffer-done= vs =server-edit=*: Understanding how Emacs server tracks client buffers vs frames, avoiding GUI frame-stealing when closing TTY =emacsclient= sessions.
+- *Derived major modes vs global hooks*: Using =define-derived-mode= + =auto-mode-alist= for scoped behavior without running hooks on unrelated files, and bridging third-party packages like =kirigami-fold-list= that match literal mode lists instead of =derived-mode-p=.
+- *=org-startup-folded= vs =org-hide-drawer-startup=*: Why ='showeverything= silently disables drawer folding and =:VISIBILITY:= properties globally.
+- *=setopt=* and built-in =use-package= (=:custom=, =:mode=, =:bind=): Triggering custom setters cleanly and keeping startup lazy.
+- *=repeat-mode=* (built-in): Chaining repeated navigation commands (such as stepping through =* Last Agent Message= subheadings) with a single final keystroke.
+- *=ediff= / =smerge= / =diff-hl= / =project.el=*: Built-in project switching and diff workflows that pair with =default-directory= scoping.

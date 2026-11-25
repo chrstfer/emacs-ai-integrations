@@ -56,6 +56,32 @@ def is_visible_assistant_entry(entry: Mapping[str, object]) -> bool:
     )
 
 
+def is_user_conversation_transcript(lines: Iterable[str]) -> bool:
+    """Return True if transcript head has a user entry before any system bootstrap."""
+    line_iter = lines.splitlines() if isinstance(lines, str) else lines
+    inspected = 0
+    for raw_line in line_iter:
+        stripped = raw_line.strip()
+        if not stripped:
+            continue
+        try:
+            raw_obj = json.loads(stripped)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(raw_obj, dict):
+            continue
+        inspected += 1
+        source = raw_obj.get("source")
+        entry_type = raw_obj.get("type")
+        if source in {"SYSTEM", "SYSTEM_SDK"} or entry_type == "SYSTEM_MESSAGE":
+            return False
+        if source in {"USER", "USER_EXPLICIT"} or entry_type == "USER_INPUT":
+            return True
+        if inspected >= 5:
+            break
+    return False
+
+
 def extract_tool_call_paths(
     entry: Mapping[str, object],
     *,
@@ -379,6 +405,7 @@ __all__ = [
     "extract_last_assistant_message_from_lines",
     "extract_tool_call_paths",
     "is_pure_subpath",
+    "is_user_conversation_transcript",
     "is_visible_assistant_entry",
     "parse_transcript",
     "parse_transcript_lines",

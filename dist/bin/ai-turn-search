@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# [[file:../../ai-integration.org::ai-turn-search][ai-turn-search]]
+# [[file:../../agy-integration-setup.org::ai-turn-search][ai-turn-search]]
 set -euo pipefail
 
 usage() {

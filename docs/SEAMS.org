@@ -34,7 +34,7 @@ Use this document to check **Interface** contracts, **Dependency Categories**, *
 | S5 | Layout Width Seam | =dist/bin/agy-emacs-editor= / =--max-table-width= | External | In-process / Local | TTY wrapper + standalone CLI + tests |
 | S6 | Harness Transcript Adapter Seam | =harnesses/protocol.py= / =ai-integration-agy.el= | External | Local-substitutable | 1 prod (`agy`) + test fake (keep minimal) |
 | S7 | Storage and Turn Staging Module | =dist/src/agent_doc_transforms/storage/= | Internal only | Local-substitutable | Deep module tested via `tmp_path` and `:memory:` |
-| S8 | Literate Tangle and Detangle Seam | =ai-integration.org=, =agent-doc-transforms.org= | Build | Local-substitutable | 2 notebooks -> Elisp/Bash + Python |
+| S8 | Literate Tangle and Detangle Seam | =ai-integration.org=, =agy-integration-setup.org=, =agent-doc-transforms.org= | Build | Local-substitutable | 3 notebooks -> Elisp + Setup/Bash + Python |
 | S9 | Inference Provider Seam (=on-hold=) | =ai/protocols.py=, =ai-integration-inference-provider.el= | External | True external | Deferred CLI/cloud providers + fake |
 
 * Detailed Seam Specifications
@@ -143,19 +143,19 @@ Use this document to check **Interface** contracts, **Dependency Categories**, *
 - *Adapters* :: Zero external ports per Category-2 deepening discipline. Submodules (=paths.py=, =cache.py=, =db.py=, =turn_files.py=) remain **Internal Seams**.
 - *Test Surface* :: Direct tests across the =storage/= **Interface** using pytest =tmp_path= directories and temp WAL SQLite files.
 
-** S8: Literate Tangle and Detangle Seam (=ai-integration.org=, =agent-doc-transforms.org=)
+** S8: Literate Tangle and Detangle Seam (=ai-integration.org=, =agy-integration-setup.org=, =agent-doc-transforms.org=)
 :PROPERTIES:
 :SEAM_ID: S8
 :LOCATION: ai-integration.org
 :SCOPE: build
 :DEP_CATEGORY: Local-substitutable
-:ADAPTER_COUNT: 2
+:ADAPTER_COUNT: 3
 :STATUS: active
 :END:
 
 - *Interface* :: Org Babel tangle (=umask 0022=) and =org-babel-detangle= contract: =:comments no= on line-1 cookies and shebangs, unique =#+NAME:= plus =:comments link= on functional blocks, zero raw literal double-bracket links in Python sources.
 - *Hidden Implementation* :: Subtree organization, header-arg inheritance, and executable permissions (=0755=) on =dist/bin/*=.
-- *Adapters* :: Two notebooks (=ai-integration.org= for Elisp/Bash and =agent-doc-transforms.org= for Python).
+- *Adapters* :: Three notebooks (=ai-integration.org= for Elisp, =agy-integration-setup.org= for hooks, shell scripts, and appendices, and =agent-doc-transforms.org= for Python).
 - *Test Surface* :: Temp-copy tangle and =org-babel-detangle= round-trip ERT checks plus Python source literal checks.
 
 ** S9: Inference Provider Seam (=on-hold=, =ADR-0006=)

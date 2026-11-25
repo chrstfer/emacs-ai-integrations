@@ -181,24 +181,36 @@ def test_brain_dir_fallback_matches_cwd(tmp_path: Path) -> None:
         t_a,
         [
             {
+                "step_index": 0,
+                "source": "USER_EXPLICIT",
+                "type": "USER_INPUT",
+                "content": "hi",
+            },
+            {
                 "source": "MODEL",
                 "type": "PLANNER_RESPONSE",
                 "tool_calls": [
                     {"name": "read_file", "args": {"Path": str(ws_a / "README.org")}}
                 ],
-            }
+            },
         ],
     )
     _write_jsonl(
         t_b,
         [
             {
+                "step_index": 0,
+                "source": "USER_EXPLICIT",
+                "type": "USER_INPUT",
+                "content": "hi",
+            },
+            {
                 "source": "MODEL",
                 "type": "PLANNER_RESPONSE",
                 "tool_calls": [
                     {"name": "read_file", "args": {"Path": str(ws_b / "README.org")}}
                 ],
-            }
+            },
         ],
     )
 
@@ -232,17 +244,29 @@ def test_isolation_prevents_cross_session_leaks(tmp_path: Path) -> None:
         t_b,
         [
             {
+                "step_index": 0,
+                "source": "USER_EXPLICIT",
+                "type": "USER_INPUT",
+                "content": "hi",
+            },
+            {
                 "source": "MODEL",
                 "type": "PLANNER_RESPONSE",
                 "tool_calls": [
                     {"name": "read_file", "args": {"Path": str(ws_b / "app.py")}}
                 ],
-            }
+            },
         ],
     )
     _write_jsonl(
         t_a,
         [
+            {
+                "step_index": 0,
+                "source": "USER_EXPLICIT",
+                "type": "USER_INPUT",
+                "content": "hi",
+            },
             {
                 "source": "MODEL",
                 "type": "PLANNER_RESPONSE",
@@ -402,3 +426,120 @@ def test_direct_env_conversation_id_takes_priority(
         ws, cache_dir=tmp_path / "empty-cache", brain_dir=None
     )
     assert resolved == (t_env, conv_id)
+
+
+def test_subagent_transcript_skipped_in_favor_of_user_conversation(
+    tmp_path: Path,
+) -> None:
+    ws = tmp_path / "proj"
+    (ws / ".git").mkdir(parents=True)
+    brain_dir = tmp_path / "brain"
+
+    t_user = (
+        brain_dir / "conv-user" / ".system_generated" / "logs" / "transcript_full.jsonl"
+    )
+    t_subagent = (
+        brain_dir
+        / "conv-subagent"
+        / ".system_generated"
+        / "logs"
+        / "transcript_full.jsonl"
+    )
+    _write_jsonl(
+        t_user,
+        [
+            {
+                "step_index": 0,
+                "source": "USER_EXPLICIT",
+                "type": "USER_INPUT",
+                "content": "fix bug",
+            },
+            {
+                "step_index": 1,
+                "source": "MODEL",
+                "type": "PLANNER_RESPONSE",
+                "tool_calls": [
+                    {"name": "read_file", "args": {"Path": str(ws / "app.py")}}
+                ],
+            },
+        ],
+    )
+    _write_jsonl(
+        t_subagent,
+        [
+            {
+                "step_index": 0,
+                "source": "SYSTEM_SDK",
+                "type": "SYSTEM_MESSAGE",
+                "content": "subagent bootstrap",
+            },
+            {
+                "step_index": 1,
+                "source": "MODEL",
+                "type": "PLANNER_RESPONSE",
+                "tool_calls": [
+                    {"name": "read_file", "args": {"Path": str(ws / "app.py")}}
+                ],
+            },
+        ],
+    )
+
+    os.utime(t_user, (1000, 1000))
+    os.utime(t_subagent, (2000, 2000))
+
+    adapter = AgyHarnessAdapter()
+    resolved = adapter.resolve_session(
+        ws, cache_dir=tmp_path / "empty-cache", brain_dir=brain_dir
+    )
+    assert resolved == (t_user, "conv-user")
+
+
+def test_nested_git_reference_clone_resolves_for_project_root_not_bare_parent(
+    tmp_path: Path,
+) -> None:
+    bare_parent = tmp_path / "devel"
+    ws = bare_parent / "main-repo"
+    subrepo = ws / "references" / "subrepo"
+    (ws / ".afw_project").mkdir(parents=True)
+    (subrepo / ".git").mkdir(parents=True)
+
+    brain_dir = tmp_path / "brain"
+    t_conv = (
+        brain_dir / "conv-sub" / ".system_generated" / "logs" / "transcript_full.jsonl"
+    )
+    _write_jsonl(
+        t_conv,
+        [
+            {
+                "step_index": 0,
+                "source": "USER_EXPLICIT",
+                "type": "USER_INPUT",
+                "content": "inspect reference clone",
+            },
+            {
+                "step_index": 1,
+                "source": "MODEL",
+                "type": "PLANNER_RESPONSE",
+                "tool_calls": [
+                    {
+                        "name": "read_file",
+                        "args": {"Path": str(subrepo / "README.md")},
+                    }
+                ],
+            },
+        ],
+    )
+
+    adapter = AgyHarnessAdapter()
+    # Pass 2 resolves because ws has a project marker (.afw_project).
+    assert adapter.resolve_session(
+        ws, cache_dir=tmp_path / "empty-cache", brain_dir=brain_dir
+    ) == (t_conv, "conv-sub")
+
+    # Bare parent directory without project markers must NOT steal child repo's session.
+    assert (
+        adapter.resolve_session(
+            bare_parent, cache_dir=tmp_path / "empty-cache", brain_dir=brain_dir
+        )
+        is None
+    )

@@ -1,0 +1,19 @@
+#+TITLE: Issue 12: Full Minor-Mode Interface for agent_doc_transforms in Emacs
+
+* Build =ai-integration-doc-transforms-mode= Interactive Interface (=on-hold=)
+:PROPERTIES:
+:ID: elisp-mod-12
+:FEATURE_SLUG: emacs-package-submodules
+:TYPE: task
+:STATUS: on-hold
+:BLOCKED_BY: #06, agent-doc-transforms#12
+:ADR: [[file:../../../../docs/adr/0009-deep-module-vocabulary-and-seam-discipline.org][ADR-0009]]
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-transforms.el, tests/test_ai_integration_transforms.el
+:END:
+
+Expand the =ai-integration-doc-transforms-mode= stub in =dist/lisp/ai-integration/ai-integration-transforms.el= (created alongside =ai-integration-gfm-to-org=) into a full interactive minor-mode interface over =agent_doc_transforms= pipelines.
+
+** Deliverables
+- Expose interactive commands under =C-c C-t= for table format toggling (=org= vs =table.el=), heading-shift controls, profile preview (=chat-turn=, =artifact-org=, =artifact-md=), and middleware stage selection.
+- Integrate a =transient= dispatch menu built on =ai-integration-ui.el= for buffer and region transforms.
+- Verify =byte-compile-error-on-warn t= and ERT round-trips.

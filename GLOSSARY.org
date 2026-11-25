@@ -46,7 +46,7 @@
 - *Canonical IR* :: Pure immutable AST **Module** (=dist/src/agent_doc_transforms/ir/=) decoupling format parsing from emission.
 - *Vertical Format Slice* :: Self-contained format **Module** under =dist/src/agent_doc_transforms/formats/{org,gfm,user_input,agy_transcript}/= importing only =ir/= and itself.
 - *Imperative Shell* :: Stateful I/O **Modules** (=storage/=, =harnesses/=, =ai/=, =pipelines.py=, =cli.py=) isolating disk, SQLite, and process calls from pure =ir/= and =formats/*=.
-- *Literate Org Notebook* :: Authoritative =.org= file (=ai-integration.org= or =agent-doc-transforms.org=) tangling to =dist/= with =:comments link= and syncing back via =org-babel-detangle=.
+- *Literate Org Notebook* :: Authoritative =.org= file (=ai-integration.org=, =agy-integration-setup.org=, or =agent-doc-transforms.org=) tangling to =dist/= with =:comments link= and syncing back via =org-babel-detangle=.
 - *=ai-integration=* :: Modular GNU Emacs 31 Lisp package suite under =dist/lisp/ai-integration/= and facade =dist/lisp/ai-integration.el=.
 - *=agent-doc-transforms=* :: Parallel vertical-slice Canonical-IR Python 3.14 package (=dist/src/agent_doc_transforms/=) replacing =agent-org-documents= at parity cutover.
 - *=agent-org-documents=* :: Live zero-dependency Python 3.14 package (=dist/src/agent_org_documents/=) handling staging, transcript resolution, and Markdown-to-Org transforms until cutover.

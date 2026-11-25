@@ -12,7 +12,7 @@
 This workspace develops the =ai-integration= Emacs package suite (=dist/lisp/ai-integration.el=, =dist/lisp/ai-integration/*.el=, =dist/lisp/frame-param-handlers.el=, =dist/lisp/my-utilities.el=), its shell wrappers and search/hook scripts (=dist/bin/=), the live Python 3.14 package =agent-org-documents= (=dist/src/agent_org_documents/=), and the parallel Canonical-IR rewrite =agent-doc-transforms= (=dist/src/agent_doc_transforms/=).
 Canonical architecture vocabulary, entities, lifecycles, and persistence authority rules live in [[file:PROJECT_ONTOLOGY.org][PROJECT_ONTOLOGY.org]].
 Canonical seams, dependency categories, and test surfaces live in [[file:docs/SEAMS.org][docs/SEAMS.org]].
-Both the Emacs suite and the Python packages are maintained in literate Org-mode notebooks (=ai-integration.org= and =agent-doc-transforms.org=) that tangle into =dist/= and support =org-babel-detangle=.
+Both the Emacs suite and the Python packages are maintained in three literate Org-mode notebooks (=ai-integration.org= for Emacs Lisp, =agy-integration-setup.org= for setup, hooks, shell scripts, and appendices, and =agent-doc-transforms.org= for Python) that tangle into =dist/= and support =org-babel-detangle=.
 The workspace runs a Git repository on branch =main= (with worktree =emacs-ai-integrations-kit= untouched at =3bc2379=).
 Host PATH =afw= is broken, so read-only graph checks run via =/home/chrstfer/devel/agent-tools/afw-toolkit/afw-plugin/.venv/bin/afw= while ticket edits use native Org files.
 

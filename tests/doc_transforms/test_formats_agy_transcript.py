@@ -25,6 +25,7 @@ from agent_doc_transforms.formats.agy_transcript import (
     extract_last_assistant_message_from_lines,
     extract_tool_call_paths,
     is_pure_subpath,
+    is_user_conversation_transcript,
     is_visible_assistant_entry,
     parse_transcript,
     parse_transcript_lines,
@@ -590,3 +591,65 @@ def test_schema_dataclasses_are_frozen_and_slotted() -> None:
         assert not hasattr(instance, "__dict__")
         with pytest.raises(AttributeError):
             object.__setattr__(instance, "unexpected_attr", 123)
+
+
+def test_is_user_conversation_transcript() -> None:
+    assert is_user_conversation_transcript(
+        [
+            json.dumps(
+                {
+                    "step_index": 0,
+                    "source": "USER_EXPLICIT",
+                    "type": "USER_INPUT",
+                    "content": "hello",
+                }
+            ),
+            json.dumps(
+                {"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE"}
+            ),
+        ]
+    )
+    assert is_user_conversation_transcript([json.dumps({"source": "USER"})])
+    assert is_user_conversation_transcript([json.dumps({"type": "USER_INPUT"})])
+
+    # Blank, malformed, and non-dict lines before user input are skipped.
+    assert is_user_conversation_transcript(
+        [
+            "",
+            "{bad-json",
+            "[]",
+            json.dumps({"source": "USER_EXPLICIT", "type": "USER_INPUT"}),
+        ]
+    )
+
+    # Subagent transcripts starting with SYSTEM/SYSTEM_SDK/SYSTEM_MESSAGE return False.
+    assert not is_user_conversation_transcript(
+        [
+            json.dumps(
+                {
+                    "step_index": 0,
+                    "source": "SYSTEM_SDK",
+                    "type": "SYSTEM_MESSAGE",
+                    "content": "subagent prompt",
+                }
+            ),
+            json.dumps({"step_index": 1, "source": "USER_EXPLICIT"}),
+        ]
+    )
+    assert not is_user_conversation_transcript([json.dumps({"source": "SYSTEM"})])
+    assert not is_user_conversation_transcript(
+        [json.dumps({"type": "SYSTEM_MESSAGE"})]
+    )
+
+    # Empty, non-dict, or >5 non-user dict lines return False.
+    assert not is_user_conversation_transcript([])
+    assert not is_user_conversation_transcript(["", "123", "{bad"])
+    assert not is_user_conversation_transcript(
+        [json.dumps({"source": "MODEL", "type": "PLANNER_RESPONSE"})]
+    )
+    assert not is_user_conversation_transcript(
+        [
+            *[json.dumps({"source": "MODEL", "step_index": idx}) for idx in range(5)],
+            json.dumps({"source": "USER_EXPLICIT", "type": "USER_INPUT"}),
+        ]
+    )
