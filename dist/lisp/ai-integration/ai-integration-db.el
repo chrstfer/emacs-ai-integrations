@@ -10,7 +10,7 @@
 
 ;; Provides the native GNU Emacs 31 `sqlite' metadata and lineage index
 ;; for `ai-integration' turn files, sharing the authoritative v1 DDL in
-;; `docs/schema/turns.sql' with the Python `agent_org_documents' package.
+;; `docs/schema/turns.sql' with the Python `agent_doc_transforms' package.
 ;; Both runtimes open `<cache-root>/turns.sqlite3' in WAL mode with
 ;; `foreign_keys = ON', `busy_timeout = 3000', and explicit `BEGIN IMMEDIATE'
 ;; write transactions with transient lock retries.
@@ -508,7 +508,7 @@ Supports optional HARNESS, PROJECT, PARENT-SESSION-ID, and LIMIT filters."
 
 (defun ai-integration-db-latest-committed-turn (db session-id)
   "Return the latest committed turn plist for SESSION-ID in DB, or nil.
-Matches `agent_org_documents.staging.next_turn_lineage' ordering."
+Matches `agent_doc_transforms.storage.db.next_turn_lineage' ordering."
   (ai-integration-db--require-non-empty session-id "session-id")
   (car (ai-integration-db--select-plists
         db

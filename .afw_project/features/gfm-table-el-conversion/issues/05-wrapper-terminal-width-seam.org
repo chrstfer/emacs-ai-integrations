@@ -5,7 +5,7 @@
 :ID: gfm-tbl-05
 :FEATURE_SLUG: gfm-table-el-conversion
 :TYPE: task
-:STATUS: open
+:STATUS: done
 :BLOCKED_BY: #03
 :WRITABLE_PATHS: ai-integration.org, dist/bin/agy-emacs-editor, tests/test_ai_integration.el
 :END:

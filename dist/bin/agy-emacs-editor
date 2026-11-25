@@ -12,14 +12,30 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 SESSION_CWD="$PWD"
 DEFAULT_FILL_COLUMN="${AI_INTEGRATION_FILL_COLUMN:-120}"
+if [[ ! "$DEFAULT_FILL_COLUMN" =~ ^[0-9]+$ ]] || [[ "$DEFAULT_FILL_COLUMN" -le 0 ]]; then
+    DEFAULT_FILL_COLUMN=120
+fi
+
+TERM_COLS=""
+if command -v tput >/dev/null 2>&1; then
+    TERM_COLS="$(tput cols 2>/dev/null || true)"
+fi
+if [[ "$TERM_COLS" =~ ^[0-9]+$ ]] && [[ "$TERM_COLS" -gt 4 ]]; then
+    EFFECTIVE_WIDTH=$(( TERM_COLS - 4 ))
+else
+    EFFECTIVE_WIDTH=100
+fi
+if [[ "$EFFECTIVE_WIDTH" -gt "$DEFAULT_FILL_COLUMN" ]]; then
+    EFFECTIVE_WIDTH="$DEFAULT_FILL_COLUMN"
+fi
 
 run_python() {
     if [[ -x "$PROJECT_ROOT/.venv/bin/python" ]]; then
-        "$PROJECT_ROOT/.venv/bin/python" -m agent_org_documents "$@"
+        "$PROJECT_ROOT/.venv/bin/python" -m agent_doc_transforms "$@"
     elif command -v uv >/dev/null 2>&1; then
-        uv run --project "$PROJECT_ROOT" python -m agent_org_documents "$@"
+        uv run --project "$PROJECT_ROOT" python -m agent_doc_transforms "$@"
     else
-        PYTHONPATH="$PROJECT_ROOT/dist/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_org_documents "$@"
+        PYTHONPATH="$PROJECT_ROOT/dist/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_doc_transforms "$@"
     fi
 }
 
@@ -74,7 +90,10 @@ PREP_ARGS=(
     prepare-staging
     --target "$TARGET_FILE"
     --cwd "$SESSION_CWD"
-    --print-edit-meta
+    --max-table-width "$EFFECTIVE_WIDTH"
+    --table-format "${AI_INTEGRATION_TABLE_FORMAT:-table.el}"
+    --profile "${AI_INTEGRATION_PROFILE:-auto}"
+    --print-profile-meta
 )
 if [[ -n "$SESSION_KEY" ]]; then
     PREP_ARGS+=(--session-key "$SESSION_KEY")
@@ -94,18 +113,29 @@ umask 0077
 META_OUT="$(run_python "${PREP_ARGS[@]}")"
 umask "$OLD_UMASK"
 
-IFS=$'\t' read -r STAGING_FILE INPUT_LINE <<<"$META_OUT"
+IFS=$'\t' read -r PROFILE OPEN_FILE INPUT_LINE <<<"$META_OUT"
 
-FRAME_PARAMS="$(build_frame_params \
-    "str:name=agy-editor" \
-    "raw:ai-integration-fill-column=${DEFAULT_FILL_COLUMN}")"
+FRAME_ARG_SPECS=(
+    "str:name=agy-editor"
+    "raw:ai-integration-fill-column=${EFFECTIVE_WIDTH}"
+)
+if [[ "$PROFILE" == "artifact-org" || "$PROFILE" == "artifact-md" ]]; then
+    FRAME_ARG_SPECS+=(
+        "str:ai-integration-profile=${PROFILE}"
+        "str:ai-integration-target=${TARGET_FILE}"
+    )
+fi
+FRAME_PARAMS="$(build_frame_params "${FRAME_ARG_SPECS[@]}")"
 
 set +e
-if [[ "$INPUT_LINE" =~ ^[0-9]+$ ]]; then
-    "${EMACSCLIENT:-emacsclient}" -c -nw -F "$FRAME_PARAMS" "+${INPUT_LINE}" "$STAGING_FILE"
+if [[ "$PROFILE" == "passthrough" ]]; then
+    "${EMACSCLIENT:-emacsclient}" -c -nw -F "$FRAME_PARAMS" "$OPEN_FILE"
+    EDITOR_STATUS=$?
+elif [[ "$INPUT_LINE" =~ ^[0-9]+$ ]] && [[ "$INPUT_LINE" -gt 0 ]]; then
+    "${EMACSCLIENT:-emacsclient}" -c -nw -F "$FRAME_PARAMS" "+${INPUT_LINE}" "$OPEN_FILE"
     EDITOR_STATUS=$?
 else
-    "${EMACSCLIENT:-emacsclient}" -c -nw -F "$FRAME_PARAMS" "$STAGING_FILE"
+    "${EMACSCLIENT:-emacsclient}" -c -nw -F "$FRAME_PARAMS" "$OPEN_FILE"
     EDITOR_STATUS=$?
 fi
 set -e

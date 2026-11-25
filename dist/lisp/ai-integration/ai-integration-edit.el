@@ -141,9 +141,13 @@ back to `buffer-file-name') and clears the buffer's modified flag."
 
 ;;;###autoload
 (defun ai-integration-edit-commit ()
-  "Save the turn file, write `* Input' to target, and finish the turn."
+  "Save the turn file, write output to target, and finish the turn.
+When the active context's `profile' is `artifact-org' or `artifact-md',
+writes the full widened buffer verbatim without `* Input' extraction or
+heading-level reduction.  Otherwise extracts `* Input'."
   (interactive)
   (let* ((ctx (ai-integration-core-current-context))
+         (profile (and ctx (ai-integration-core-turn-context-profile ctx)))
          (target (or (and ctx (ai-integration-core-turn-context-target-file ctx))
                      (ai-integration-core-read-keyword "AI_INTEGRATION_TARGET")))
          (turn-file (or (and ctx (ai-integration-core-turn-context-turn-file ctx))
@@ -152,9 +156,14 @@ back to `buffer-file-name') and clears the buffer's modified flag."
       (user-error "No target file associated with this turn buffer"))
     (when (and (stringp turn-file) (not (string-empty-p turn-file)))
       (ai-integration-edit-save-edit))
-    (let ((input-text (ai-integration-edit-extract-input)))
+    (let ((output-text
+           (if (memq profile '(artifact-org artifact-md))
+               (save-restriction
+                 (widen)
+                 (buffer-substring-no-properties (point-min) (point-max)))
+             (ai-integration-edit-extract-input))))
       (make-directory (file-name-directory (expand-file-name target)) t)
-      (write-region input-text nil target nil 'silent))
+      (write-region output-text nil target nil 'silent))
     (ai-integration-core-finish-turn)))
 
 ;;;###autoload
@@ -196,6 +205,67 @@ was never modified."
                     #'ai-integration-edit-write-contents nil t)))
     (when (and ai-integration-edit-header-line
                (equal header-line-format ai-integration-edit-header-line))
+      (kill-local-variable 'header-line-format))
+    (remove-hook 'write-contents-functions
+                 #'ai-integration-edit-write-contents t)))
+
+(defcustom ai-integration-artifact-header-line
+  "Artifact: C-c C-] / C-x # commit, C-x C-s save staged, C-c C-k abort"
+  "Header line displayed in `ai-integration-artifact-mode' buffers.
+Set to nil to disable the header line."
+  :type '(choice (const :tag "Disabled" nil) string)
+  :group 'ai-integration)
+
+(declare-function ai-integration-agy-commit "ai-integration" ())
+(declare-function ai-integration-agy-abort "ai-integration" ())
+(declare-function ai-integration-agy-save-edit "ai-integration" ())
+
+(defun ai-integration-artifact-commit ()
+  "Commit the active artifact buffer verbatim."
+  (interactive)
+  (if (and (not (ai-integration-core-current-context))
+           (fboundp 'ai-integration-agy-commit))
+      (ai-integration-agy-commit)
+    (ai-integration-edit-commit)))
+
+(defun ai-integration-artifact-abort ()
+  "Abort artifact editing without modifying the target file."
+  (interactive)
+  (if (and (not (ai-integration-core-current-context))
+           (fboundp 'ai-integration-agy-abort))
+      (ai-integration-agy-abort)
+    (ai-integration-edit-abort)))
+
+(defun ai-integration-artifact-save ()
+  "Save the staged artifact copy."
+  (interactive)
+  (if (and (not (ai-integration-core-current-context))
+           (fboundp 'ai-integration-agy-save-edit))
+      (ai-integration-agy-save-edit)
+    (ai-integration-edit-save-edit)))
+
+(defvar-keymap ai-integration-artifact-mode-map
+  :doc "Keymap active in `ai-integration-artifact-mode' buffers."
+  "C-c C-]" #'ai-integration-artifact-commit
+  "<remap> <server-edit>" #'ai-integration-artifact-commit
+  "<remap> <save-buffer>" #'ai-integration-artifact-save
+  "C-c C-k" #'ai-integration-artifact-abort)
+
+;;;###autoload
+(define-minor-mode ai-integration-artifact-mode
+  "Minor mode for verbatim artifact editing, commit, abort, and save."
+  :lighter " AIArtifact"
+  :keymap ai-integration-artifact-mode-map
+  :group 'ai-integration
+  (if ai-integration-artifact-mode
+      (progn
+        (when ai-integration-artifact-header-line
+          (setq-local header-line-format ai-integration-artifact-header-line))
+        (unless write-contents-functions
+          (add-hook 'write-contents-functions
+                    #'ai-integration-edit-write-contents nil t)))
+    (when (and ai-integration-artifact-header-line
+               (equal header-line-format ai-integration-artifact-header-line))
       (kill-local-variable 'header-line-format))
     (remove-hook 'write-contents-functions
                  #'ai-integration-edit-write-contents t)))

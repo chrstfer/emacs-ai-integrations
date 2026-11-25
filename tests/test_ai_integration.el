@@ -377,5 +377,49 @@
               (should (search-forward "(defcustom ai-integration-agy-input-heading \"Prompt\"" nil t)))))
       (delete-directory tmp-dir t))))
 
+(ert-deftest test-ai-agy-artifact-profiles-commit-verbatim-and-frame-handlers ()
+  "Artifact profiles (`artifact-md' and `artifact-org') set up dissociated Org buffers via frame handlers and commit verbatim."
+  (dolist (profile-str '("artifact-md" "artifact-org"))
+    (let* ((tmp-dir (make-temp-file "ai-agy-artifact-" t))
+           (target (expand-file-name
+                    (if (string= profile-str "artifact-md") "doc.md" "doc.org")
+                    tmp-dir))
+           (staged (expand-file-name "staged.org" tmp-dir))
+           (content (if (string= profile-str "artifact-md")
+                        "---\nname: Artifact\n---\n\n* Section\n\n** Sub\n"
+                      "#+TITLE: Artifact\n\n* Section\n\n** Sub\n")))
+      (unwind-protect
+          (progn
+            (write-region "untouched" nil target nil 'silent)
+            (write-region content nil staged nil 'silent)
+            (ai-integration-agy--register-frame-handlers)
+            (let ((buf (find-file-noselect staged))
+                  (fake-frame (selected-frame)))
+              (cl-letf (((symbol-function 'frame-selected-window)
+                         (lambda (_f) (selected-window)))
+                        ((symbol-function 'window-buffer)
+                         (lambda (_w) buf)))
+                (set-frame-parameter fake-frame 'ai-integration-target target)
+                (ai-integration-agy--handle-profile-param fake-frame profile-str))
+              (with-current-buffer buf
+                (should (eq major-mode 'org-mode))
+                (should (bound-and-true-p ai-integration-artifact-mode))
+                (should (eq ai-integration-agy--profile (intern profile-str)))
+                (should (equal ai-integration-agy--target-file target))
+                (should-not buffer-file-name)
+                (should-not (string-match-p "\\* Last Agent Message" (buffer-string)))
+                (should-not (string-match-p "\\* Input" (buffer-string)))
+                (let ((server-raise-frame t))
+                  (cl-letf (((symbol-function 'server-buffer-done)
+                             (lambda (_b) (list nil nil))))
+                    (ai-integration-agy-commit))))
+              (should-not (buffer-live-p buf))
+              (should (string= (with-temp-buffer
+                                 (insert-file-contents target)
+                                 (buffer-string))
+                               content))))
+        (ai-integration-agy-disable)
+        (delete-directory tmp-dir t)))))
+
 (provide 'test_ai_integration)
 ;;; test_ai_integration.el ends here

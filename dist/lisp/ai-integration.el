@@ -90,6 +90,9 @@ or `ai-integration-agy-template-file'.  Set to nil to start blank."
 (defvar-local ai-integration-agy--cwd nil
   "Working directory of the invoking `agy' process for this staging buffer.")
 
+(defvar-local ai-integration-agy--profile 'chat-turn
+  "Active document profile for this buffer.")
+
 (defvar-local ai-integration-agy--initialized nil
   "Non-nil after `ai-integration-agy--setup-buffer' completes in this buffer.")
 
@@ -101,10 +104,58 @@ or `ai-integration-agy-template-file'.  Set to nil to start blank."
 ;; Customization Group and Session Variables:1 ends here
 
 ;; [[file:../../ai-integration.org::*Frame Parameter Handler Integration][Frame Parameter Handler Integration:1]]
+(defun ai-integration-agy--parse-profile (value)
+  "Parse frame or buffer profile VALUE into a canonical symbol.
+Recognizes `artifact-org', `artifact-md', `passthrough', and `chat-turn'."
+  (let ((sym (cond
+              ((symbolp value) value)
+              ((and (stringp value) (not (string-empty-p value)))
+               (intern value))
+              (t nil))))
+    (when (memq sym '(artifact-org artifact-md passthrough chat-turn))
+      sym)))
+
+(defun ai-integration-agy--setup-artifact-buffer (profile &optional target)
+  "Configure current buffer for artifact editing with PROFILE and TARGET.
+Activates `org-mode', dissociates from the staged file while preserving
+its path in `ai-integration-agy--edit-file', stores `profile' and
+`target-file' buffer-locally, and enables `ai-integration-artifact-mode'.
+Never injects chat headings or topmatter."
+  (let ((resolved-target
+         (or (and (stringp target) (not (string-empty-p target)) target)
+             ai-integration-agy--target-file
+             (ai-integration-agy--read-buffer-keyword "AI_INTEGRATION_TARGET")))
+        (edit-file (or ai-integration-agy--edit-file buffer-file-name)))
+    (unless (derived-mode-p 'org-mode)
+      (org-mode))
+    (setq-local ai-integration-agy--profile profile)
+    (setq-local ai-integration-agy--target-file resolved-target)
+    (setq-local ai-integration-agy--edit-file edit-file)
+    (setq-local ai-integration-agy--initialized t)
+    (setq-local make-backup-files nil)
+    (setq-local auto-save-default nil)
+    (setq-local fill-column (ai-integration-agy--resolve-fill-column))
+    (when edit-file
+      (when buffer-file-name
+        (unlock-buffer))
+      (setq buffer-file-name nil
+            buffer-file-truename nil)
+      (rename-buffer
+       (format "*agy-artifact:%s*"
+               (if (and resolved-target (not (string-empty-p resolved-target)))
+                   (file-name-nondirectory resolved-target)
+                 (symbol-name profile)))
+       t)
+      (add-hook 'write-contents-functions
+                #'ai-integration-agy--write-contents nil t))
+    (ai-integration-artifact-mode 1)
+    (set-buffer-modified-p nil)))
+
 (defun ai-integration-agy--handle-fill-column-param (frame value)
   "Apply frame parameter VALUE as the default `fill-column' on FRAME.
 Stores the numeric width on FRAME's `ai-integration-fill-column' parameter
-and updates the current buffer when it uses `ai-integration-agy-org-mode'."
+and updates the current buffer when it uses `ai-integration-agy-org-mode'
+or `ai-integration-artifact-mode'."
   (let ((cols (cond
                ((integerp value) value)
                ((and (stringp value) (string-match-p "\\`[0-9]+\\'" value))
@@ -113,14 +164,44 @@ and updates the current buffer when it uses `ai-integration-agy-org-mode'."
     (when (and cols (> cols 0))
       (set-frame-parameter frame 'ai-integration-fill-column cols)
       (with-current-buffer (window-buffer (frame-selected-window frame))
-        (when (derived-mode-p 'ai-integration-agy-org-mode)
+        (when (or (derived-mode-p 'ai-integration-agy-org-mode)
+                  (bound-and-true-p ai-integration-artifact-mode))
           (setq-local fill-column cols))))))
+
+(defun ai-integration-agy--handle-profile-param (frame value)
+  "Apply frame parameter VALUE as `ai-integration-profile' on FRAME.
+When VALUE is `artifact-org' or `artifact-md', activates `org-mode' and
+`ai-integration-artifact-mode' in a dissociated buffer."
+  (when-let* ((profile (ai-integration-agy--parse-profile value)))
+    (set-frame-parameter frame 'ai-integration-profile profile)
+    (when (and (frame-live-p frame)
+               (memq profile '(artifact-org artifact-md)))
+      (with-current-buffer (window-buffer (frame-selected-window frame))
+        (ai-integration-agy--setup-artifact-buffer
+         profile (frame-parameter frame 'ai-integration-target))))))
+
+(defun ai-integration-agy--handle-target-param (frame value)
+  "Apply frame parameter VALUE as `ai-integration-target' on FRAME.
+Stores the target file path on FRAME and buffer-locally when active."
+  (when (and (stringp value) (not (string-empty-p value)))
+    (set-frame-parameter frame 'ai-integration-target value)
+    (when (frame-live-p frame)
+      (with-current-buffer (window-buffer (frame-selected-window frame))
+        (when (or ai-integration-agy--initialized
+                  (bound-and-true-p ai-integration-artifact-mode))
+          (setq-local ai-integration-agy--target-file value))))))
 
 (defun ai-integration-agy--register-frame-handlers ()
   "Register `ai-integration' frame parameter handlers with `frame-param-handlers'."
   (frame-param-handlers-register
    "ai-integration-fill-column"
-   #'ai-integration-agy--handle-fill-column-param))
+   #'ai-integration-agy--handle-fill-column-param)
+  (frame-param-handlers-register
+   "ai-integration-profile"
+   #'ai-integration-agy--handle-profile-param)
+  (frame-param-handlers-register
+   "ai-integration-target"
+   #'ai-integration-agy--handle-target-param))
 ;; Frame Parameter Handler Integration:1 ends here
 
 ;; [[file:../../ai-integration.org::*Buffer-Scoped Metadata Readers][Buffer-Scoped Metadata Readers:1]]
@@ -578,7 +659,10 @@ Returns the opened native Emacs `sqlite' handle."
 
 ;;;###autoload
 (defun ai-integration-agy-commit ()
-  "Save the edit file, write `* Input' to `agy''s temp file, and close frame."
+  "Save the edit file, write output to `agy''s temp file, and close frame.
+When `ai-integration-agy--profile' is `artifact-org' or `artifact-md',
+writes the full widened buffer verbatim without `* Input' extraction or
+heading-level reduction."
   (interactive)
   (let ((target (or ai-integration-agy--target-file
                     (ai-integration-agy--read-buffer-keyword "AI_INTEGRATION_TARGET"))))
@@ -586,8 +670,13 @@ Returns the opened native Emacs `sqlite' handle."
       (user-error "No agy target file associated with this buffer"))
     (when ai-integration-agy--edit-file
       (ai-integration-agy-save-edit))
-    (let ((input-text (ai-integration-agy-extract-input)))
-      (write-region input-text nil target nil 'silent))
+    (let ((output-text
+           (if (memq ai-integration-agy--profile '(artifact-org artifact-md))
+               (save-restriction
+                 (widen)
+                 (buffer-substring-no-properties (point-min) (point-max)))
+             (ai-integration-agy-extract-input))))
+      (write-region output-text nil target nil 'silent))
     (ai-integration-agy--finish-session)))
 
 ;;;###autoload
@@ -595,6 +684,52 @@ Returns the opened native Emacs `sqlite' handle."
   "Abort editing without modifying `agy''s temporary file and close the frame."
   (interactive)
   (ai-integration-agy--finish-session))
+
+(defun ai-integration-artifact-commit ()
+  "Commit the active artifact buffer verbatim."
+  (interactive)
+  (if (and (bound-and-true-p ai-integration-core--context)
+           (fboundp 'ai-integration-edit-commit))
+      (ai-integration-edit-commit)
+    (ai-integration-agy-commit)))
+
+(defun ai-integration-artifact-abort ()
+  "Abort artifact editing without modifying the target file."
+  (interactive)
+  (if (and (bound-and-true-p ai-integration-core--context)
+           (fboundp 'ai-integration-edit-abort))
+      (ai-integration-edit-abort)
+    (ai-integration-agy-abort)))
+
+(defun ai-integration-artifact-save ()
+  "Save the staged artifact copy."
+  (interactive)
+  (if (and (bound-and-true-p ai-integration-core--context)
+           (fboundp 'ai-integration-edit-save-edit))
+      (ai-integration-edit-save-edit)
+    (ai-integration-agy-save-edit)))
+
+(defvar-keymap ai-integration-artifact-mode-map
+  :doc "Keymap active in `ai-integration-artifact-mode' buffers."
+  "C-c C-]" #'ai-integration-artifact-commit
+  "<remap> <server-edit>" #'ai-integration-artifact-commit
+  "<remap> <save-buffer>" #'ai-integration-artifact-save
+  "C-c C-k" #'ai-integration-artifact-abort)
+
+;;;###autoload
+(define-minor-mode ai-integration-artifact-mode
+  "Minor mode for verbatim artifact editing, commit, abort, and save in `agy'."
+  :lighter " AgyArtifact"
+  :keymap ai-integration-artifact-mode-map
+  :group 'ai-integration
+  (if ai-integration-artifact-mode
+      (progn
+        (setq-local header-line-format
+                    "Artifact: C-c C-] / C-x # commit, C-x C-s save staged, C-c C-k abort")
+        (visual-line-mode 1)
+        (when (fboundp 'visual-wrap-prefix-mode)
+          (visual-wrap-prefix-mode 1)))
+    (kill-local-variable 'header-line-format)))
 ;; Focus-Safe Server Teardown, Commit, and Abort:1 ends here
 
 ;; [[file:../../ai-integration.org::*Minor Mode, Derived Major Mode, and Zero-Global-Hook Activation][Minor Mode, Derived Major Mode, and Zero-Global-Hook Activation:1]]
@@ -729,7 +864,9 @@ session setup, initial folding, optional default template insertion, and
   (interactive)
   (setq auto-mode-alist
         (assoc-delete-all "/ai-integration-agy-[^/]+\\.org\\'" auto-mode-alist))
-  (frame-param-handlers-unregister "ai-integration-fill-column"))
+  (frame-param-handlers-unregister "ai-integration-fill-column")
+  (frame-param-handlers-unregister "ai-integration-profile")
+  (frame-param-handlers-unregister "ai-integration-target"))
 
 (provide 'ai-integration)
 ;;; ai-integration.el ends here

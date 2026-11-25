@@ -1,0 +1,24 @@
+#+TITLE: Issue 15: Primary Document Templates and Artifact Editing Mode
+
+* Support Primary Document Templates (=chat-turn=, =artifact-org=, =artifact-md=, =passthrough=)
+:PROPERTIES:
+:ID: agy-ed-15
+:FEATURE_SLUG: agy-external-editor
+:TYPE: task
+:STATUS: done
+:BLOCKED_BY: #11, agent-doc-transforms#11
+:ADR: [[file:../../../../docs/adr/0009-deep-module-vocabulary-and-seam-discipline.org][ADR-0009]]
+:WRITABLE_PATHS: dist/src/agent_doc_transforms/pipelines.py, dist/src/agent_doc_transforms/cli.py, ai-integration.org, dist/bin/agy-emacs-editor, dist/lisp/ai-integration.el, dist/lisp/ai-integration/ai-integration-core.el, dist/lisp/ai-integration/ai-integration-edit.el, tests/
+:END:
+
+Separate chat-turn staging from non-chat artifact and source file editing via explicit =DocumentProfile= classification and =ai-integration-artifact-mode=.
+
+** Deliverables
+- Implement 5-rule =classify_document_profile= (=chat-turn=, =artifact-org=, =artifact-md=, =passthrough=) and =--profile= override in =pipelines.py= and =cli.py=.
+- Preserve leading YAML =---= frontmatter verbatim for =artifact-md= and render converted Org body directly beneath it with zero injected chat headings.
+- Route =passthrough= files directly through =emacsclient= in =dist/bin/agy-emacs-editor= without creating staging files or SQLite entries.
+- Add =ai-integration-artifact-mode= and verbatim commit dispatch in =ai-integration-core.el=, =ai-integration-edit.el=, and =ai-integration.el=.
+
+** Acceptance Criteria
+- [X] =uv run --no-sync pytest tests/doc_transforms/test_pipelines_cli.py= verifies all four profiles and YAML frontmatter preservation.
+- [X] ERT tests in =tests/test_ai_integration_edit.el= and =tests/test_ai_integration.el= verify verbatim artifact commit and frame parameter handlers.

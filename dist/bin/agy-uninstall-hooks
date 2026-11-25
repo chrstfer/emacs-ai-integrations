@@ -38,6 +38,7 @@ if [[ -z "$TARGET" ]]; then
     esac
 fi
 
+# TODO: combine the hook installers into one python script, and store it in the plugin.
 python3 - "$TARGET" "$HOOK_NAME" <<'PY'
 import json
 import os

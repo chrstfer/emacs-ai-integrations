@@ -320,5 +320,61 @@
       (ai-integration-edit-mode -1)
       (should-not header-line-format))))
 
+(ert-deftest test-ai-edit-artifact-md-and-org-commit-verbatim ()
+  "Artifact profiles (`artifact-md' and `artifact-org') commit full buffer verbatim without heading reduction."
+  (dolist (profile '(artifact-md artifact-org))
+    (let* ((tmp-dir (make-temp-file "ai-edit-artifact-" t))
+           (target (expand-file-name
+                    (if (eq profile 'artifact-md) "plan.md" "plan.org")
+                    tmp-dir))
+           (staged (expand-file-name "staged.org" tmp-dir))
+           (content (if (eq profile 'artifact-md)
+                        (concat "---\ntitle: Plan\n---\n\n"
+                                "* Heading One\n\n"
+                                "** Subheading Two\n\n"
+                                "Body text.\n")
+                      (concat "#+TITLE: Org Plan\n\n"
+                              "* Top Section\n\n"
+                              "** Nested Section\n\n"
+                              "Body text.\n"))))
+      (unwind-protect
+          (progn
+            (write-region "original-target" nil target nil 'silent)
+            (write-region content nil staged nil 'silent)
+            (let ((buf (find-file-noselect staged))
+                  (done-called nil)
+                  (raise-flag 'unset))
+              (with-current-buffer buf
+                (org-mode)
+                (ai-integration-core-dissociate-buffer
+                 "*artifact-test*" #'ai-integration-edit-write-contents)
+                (setq-local ai-integration-core--context
+                            (make-ai-integration-core-turn-context
+                             :harness "agy"
+                             :profile profile
+                             :target-file target
+                             :turn-file staged))
+                (ai-integration-artifact-mode 1)
+                (should-not buffer-file-name)
+                (should (eq (key-binding (kbd "C-c C-]")) #'ai-integration-artifact-commit))
+                (should (eq (key-binding (kbd "C-c C-k")) #'ai-integration-artifact-abort))
+                (should (eq (command-remapping #'server-edit) #'ai-integration-artifact-commit))
+                (should (eq (command-remapping #'save-buffer) #'ai-integration-artifact-save))
+                (setq-local server-buffer-clients (list 'fake-client))
+                (cl-letf (((symbol-function 'server-buffer-done)
+                           (lambda (b)
+                             (setq done-called b)
+                             (setq raise-flag server-raise-frame)
+                             (list nil nil))))
+                  (ai-integration-edit-commit)))
+              (should (eq done-called buf))
+              (should (null raise-flag))
+              (should-not (buffer-live-p buf))
+              (should (string= (with-temp-buffer
+                                 (insert-file-contents target)
+                                 (buffer-string))
+                               content))))
+        (delete-directory tmp-dir t)))))
+
 (provide 'test_ai_integration_edit)
 ;;; test_ai_integration_edit.el ends here

@@ -1,15 +1,21 @@
-"""Unit tests for transcript discovery, caching, and message extraction."""
+"""Unit and isolation regression tests for agent_doc_transforms.harnesses.agy."""
 
 import json
 import os
 from typing import TYPE_CHECKING
 
-from agent_org_documents.transcript import (
+from agent_doc_transforms.formats.agy_transcript import (
+    extract_conversation_id_from_path,
+)
+from agent_doc_transforms.harnesses import (
+    AgyHarnessAdapter,
+    HarnessAdapter,
+    default_brain_dir,
+    prefer_full_transcript,
+)
+from agent_doc_transforms.storage import (
     default_cache_dir,
-    extract_conversation_id,
-    extract_last_assistant_message,
     harness_cache_dir,
-    resolve_transcript_path,
     update_cache_from_payload,
 )
 
@@ -25,7 +31,13 @@ def _write_jsonl(path: Path, entries: list[dict[str, object]]) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def test_extract_last_assistant_message_prefers_full_transcript(tmp_path: Path) -> None:
+def test_agy_adapter_implements_harness_protocol() -> None:
+    adapter = AgyHarnessAdapter()
+    assert isinstance(adapter, HarnessAdapter)
+    assert adapter.harness_name == "agy"
+
+
+def test_read_last_message_prefers_full_transcript(tmp_path: Path) -> None:
     conv_id = "11111111-2222-3333-4444-555555555555"
     logs_dir = tmp_path / "brain" / conv_id / ".system_generated" / "logs"
     compact = logs_dir / "transcript.jsonl"
@@ -84,9 +96,10 @@ def test_extract_last_assistant_message_prefers_full_transcript(tmp_path: Path) 
         ],
     )
 
-    msg = extract_last_assistant_message(compact)
+    adapter = AgyHarnessAdapter()
+    assert prefer_full_transcript(compact) == full
+    msg = adapter.read_last_message(compact)
     assert msg is not None
-    assert msg.transcript_path == full
     assert msg.conversation_id == conv_id
     assert msg.step_index == 5
     assert msg.model == "gemini-4-neon-high"
@@ -124,12 +137,12 @@ def test_cache_hook_and_statusline_resolution(tmp_path: Path) -> None:
     assert record.transcript_path == str(transcript)
     assert (cache_dir / "agy" / "by-cwd").is_dir()
 
-    resolved = resolve_transcript_path(
+    adapter = AgyHarnessAdapter()
+    resolved = adapter.resolve_session(
         subdir, cache_dir=cache_dir, brain_dir=tmp_path / "empty-brain"
     )
     assert resolved == (transcript, "aaaa-bbbb")
 
-    # Also test snake_case statusLine payload
     transcript2 = (
         tmp_path
         / "brain"
@@ -149,7 +162,7 @@ def test_cache_hook_and_statusline_resolution(tmp_path: Path) -> None:
     )
     assert record2 is not None
     assert record2.conversation_id == "cccc-dddd"
-    resolved2 = resolve_transcript_path(
+    resolved2 = adapter.resolve_session(
         workspace, cache_dir=cache_dir, brain_dir=tmp_path / "empty-brain"
     )
     assert resolved2 == (transcript2, "cccc-dddd")
@@ -189,15 +202,15 @@ def test_brain_dir_fallback_matches_cwd(tmp_path: Path) -> None:
         ],
     )
 
-    # Make t_b newer than t_a
     os.utime(t_a, (1000, 1000))
     os.utime(t_b, (2000, 2000))
 
-    resolved = resolve_transcript_path(
+    adapter = AgyHarnessAdapter()
+    resolved = adapter.resolve_session(
         ws_a, cache_dir=tmp_path / "no-cache", brain_dir=brain_dir
     )
     assert resolved == (t_a, "conv-a")
-    assert extract_conversation_id(t_a) == "conv-a"
+    assert extract_conversation_id_from_path(t_a.as_posix()) == "conv-a"
 
 
 def test_isolation_prevents_cross_session_leaks(tmp_path: Path) -> None:
@@ -215,7 +228,6 @@ def test_isolation_prevents_cross_session_leaks(tmp_path: Path) -> None:
     t_a = brain_dir / "conv-a" / ".system_generated" / "logs" / "transcript_full.jsonl"
     t_b = brain_dir / "conv-b" / ".system_generated" / "logs" / "transcript_full.jsonl"
 
-    # Session B genuinely works in ws_b (older mtime)
     _write_jsonl(
         t_b,
         [
@@ -228,7 +240,6 @@ def test_isolation_prevents_cross_session_leaks(tmp_path: Path) -> None:
             }
         ],
     )
-    # Session A works in ws_a (newer mtime) and merely mentions ws_b in tool output
     _write_jsonl(
         t_a,
         [
@@ -249,24 +260,26 @@ def test_isolation_prevents_cross_session_leaks(tmp_path: Path) -> None:
     os.utime(t_b, (1000, 1000))
     os.utime(t_a, (2000, 2000))
 
+    adapter = AgyHarnessAdapter()
+
     # 1. Substring mention in output must NOT hijack ws_b
-    assert resolve_transcript_path(ws_b, cache_dir=cache_dir, brain_dir=brain_dir) == (
-        t_b,
-        "conv-b",
-    )
+    assert adapter.resolve_session(
+        ws_b, cache_dir=cache_dir, brain_dir=brain_dir
+    ) == (t_b, "conv-b")
 
     # 2. Unrelated ws_c must NOT fall back to newest transcript conv-a
     assert (
-        resolve_transcript_path(ws_c, cache_dir=cache_dir, brain_dir=brain_dir) is None
+        adapter.resolve_session(ws_c, cache_dir=cache_dir, brain_dir=brain_dir)
+        is None
     )
 
-    # 3. latest.json must NOT leak conv-a into ws_c
+    # 3. Cached ws_a must NOT leak conv-a into ws_c
     update_cache_from_payload(
         {"conversationId": "conv-a", "transcriptPath": str(t_a), "cwd": str(ws_a)},
         cache_dir=cache_dir,
     )
     assert (
-        resolve_transcript_path(
+        adapter.resolve_session(
             ws_c, cache_dir=cache_dir, brain_dir=tmp_path / "empty-brain"
         )
         is None
@@ -274,7 +287,7 @@ def test_isolation_prevents_cross_session_leaks(tmp_path: Path) -> None:
 
     # 4. Separate nested git repo must NOT inherit parent ws_a's cached session
     assert (
-        resolve_transcript_path(
+        adapter.resolve_session(
             ws_child, cache_dir=cache_dir, brain_dir=tmp_path / "empty-brain"
         )
         is None
@@ -317,16 +330,18 @@ def test_same_cwd_sessions_isolated_by_session_key(tmp_path: Path) -> None:
         session_key="tmux:%8",
     )
 
+    adapter = AgyHarnessAdapter()
     assert (cache_dir / "agy" / "by-session").is_dir()
-    assert resolve_transcript_path(
+    assert adapter.resolve_session(
         shared_ws, cache_dir=cache_dir, brain_dir=brain_dir, session_key="tmux:%5"
     ) == (t_5, "conv-5")
-    assert resolve_transcript_path(
+    assert adapter.resolve_session(
         shared_ws, cache_dir=cache_dir, brain_dir=brain_dir, session_key="tmux:%8"
     ) == (t_8, "conv-8")
+
     # Third pane in same cwd with no cache must NOT receive pane %8's session!
     assert (
-        resolve_transcript_path(
+        adapter.resolve_session(
             shared_ws, cache_dir=cache_dir, brain_dir=brain_dir, session_key="tmux:%9"
         )
         is None
@@ -336,14 +351,14 @@ def test_same_cwd_sessions_isolated_by_session_key(tmp_path: Path) -> None:
     other_ws = tmp_path / "other-ws"
     other_ws.mkdir()
     assert (
-        resolve_transcript_path(
+        adapter.resolve_session(
             other_ws, cache_dir=cache_dir, brain_dir=brain_dir, session_key="tmux:%5"
         )
         is None
     )
 
 
-def test_default_cache_dir_relocation_and_env_override(
+def test_default_cache_and_brain_dir_env_overrides(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     xdg = tmp_path / "xdg-cache"
@@ -357,8 +372,14 @@ def test_default_cache_dir_relocation_and_env_override(
     assert default_cache_dir() == override
     assert harness_cache_dir() == override / "agy"
 
+    app_dir = tmp_path / "app-data"
+    monkeypatch.setenv("ANTIGRAVITY_APP_DATA_DIR", str(app_dir))
+    assert default_brain_dir() == app_dir / "brain"
 
-def test_direct_env_conversation_id_takes_priority(tmp_path: Path) -> None:
+
+def test_direct_env_conversation_id_takes_priority(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     app_dir = tmp_path / "app-data"
     conv_id = "env-conv-999"
     t_env = (
@@ -373,13 +394,11 @@ def test_direct_env_conversation_id_takes_priority(tmp_path: Path) -> None:
 
     ws = tmp_path / "ws"
     ws.mkdir()
-    os.environ["ANTIGRAVITY_CONVERSATION_ID"] = conv_id
-    os.environ["ANTIGRAVITY_APP_DATA_DIR"] = str(app_dir)
-    try:
-        resolved = resolve_transcript_path(
-            ws, cache_dir=tmp_path / "empty-cache", brain_dir=None
-        )
-        assert resolved == (t_env, conv_id)
-    finally:
-        os.environ.pop("ANTIGRAVITY_CONVERSATION_ID", None)
-        os.environ.pop("ANTIGRAVITY_APP_DATA_DIR", None)
+    monkeypatch.setenv("ANTIGRAVITY_CONVERSATION_ID", conv_id)
+    monkeypatch.setenv("ANTIGRAVITY_APP_DATA_DIR", str(app_dir))
+
+    adapter = AgyHarnessAdapter()
+    resolved = adapter.resolve_session(
+        ws, cache_dir=tmp_path / "empty-cache", brain_dir=None
+    )
+    assert resolved == (t_env, conv_id)

@@ -18,7 +18,7 @@
   (let* ((root (test-ai-db--repo-root))
          (expected (file-truename (expand-file-name "docs/schema/turns.sql" root)))
          (subpkg-dir (expand-file-name "dist/lisp/ai-integration/" root))
-         (nested-dir (expand-file-name "dist/src/agent_org_documents/" root))
+         (nested-dir (expand-file-name "dist/src/agent_doc_transforms/" root))
          (outside-dir (make-temp-file "ai-db-outside-" t)))
     (unwind-protect
         (progn
@@ -349,16 +349,17 @@
              (concat
               "import json, sys\n"
               "from pathlib import Path\n"
-              "from agent_org_documents.staging import prepare_turn\n"
-              "p = prepare_turn(\n"
+              "from agent_doc_transforms.pipelines import prepare_staging_for_profile\n"
+              "p = prepare_staging_for_profile(\n"
               "    target_file=Path(sys.argv[1]),\n"
               "    cwd=Path(sys.argv[2]),\n"
               "    draft_text='hello from python',\n"
               "    message=None,\n"
               "    conversation_id='dual-sess-1',\n"
               "    cache_dir=Path(sys.argv[3]),\n"
+              "    explicit_profile='chat-turn',\n"
               ")\n"
-              "print(json.dumps({'turn_id': p.lineage.turn_id, 'file_path': str(p.file_path)}))\n")
+              "print(json.dumps({'turn_id': p.lineage.turn_id, 'file_path': str(p.open_file)}))\n")
              nil script nil 'silent)
             (let* ((out (with-temp-buffer
                           (let ((rc (apply #'call-process
@@ -408,8 +409,7 @@
                (concat
                 "import json, sys\n"
                 "from pathlib import Path\n"
-                "from agent_org_documents.schema import open_turns_db\n"
-                "from agent_org_documents.staging import next_turn_lineage\n"
+                "from agent_doc_transforms.storage.db import next_turn_lineage, open_turns_db\n"
                 "conn = open_turns_db(Path(sys.argv[1]))\n"
                 "try:\n"
                 "    row = conn.execute('SELECT status, input_modified, committed_at FROM turns WHERE turn_id = ?', (sys.argv[2],)).fetchone()\n"

@@ -388,6 +388,74 @@ def _match_fence_open(line: str) -> tuple[str, str, str] | None:
     return indent, fence_chars, lang
 
 
+def _split_collapsed_table_segments(line: str, *, min_spaces: int) -> list[str]:
+    """Split a collapsed pipe-table line on ``|<spaces>|`` boundaries outside code."""
+    stripped = line.strip()
+    segments: list[str] = []
+    start = 0
+    fence_len = 0
+    i = 0
+    length = len(stripped)
+    while i < length:
+        ch = stripped[i]
+        if ch == "\\" and i + 1 < length:
+            i += 2
+            continue
+        if ch == "`":
+            tick_end = i
+            while tick_end < length and stripped[tick_end] == "`":
+                tick_end += 1
+            run_len = tick_end - i
+            if fence_len == 0:
+                search = tick_end
+                has_close = False
+                while search < length:
+                    pos = stripped.find("`", search)
+                    if pos == -1:
+                        break
+                    close_end = pos
+                    while close_end < length and stripped[close_end] == "`":
+                        close_end += 1
+                    if close_end - pos == run_len:
+                        has_close = True
+                        break
+                    search = close_end
+                if has_close:
+                    fence_len = run_len
+            elif run_len == fence_len:
+                fence_len = 0
+            i = tick_end
+            continue
+        if ch == "|" and fence_len == 0:
+            ws_idx = i + 1
+            while ws_idx < length and stripped[ws_idx] in (" ", "\t"):
+                ws_idx += 1
+            if (
+                ws_idx - (i + 1) >= min_spaces
+                and ws_idx < length
+                and stripped[ws_idx] == "|"
+            ):
+                segments.append(stripped[start : i + 1])
+                start = ws_idx
+                i = ws_idx
+                continue
+        i += 1
+    segments.append(stripped[start:])
+    return segments
+
+
+def _expand_collapsed_pipe_table_line(line: str) -> list[str] | None:
+    """Expand a collapsed single-line GFM pipe table into multi-line row strings."""
+    stripped = line.strip()
+    if not (stripped.startswith("|") and stripped.endswith("|")):
+        return None
+    for min_spaces in (2, 1):
+        segments = _split_collapsed_table_segments(stripped, min_spaces=min_spaces)
+        if len(segments) >= 2 and _TABLE_SEP_RE.match(segments[1]):
+            return segments
+    return None
+
+
 def _is_block_boundary(
     lines: list[str], idx: int, *, parse_tables: bool = True
 ) -> bool:
@@ -405,12 +473,12 @@ def _is_block_boundary(
         return True
     if _is_list_line(line):
         return True
-    return bool(
-        parse_tables
-        and "|" in line
-        and idx + 1 < len(lines)
-        and _TABLE_SEP_RE.match(lines[idx + 1])
-    )
+    if parse_tables and "|" in line:
+        if idx + 1 < len(lines) and _TABLE_SEP_RE.match(lines[idx + 1]):
+            return True
+        if _expand_collapsed_pipe_table_line(line) is not None:
+            return True
+    return False
 
 
 def _min_heading_level(lines: list[str]) -> int:
@@ -522,6 +590,22 @@ def _parse_plain_list(
     return PlainList(ordered=is_ordered, items=tuple(items)), i
 
 
+def _build_table_block(
+    raw_rows: list[list[str]], options: GfmParseOptions
+) -> Table:
+    """Build a canonical org-style ``Table`` from parsed string rows."""
+    col_count = max(len(r) for r in raw_rows)
+    ir_rows: list[TableRow] = []
+    for row_idx, raw_row in enumerate(raw_rows):
+        padded = raw_row + [""] * (col_count - len(raw_row))
+        cells = tuple(
+            TableCell(content=parse_gfm_inline(cell, options) if cell else ())
+            for cell in padded
+        )
+        ir_rows.append(TableRow(cells=cells, is_header=(row_idx == 0)))
+    return Table(rows=tuple(ir_rows), style="org")
+
+
 def _parse_document_blocks(lines: list[str], options: GfmParseOptions) -> Document:
     """Parse GFM lines into a hierarchical ``Document`` (with org-style tables)."""
     level_reduction = (
@@ -606,28 +690,27 @@ def _parse_document_blocks(lines: list[str], options: GfmParseOptions) -> Docume
             append_block(QuoteBlock(children=inner_doc.children))
             continue
 
-        if (
-            options.parse_tables
-            and "|" in line
-            and i + 1 < total
-            and _TABLE_SEP_RE.match(lines[i + 1])
-        ):
-            raw_rows: list[list[str]] = [_split_table_row(line)]
-            i += 2
-            while i < total and "|" in lines[i] and lines[i].strip():
-                raw_rows.append(_split_table_row(lines[i]))
+        if options.parse_tables and "|" in line:
+            if i + 1 < total and _TABLE_SEP_RE.match(lines[i + 1]):
+                raw_rows: list[list[str]] = [_split_table_row(line)]
+                i += 2
+                while i < total and "|" in lines[i] and lines[i].strip():
+                    raw_rows.append(_split_table_row(lines[i]))
+                    i += 1
+                append_block(_build_table_block(raw_rows, options))
+                continue
+            collapsed_rows = _expand_collapsed_pipe_table_line(line)
+            if collapsed_rows is not None:
+                raw_rows = [
+                    _split_table_row(collapsed_rows[0]),
+                    *(_split_table_row(row) for row in collapsed_rows[2:]),
+                ]
                 i += 1
-            col_count = max(len(r) for r in raw_rows)
-            ir_rows: list[TableRow] = []
-            for row_idx, raw_row in enumerate(raw_rows):
-                padded = raw_row + [""] * (col_count - len(raw_row))
-                cells = tuple(
-                    TableCell(content=parse_gfm_inline(cell, options) if cell else ())
-                    for cell in padded
-                )
-                ir_rows.append(TableRow(cells=cells, is_header=(row_idx == 0)))
-            append_block(Table(rows=tuple(ir_rows), style="org"))
-            continue
+                while i < total and "|" in lines[i] and lines[i].strip():
+                    raw_rows.append(_split_table_row(lines[i]))
+                    i += 1
+                append_block(_build_table_block(raw_rows, options))
+                continue
 
         if _is_list_line(line):
             plain_list, i = _parse_plain_list(lines, i, total, options)

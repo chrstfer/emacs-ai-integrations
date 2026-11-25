@@ -6,7 +6,7 @@ import subprocess
 from typing import TYPE_CHECKING
 
 import pytest
-from agent_org_documents.schema import (
+from agent_doc_transforms.storage.db import (
     TURNS_SCHEMA_VERSION,
     immediate_transaction,
     load_turns_ddl,

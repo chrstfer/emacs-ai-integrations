@@ -7,9 +7,10 @@
 :ID: ai-integration-root
 :PACKAGE: ai-integration
 :END:
-
 =ai-integration= connects GNU Emacs with external AI coding tools, starting with the Antigravity CLI (=agy=) =Ctrl+g= external editor workflow.
+
 This literate Org-mode notebook tangles to three modular Emacs Lisp packages and three executable shell scripts.
+
 Every functional source block carries =:comments link= so edits in tangled files round-trip cleanly into this notebook through =org-babel-detangle=.
 
 The companion Python 3.14 package (=agent-org-documents=) is documented in its own literate notebook ([[file:agent-doc-transforms.org][agent-doc-transforms.org]]) and tangles under =dist/src/agent_org_documents/=.
@@ -65,14 +66,17 @@ This configuration registers zero global =org-mode-hook= or =server-visit-hook= 
     (ai-integration-agy-enable))
 #+END_SRC
 
+#+RESULTS:
+: ((/ai-integration-agy-[^/]+\.org\' . ai-integration-agy-org-mode) (^yang\.settings$ . jsonc-mode) (\.dockerfile\' . dockerfile-ts-mode) (Containerfile\' . dockerfile-ts-mode) (Dockerfile\' . dockerfile-ts-mode) (\.ya?ml\' . yaml-mode) (\.\(e?ya?\|ra\)ml\' . yaml-mode) (\.[mg]?awk\' . awk-ts-mode) (\.rs\' . rustic-mode) (\.tsx\' . tsx-ts-mode) (\.ts\' . typescript-ts-mode) (\.gv\' . graphviz-dot-mode) (\.dot\' . graphviz-dot-mode) (/git-rebase-todo\' . git-rebase-mode) (\.\(?:md\|markdown\|mkd\|mdown\|mkdn\|mdwn\|mdx\)\' . markdown-mode) (\.mmd\' . mermaid-mode) (/nginx/.+\.conf\' . nginx-mode) (nginx\.conf\' . nginx-mode) (\.tsv\' . tsv-mode) (\.[Cc][Ss][Vv]\' . csv-mode) (\.log\' . auto-revert-tail-mode) (\.elc\' . elisp-byte-code-mode) (\.gpg\(~\|\.~[0-9]+~\)?\' nil epa-file) (\.zst\' nil jka-compr) (\.dz\' nil jka-compr) (\.xz\' nil jka-compr) (\.lzma\' nil jka-compr) (\.lz\' nil jka-compr) (\.g?z\' nil jka-compr) (\.bz2\' nil jka-compr) (\.Z\' nil jka-compr) (\.ya?ml\' . yaml-ts-mode-maybe) (\.vr[hi]?\' . vera-mode) (\.tsx\' . tsx-ts-mode-maybe) (\.ts\' . typescript-ts-mode-maybe) (\.rs\' . rust-ts-mode-maybe) (\(?:\.\(?:rbw?\|ru\|rake\|thor\|axlsx\|jbuilder\|rabl\|gemspec\|podspec\)\|/\(?:Gem\|Rake\|Cap\|Thor\|Puppet\|Berks\|Brew\|Fast\|Vagrant\|Guard\|Pod\)file\)\' . ruby-mode) (\.re?st\' . rst-mode) (/\(?:Pipfile\|\.?flake8\)\' . conf-mode) (\(?:\.\(?:p\(?:th\|y[iw]?\)\)\|/\(?:SCons\(?:\(?:crip\|truc\)t\)\)\)\' . python-mode) (/\.php_cs\(?:\.dist\)?\' . php-ts-mode-maybe) (\.\(?:php\|inc\|stub\)\' . php-ts-mode-maybe) (\.\(?:php[s345]?\|phtml\)\' . php-ts-mode-maybe) (\.m\' . octave-maybe-mode) (\.lua\' . lua-mode) (\.less\' . less-css-mode) (\.[hl]?eex\' . heex-ts-mode-maybe) (/go\.work\' . go-work-ts-mode-maybe) (/go\.mod\' . go-mod-ts-mode-maybe) (\.go\' . go-ts-mode-maybe) (mix\.lock . elixir-ts-mode-maybe) (\.exs\' . elixir-ts-mode-maybe) (\.ex\' . elixir-ts-mode-maybe) (\.elixir\' . elixir-ts-mode-maybe) (\.editorconfig\' . editorconfig-conf-mode) (\(?:\(?:\(?:Contain\|Dock\)erfile\)\(?:\..*\)?\|\.[Dd]ockerfile\)\' . dockerfile-ts-mode-maybe) (\.scss\' . scss-mode) (\.cs\' . csharp-mode) (\(?:CMakeLists\.txt\|\.cmake\)\' . cmake-ts-mode-maybe) (\.awk\' . awk-mode) (\.\(u?lpc\|pike\|pmod\(\.in\)?\)\' . pike-mode) (\.idl\' . idl-mode) (\.java\' . java-mode) (\.m\' . objc-mode) (\.ii\' . c++-mode) (\.i\' . c-mode) (\.lex\' . c-mode) (\.y\(acc\)?\' . c-mode) (\.h\' . c-or-c++-mode) (\.c\' . c-mode) (\.\(CC?\|HH?\)\' . c++-mode) (\.[ch]\(pp\|xx\|\+\+\)\' . c++-mode) (\.\(cc\|hh\)\' . c++-mode) (\.\(bat\|cmd\)\' . bat-mode) (\.[sx]?html?\(\.[a-zA-Z_]+\)?\' . mhtml-mode) (\.svgz?\' . image-mode) (\.svgz?\' . xml-mode) (\.x[bp]m\' . image-mode) (\.x[bp]m\' . c-mode) (\.p[bpgn]m\' . image-mode) (\.tiff?\' . image-mode) (\.gif\' . image-mode) (\.png\' . image-mode) (\.jpe?g\' . image-mode) (\.webp\' . image-mode) (\.te?xt\' . text-mode) (\.[tT]e[xX]\' . tex-mode) (\.ins\' . tex-mode) (\.ltx\' . latex-mode) (\.dtx\' . doctex-mode) (\.org\' . org-mode) (\.dir-locals\(?:-2\)?\.el\' . lisp-data-mode) (\.eld\' . lisp-data-mode) (eww-bookmarks\' . lisp-data-mode) (tramp\' . lisp-data-mode) (/archive-contents\' . lisp-data-mode) (places\' . lisp-data-mode) (\.emacs-places\' . lisp-data-mode) (\.el\' . emacs-lisp-mode) (Project\.ede\' . emacs-lisp-mode) (\(?:\.\(?:scm\|sls\|sld\|stk\|ss\|sch\)\|/\.guile\)\' . scheme-mode) (\.l\' . lisp-mode) (\.li?sp\' . lisp-mode) (\.[fF]\' . fortran-mode) (\.for\' . fortran-mode) (\.p\' . pascal-mode) (\.pas\' . pascal-mode) (\.\(dpr\|DPR\)\' . opascal-mode) (\.\([pP]\([Llm]\|erl\|od\)\|al\)\' . perl-mode) (Imakefile\' . makefile-imake-mode) (Makeppfile\(?:\.mk\)?\' . makefile-makepp-mode) (\.makepp\' . makefile-makepp-mode) (\.mk\' . makefile-gmake-mode) (\.make\' . makefile-gmake-mode) ([Mm]akefile\' . makefile-gmake-mode) (\.am\' . makefile-automake-mode) (\.texinfo\' . texinfo-mode) (\.te?xi\' . texinfo-mode) (\.[sS]\' . asm-mode) (\.asm\' . asm-mode) (\.css\' . css-mode) (\.mixal\' . mixal-mode) (\.gcov\' . compilation-mode) (/[._]?[A-Za-z0-9-]*\(?:gdbinit\(?:\.\(?:ini?\|loader\)\)?\|gdb\.ini\)\' . gdb-script-mode) (-gdb\.gdb . gdb-script-mode) ([cC]hange\.?[lL]og?\' . change-log-mode) ([cC]hange[lL]og[-.][0-9]+\' . change-log-mode) (\$CHANGE_LOG\$\.TXT . change-log-mode) (\.scm\.[0-9]*\' . scheme-mode) (\.[ckz]?sh\'\|\.shar\'\|/\.z?profile\' . sh-mode) (\.bash\' . sh-mode) (/bash-fc\.[0-9A-Za-z]\{6\}\' . sh-mode) (\`/etc/profile\' . sh-mode) (/PKGBUILD\' . sh-mode) (\(/\|\`\)\.\(bash_\(profile\|history\|log\(in\|out\)\)\|z?log\(in\|out\)\)\' . sh-mode) (\(/\|\`\)\.\(shrc\|zshrc\|m?kshrc\|bashrc\|t?cshrc\|esrc\)\' . sh-mode) (\(/\|\`\)\.\([kz]shenv\|xinitrc\|startxrc\|xsession\)\' . sh-mode) (\.m?spec\' . sh-mode) (\.m[mes]\' . nroff-mode) (\.man\' . nroff-mode) (\.sty\' . latex-mode) (\.cl[so]\' . latex-mode) (\.bbl\' . latex-mode) (\.bib\' . bibtex-mode) (\.bst\' . bibtex-style-mode) (\.sql\' . sql-mode) (\(acinclude\|aclocal\|acsite\)\.m4\' . autoconf-mode) (\.m[4c]\' . m4-mode) (\.mf\' . metafont-mode) (\.mp\' . metapost-mode) (\.vhdl?\' . vhdl-mode) (\.article\' . text-mode) (\.letter\' . text-mode) (\.i?tcl\' . tcl-mode) (\.exp\' . tcl-mode) (\.itk\' . tcl-mode) (\.icn\' . icon-mode) (\.sim\' . simula-mode) (\.mss\' . scribe-mode) (\.f9[05]\' . f90-mode) (\.f0[38]\' . f90-mode) (\.srt\' . srecode-template-mode) (\.prolog\' . prolog-mode) (\.tar\' . tar-mode) (\.\(arc\|zip\|lzh\|lha\|zoo\|[jew]ar\|xpi\|rar\|cbr\|7z\|squashfs\|ARC\|ZIP\|LZH\|LHA\|ZOO\|[JEW]AR\|XPI\|RAR\|CBR\|7Z\|SQUASHFS\)\' . archive-mode) (\.oxt\' . archive-mode) (\.\(deb\|[oi]pk\)\' . archive-mode) (\`/tmp/Re . text-mode) (/Message[0-9]*\' . text-mode) (\`/tmp/fol/ . text-mode) (\.oak\' . scheme-mode) (\.sgml?\' . sgml-mode) (\.x[ms]l\' . xml-mode) (\.slnx\' . xml-mode) (\.dbk\' . xml-mode) (\.dtd\' . sgml-mode) (\.ds\(ss\)?l\' . dsssl-mode) (\.js[mx]?\' . javascript-mode) (\.har\' . javascript-mode) (\.json\' . js-json-mode) (\.[ds]?va?h?\' . verilog-mode) (\.by\' . bovine-grammar-mode) (\.wy\' . wisent-grammar-mode) (\.erts\' . erts-mode) ([:/\]\..*\(emacs\|gnus\|viper\)\' . emacs-lisp-mode) (\`\..*emacs\' . emacs-lisp-mode) ([:/]_emacs\' . emacs-lisp-mode) (/crontab\.X*[0-9]+\' . shell-script-mode) (\.ml\' . lisp-mode) (\.ld[si]?\' . ld-script-mode) (ld\.?script\' . ld-script-mode) (\.xs\' . c-mode) (\.x[abdsru]?[cnw]?\' . ld-script-mode) (\.zone\' . dns-mode) (\.soa\' . dns-mode) (\.asd\' . lisp-mode) (\.\(asn\|mib\|smi\)\' . snmp-mode) (\.\(as\|mi\|sm\)2\' . snmpv2-mode) (\.\(diffs?\|patch\|rej\)\' . diff-mode) (\.\(dif\|pat\)\' . diff-mode) (\.[eE]?[pP][sS]\' . ps-mode) (\.\(?:PDF\|EPUB\|CBZ\|FB2\|O?XPS\|DVI\|OD[FGPST]\|DOCX\|XLSX?\|PPTX?\|pdf\|epub\|cbz\|fb2\|o?xps\|djvu\|dvi\|od[fgpst]\|docx\|xlsx?\|pptx?\)\' . doc-view-mode-maybe) (configure\.\(ac\|in\)\' . autoconf-mode) (\.s\(v\|iv\|ieve\)\' . sieve-mode) (BROWSE\' . ebrowse-tree-mode) (\.ebrowse\' . ebrowse-tree-mode) (#\*mail\* . mail-mode) (\.g\' . antlr-mode) (\.g4\' . antlr-v4-mode) (\.mod\' . m2-mode) (\.ses\' . ses-mode) (\.docbook\' . sgml-mode) (\.com\' . dcl-mode) (/config\.\(?:bat\|log\)\' . fundamental-mode) (/\.?\(authinfo\|netrc\)\' . authinfo-mode) (\.\(?:[iI][nN][iI]\|[lL][sS][tT]\|[rR][eE][gG]\|[sS][yY][sS]\)\' . conf-mode) (\.la\' . conf-unix-mode) (\.ppd\' . conf-ppd-mode) (java.+\.conf\' . conf-javaprop-mode) (\.properties\(?:\.[a-zA-Z0-9._-]+\)?\' . conf-javaprop-mode) (\.toml\' . conf-toml-mode) (\.desktop\' . conf-desktop-mode) (npmrc\' . conf-npmrc-mode) (/\.redshift\.conf\' . conf-windows-mode) (\`/etc/\(?:DIR_COLORS\|ethers\|.?fstab\|.*hosts\|lesskey\|login\.?de\(?:fs\|vperm\)\|magic\|mtab\|pam\.d/.*\|permissions\(?:\.d/.+\)?\|protocols\|rpc\|services\)\' . conf-space-mode) (\`/etc/\(?:acpid?/.+\|aliases\(?:\.d/.+\)?\|default/.+\|group-?\|hosts\..+\|inittab\|ksysguarddrc\|opera6rc\|passwd-?\|shadow-?\|sysconfig/.+\)\' . conf-mode) ([cC]hange[lL]og[-.][-0-9a-z]+\' . change-log-mode) (/\.?\(?:gitconfig\|gnokiirc\|hgrc\|kde.*rc\|mime\.types\|wgetrc\)\' . conf-mode) (/\.mailmap\' . conf-unix-mode) (/\.\(?:asound\|enigma\|fetchmail\|gltron\|gtk\|hxplayer\|mairix\|mbsync\|msmtp\|net\|neverball\|nvidia-settings-\|offlineimap\|qt/.+\|realplayer\|reportbug\|rtorrent\.\|screen\|scummvm\|sversion\|sylpheed/.+\|xmp\)rc\' . conf-mode) (/\.\(?:gdbtkinit\|grip\|mpdconf\|notmuch-config\|orbital/.+txt\|rhosts\|tuxracer/options\)\' . conf-mode) (/\.?X\(?:default\|resource\|re\)s\> . conf-xdefaults-mode) (/X11.+app-defaults/\|\.ad\' . conf-xdefaults-mode) (/X11.+locale/.+/Compose\' . conf-colon-mode) (/X11.+locale/compose\.dir\' . conf-javaprop-mode) (\.~?[0-9]+\.[0-9][-.0-9]*~?\' nil t) (\.\(?:orig\|in\|[bB][aA][kK]\)\' nil t) ([/.]c\(?:on\)?f\(?:i?g\)?\(?:\.[a-zA-Z0-9._-]+\)?\' . conf-mode-maybe) (\.[1-9]\' . nroff-mode) (\.avif\' . image-mode) (\.art\' . image-mode) (\.avs\' . image-mode) (\.bmp\' . image-mode) (\.cmyk\' . image-mode) (\.cmyka\' . image-mode) (\.crw\' . image-mode) (\.dcm\' . image-mode) (\.dcr\' . image-mode) (\.dcx\' . image-mode) (\.dng\' . image-mode) (\.dpx\' . image-mode) (\.fax\' . image-mode) (\.heic\' . image-mode) (\.hrz\' . image-mode) (\.icb\' . image-mode) (\.icc\' . image-mode) (\.icm\' . image-mode) (\.ico\' . image-mode) (\.icon\' . image-mode) (\.jbg\' . image-mode) (\.jbig\' . image-mode) (\.jng\' . image-mode) (\.jnx\' . image-mode) (\.miff\' . image-mode) (\.mng\' . image-mode) (\.mvg\' . image-mode) (\.otb\' . image-mode) (\.p7\' . image-mode) (\.pcx\' . image-mode) (\.pdb\' . image-mode) (\.pfa\' . image-mode) (\.pfb\' . image-mode) (\.picon\' . image-mode) (\.pict\' . image-mode) (\.rgb\' . image-mode) (\.rgba\' . image-mode) (\.six\' . image-mode) (\.tga\' . image-mode) (\.wbmp\' . image-mode) (\.wmf\' . image-mode) (\.wpg\' . image-mode) (\.xcf\' . image-mode) (\.xmp\' . image-mode) (\.xwd\' . image-mode) (\.yuv\' . image-mode) (\.tgz\' . tar-mode) (\.tbz2?\' . tar-mode) (\.txz\' . tar-mode) (\.tzst\' . tar-mode) (\.kts?\' . kotlin-mode))
+
 ** Antigravity CLI (=agy=) Editor Setting
 
 Set ="editor"= in =~/.gemini/antigravity-cli/settings.json= (or export =$VISUAL=):
 
 #+BEGIN_SRC json :tangle no
-{
-  "editor": "/home/chrstfer/devel/one-off-sessions/agy-editor-emacs-integration/dist/bin/agy-emacs-editor"
-}
+  {
+    "editor": "/home/chrstfer/devel/one-off-sessions/agy-editor-emacs-integration/dist/bin/agy-emacs-editor"
+  }
 #+END_SRC
 
 ** Antigravity Lifecycle Hook (=hooks.json=)
@@ -97,151 +101,156 @@ Install or remove the =ai-integration-transcript-cache= entry in =~/.gemini/conf
 *** Install Hook Script (=dist/bin/agy-install-hooks=)
 
 #+BEGIN_SRC bash :tangle dist/bin/agy-install-hooks :shebang "#!/usr/bin/env bash" :tangle-mode (identity #o755) :comments link :padline yes
-set -euo pipefail
+  set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-HOOK_CMD="${SCRIPT_DIR}/agy-hook-cache"
-HOOK_NAME="ai-integration-transcript-cache"
-SCOPE="global"
-TARGET=""
+  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  ENV_PY="uv --project=$HOME/.cache/afw/workspace"
+  HOOK_CMD="${SCRIPT_DIR}/agy-hook-cache"
+  HOOK_NAME="ai-integration-transcript-cache"
+  SCOPE="global"
+  TARGET=""
 
-while [[ $# -gt 0 ]]; do
-    case "$1" in
-        --scope)
-            SCOPE="${2:?--scope requires global or workspace}"
-            shift 2
-            ;;
-        --target)
-            TARGET="${2:?--target requires a file path}"
-            shift 2
-            ;;
-        -h|--help)
-            echo "Usage: agy-install-hooks [--scope global|workspace] [--target PATH]"
-            exit 0
-            ;;
-        *)
-            echo "Unknown option: $1" >&2
-            exit 2
-            ;;
-    esac
-done
+  while [[ $# -gt 0 ]]; do
+      case "$1" in
+          --scope)
+              SCOPE="${2:?--scope requires global or workspace}"
+              shift 2
+              ;;
+          --target)
+              TARGET="${2:?--target requires a file path}"
+              shift 2
+              ;;
+          -h|--help)
+              echo "Usage: agy-install-hooks [--scope global|workspace] [--target PATH]"
+              exit 0
+              ;;
+          ,*)
+              echo "Unknown option: $1" >&2
+              exit 2
+              ;;
+      esac
+  done
 
-if [[ -z "$TARGET" ]]; then
-    case "$SCOPE" in
-        global) TARGET="${HOME}/.gemini/config/hooks.json" ;;
-        workspace) TARGET="${PWD}/.agents/hooks.json" ;;
-        *)
-            echo "Unsupported --scope: ${SCOPE} (expected global or workspace)" >&2
-            exit 2
-            ;;
-    esac
-fi
+  if [[ -z "$TARGET" ]]; then
+      case "$SCOPE" in
+          global) TARGET="${HOME}/.gemini/config/hooks.json" ;;
+          workspace) TARGET="${PWD}/.agents/hooks.json" ;;
+          ,*)
+              echo "Unsupported --scope: ${SCOPE} (expected global or workspace)" >&2
+              exit 2
+              ;;
+      esac
+  fi
 
-python3 - "$TARGET" "$HOOK_NAME" "$HOOK_CMD" <<'PY'
-import json
-import os
-import sys
-from pathlib import Path
-
-target = Path(sys.argv[1]).expanduser()
-hook_name = sys.argv[2]
-hook_cmd = sys.argv[3]
-
-data: dict[str, object] = {}
-if target.is_file():
-    raw = target.read_text(encoding="utf-8").strip()
-    if raw:
-        parsed = json.loads(raw)
-        if not isinstance(parsed, dict):
-            raise SystemExit(f"Expected JSON object in {target}")
-        data = parsed
-
-data[hook_name] = {
-    "SessionStart": [{"type": "command", "command": hook_cmd, "timeout": 5}],
-    "Stop": [{"type": "command", "command": hook_cmd, "timeout": 5}],
-}
-
-target.parent.mkdir(parents=True, exist_ok=True)
-tmp = target.with_suffix(f".{os.getpid()}.tmp")
-tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-tmp.replace(target)
-print(f"Installed hook '{hook_name}' in {target}")
-PY
+  $ENV_PY scripts/install_hook.py "$TARGET" "$HOOK_NAME" "$HOOK_CMD"
 #+END_SRC
+
+#+begin_src python :tangle scripts/install_hook.py
+  # no shebang because depends on having afw workspace setup and if not we've rather fail faster
+  import json
+  import os
+  import sys
+  from pathlib import Path
+
+  target = Path(sys.argv[1]).expanduser()
+  hook_name = sys.argv[2]
+  hook_cmd = sys.argv[3]
+
+  data: dict[str, object] = {}
+  if target.is_file():
+      raw = target.read_text(encoding="utf-8").strip()
+      if raw:
+          parsed = json.loads(raw)
+          if not isinstance(parsed, dict):
+              raise SystemExit(f"Expected JSON object in {target}")
+          data = parsed
+
+  data[hook_name] = {
+      "SessionStart": [{"type": "command", "command": hook_cmd, "timeout": 5}],
+      "Stop": [{"type": "command", "command": hook_cmd, "timeout": 5}],
+  }
+
+  target.parent.mkdir(parents=True, exist_ok=True)
+  tmp = target.with_suffix(f".{os.getpid()}.tmp")
+  tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+  tmp.replace(target)
+  print(f"Installed hook '{hook_name}' in {target}")
+#+end_src
 
 *** Uninstall Hook Script (=dist/bin/agy-uninstall-hooks=)
 
 #+BEGIN_SRC bash :tangle dist/bin/agy-uninstall-hooks :shebang "#!/usr/bin/env bash" :tangle-mode (identity #o755) :comments link :padline yes
-set -euo pipefail
+  set -euo pipefail
 
-HOOK_NAME="ai-integration-transcript-cache"
-SCOPE="global"
-TARGET=""
+  HOOK_NAME="ai-integration-transcript-cache"
+  SCOPE="global"
+  TARGET=""
 
-while [[ $# -gt 0 ]]; do
-    case "$1" in
-        --scope)
-            SCOPE="${2:?--scope requires global or workspace}"
-            shift 2
-            ;;
-        --target)
-            TARGET="${2:?--target requires a file path}"
-            shift 2
-            ;;
-        -h|--help)
-            echo "Usage: agy-uninstall-hooks [--scope global|workspace] [--target PATH]"
-            exit 0
-            ;;
-        *)
-            echo "Unknown option: $1" >&2
-            exit 2
-            ;;
-    esac
-done
+  while [[ $# -gt 0 ]]; do
+      case "$1" in
+          --scope)
+              SCOPE="${2:?--scope requires global or workspace}"
+              shift 2
+              ;;
+          --target)
+              TARGET="${2:?--target requires a file path}"
+              shift 2
+              ;;
+          -h|--help)
+              echo "Usage: agy-uninstall-hooks [--scope global|workspace] [--target PATH]"
+              exit 0
+              ;;
+          ,*)
+              echo "Unknown option: $1" >&2
+              exit 2
+              ;;
+      esac
+  done
 
-if [[ -z "$TARGET" ]]; then
-    case "$SCOPE" in
-        global) TARGET="${HOME}/.gemini/config/hooks.json" ;;
-        workspace) TARGET="${PWD}/.agents/hooks.json" ;;
-        *)
-            echo "Unsupported --scope: ${SCOPE} (expected global or workspace)" >&2
-            exit 2
-            ;;
-    esac
-fi
+  if [[ -z "$TARGET" ]]; then
+      case "$SCOPE" in
+          global) TARGET="${HOME}/.gemini/config/hooks.json" ;;
+          workspace) TARGET="${PWD}/.agents/hooks.json" ;;
+          ,*)
+              echo "Unsupported --scope: ${SCOPE} (expected global or workspace)" >&2
+              exit 2
+              ;;
+      esac
+  fi
 
-python3 - "$TARGET" "$HOOK_NAME" <<'PY'
-import json
-import os
-import sys
-from pathlib import Path
+  # TODO: combine the hook installers into one python script, and store it in the plugin.
+  python3 - "$TARGET" "$HOOK_NAME" <<'PY'
+  import json
+  import os
+  import sys
+  from pathlib import Path
 
-target = Path(sys.argv[1]).expanduser()
-hook_name = sys.argv[2]
+  target = Path(sys.argv[1]).expanduser()
+  hook_name = sys.argv[2]
 
-if not target.is_file():
-    print(f"No hooks file found at {target}; nothing to remove.")
-    raise SystemExit(0)
+  if not target.is_file():
+      print(f"No hooks file found at {target}; nothing to remove.")
+      raise SystemExit(0)
 
-raw = target.read_text(encoding="utf-8").strip()
-if not raw:
-    print(f"Empty hooks file at {target}; nothing to remove.")
-    raise SystemExit(0)
+  raw = target.read_text(encoding="utf-8").strip()
+  if not raw:
+      print(f"Empty hooks file at {target}; nothing to remove.")
+      raise SystemExit(0)
 
-data = json.loads(raw)
-if not isinstance(data, dict):
-    raise SystemExit(f"Expected JSON object in {target}")
+  data = json.loads(raw)
+  if not isinstance(data, dict):
+      raise SystemExit(f"Expected JSON object in {target}")
 
-if hook_name not in data:
-    print(f"Hook '{hook_name}' not present in {target}.")
-    raise SystemExit(0)
+  if hook_name not in data:
+      print(f"Hook '{hook_name}' not present in {target}.")
+      raise SystemExit(0)
 
-del data[hook_name]
-tmp = target.with_suffix(f".{os.getpid()}.tmp")
-tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-tmp.replace(target)
-print(f"Removed hook '{hook_name}' from {target}")
-PY
+  del data[hook_name]
+  tmp = target.with_suffix(f".{os.getpid()}.tmp")
+  tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+  tmp.replace(target)
+  print(f"Removed hook '{hook_name}' from {target}")
+  PY
 #+END_SRC
 
 * General Utilities (=utils/my-general-utilities.el=)
@@ -555,6 +564,9 @@ or `ai-integration-agy-template-file'.  Set to nil to start blank."
 (defvar-local ai-integration-agy--cwd nil
   "Working directory of the invoking `agy' process for this staging buffer.")
 
+(defvar-local ai-integration-agy--profile 'chat-turn
+  "Active document profile for this buffer.")
+
 (defvar-local ai-integration-agy--initialized nil
   "Non-nil after `ai-integration-agy--setup-buffer' completes in this buffer.")
 
@@ -570,10 +582,58 @@ or `ai-integration-agy-template-file'.  Set to nil to start blank."
 Handle frame-level parameters (such as ="ai-integration-fill-column"=) through =frame-param-handlers= without mutating unrelated buffers' =default-directory=.
 
 #+BEGIN_SRC emacs-lisp
+(defun ai-integration-agy--parse-profile (value)
+  "Parse frame or buffer profile VALUE into a canonical symbol.
+Recognizes `artifact-org', `artifact-md', `passthrough', and `chat-turn'."
+  (let ((sym (cond
+              ((symbolp value) value)
+              ((and (stringp value) (not (string-empty-p value)))
+               (intern value))
+              (t nil))))
+    (when (memq sym '(artifact-org artifact-md passthrough chat-turn))
+      sym)))
+
+(defun ai-integration-agy--setup-artifact-buffer (profile &optional target)
+  "Configure current buffer for artifact editing with PROFILE and TARGET.
+Activates `org-mode', dissociates from the staged file while preserving
+its path in `ai-integration-agy--edit-file', stores `profile' and
+`target-file' buffer-locally, and enables `ai-integration-artifact-mode'.
+Never injects chat headings or topmatter."
+  (let ((resolved-target
+         (or (and (stringp target) (not (string-empty-p target)) target)
+             ai-integration-agy--target-file
+             (ai-integration-agy--read-buffer-keyword "AI_INTEGRATION_TARGET")))
+        (edit-file (or ai-integration-agy--edit-file buffer-file-name)))
+    (unless (derived-mode-p 'org-mode)
+      (org-mode))
+    (setq-local ai-integration-agy--profile profile)
+    (setq-local ai-integration-agy--target-file resolved-target)
+    (setq-local ai-integration-agy--edit-file edit-file)
+    (setq-local ai-integration-agy--initialized t)
+    (setq-local make-backup-files nil)
+    (setq-local auto-save-default nil)
+    (setq-local fill-column (ai-integration-agy--resolve-fill-column))
+    (when edit-file
+      (when buffer-file-name
+        (unlock-buffer))
+      (setq buffer-file-name nil
+            buffer-file-truename nil)
+      (rename-buffer
+       (format "*agy-artifact:%s*"
+               (if (and resolved-target (not (string-empty-p resolved-target)))
+                   (file-name-nondirectory resolved-target)
+                 (symbol-name profile)))
+       t)
+      (add-hook 'write-contents-functions
+                #'ai-integration-agy--write-contents nil t))
+    (ai-integration-artifact-mode 1)
+    (set-buffer-modified-p nil)))
+
 (defun ai-integration-agy--handle-fill-column-param (frame value)
   "Apply frame parameter VALUE as the default `fill-column' on FRAME.
 Stores the numeric width on FRAME's `ai-integration-fill-column' parameter
-and updates the current buffer when it uses `ai-integration-agy-org-mode'."
+and updates the current buffer when it uses `ai-integration-agy-org-mode'
+or `ai-integration-artifact-mode'."
   (let ((cols (cond
                ((integerp value) value)
                ((and (stringp value) (string-match-p "\\`[0-9]+\\'" value))
@@ -582,14 +642,44 @@ and updates the current buffer when it uses `ai-integration-agy-org-mode'."
     (when (and cols (> cols 0))
       (set-frame-parameter frame 'ai-integration-fill-column cols)
       (with-current-buffer (window-buffer (frame-selected-window frame))
-        (when (derived-mode-p 'ai-integration-agy-org-mode)
+        (when (or (derived-mode-p 'ai-integration-agy-org-mode)
+                  (bound-and-true-p ai-integration-artifact-mode))
           (setq-local fill-column cols))))))
+
+(defun ai-integration-agy--handle-profile-param (frame value)
+  "Apply frame parameter VALUE as `ai-integration-profile' on FRAME.
+When VALUE is `artifact-org' or `artifact-md', activates `org-mode' and
+`ai-integration-artifact-mode' in a dissociated buffer."
+  (when-let* ((profile (ai-integration-agy--parse-profile value)))
+    (set-frame-parameter frame 'ai-integration-profile profile)
+    (when (and (frame-live-p frame)
+               (memq profile '(artifact-org artifact-md)))
+      (with-current-buffer (window-buffer (frame-selected-window frame))
+        (ai-integration-agy--setup-artifact-buffer
+         profile (frame-parameter frame 'ai-integration-target))))))
+
+(defun ai-integration-agy--handle-target-param (frame value)
+  "Apply frame parameter VALUE as `ai-integration-target' on FRAME.
+Stores the target file path on FRAME and buffer-locally when active."
+  (when (and (stringp value) (not (string-empty-p value)))
+    (set-frame-parameter frame 'ai-integration-target value)
+    (when (frame-live-p frame)
+      (with-current-buffer (window-buffer (frame-selected-window frame))
+        (when (or ai-integration-agy--initialized
+                  (bound-and-true-p ai-integration-artifact-mode))
+          (setq-local ai-integration-agy--target-file value))))))
 
 (defun ai-integration-agy--register-frame-handlers ()
   "Register `ai-integration' frame parameter handlers with `frame-param-handlers'."
   (frame-param-handlers-register
    "ai-integration-fill-column"
-   #'ai-integration-agy--handle-fill-column-param))
+   #'ai-integration-agy--handle-fill-column-param)
+  (frame-param-handlers-register
+   "ai-integration-profile"
+   #'ai-integration-agy--handle-profile-param)
+  (frame-param-handlers-register
+   "ai-integration-target"
+   #'ai-integration-agy--handle-target-param))
 #+END_SRC
 
 ** Buffer-Scoped Metadata Readers
@@ -1065,7 +1155,10 @@ Returns the opened native Emacs `sqlite' handle."
 
 ;;;###autoload
 (defun ai-integration-agy-commit ()
-  "Save the edit file, write `* Input' to `agy''s temp file, and close frame."
+  "Save the edit file, write output to `agy''s temp file, and close frame.
+When `ai-integration-agy--profile' is `artifact-org' or `artifact-md',
+writes the full widened buffer verbatim without `* Input' extraction or
+heading-level reduction."
   (interactive)
   (let ((target (or ai-integration-agy--target-file
                     (ai-integration-agy--read-buffer-keyword "AI_INTEGRATION_TARGET"))))
@@ -1073,8 +1166,13 @@ Returns the opened native Emacs `sqlite' handle."
       (user-error "No agy target file associated with this buffer"))
     (when ai-integration-agy--edit-file
       (ai-integration-agy-save-edit))
-    (let ((input-text (ai-integration-agy-extract-input)))
-      (write-region input-text nil target nil 'silent))
+    (let ((output-text
+           (if (memq ai-integration-agy--profile '(artifact-org artifact-md))
+               (save-restriction
+                 (widen)
+                 (buffer-substring-no-properties (point-min) (point-max)))
+             (ai-integration-agy-extract-input))))
+      (write-region output-text nil target nil 'silent))
     (ai-integration-agy--finish-session)))
 
 ;;;###autoload
@@ -1082,6 +1180,52 @@ Returns the opened native Emacs `sqlite' handle."
   "Abort editing without modifying `agy''s temporary file and close the frame."
   (interactive)
   (ai-integration-agy--finish-session))
+
+(defun ai-integration-artifact-commit ()
+  "Commit the active artifact buffer verbatim."
+  (interactive)
+  (if (and (bound-and-true-p ai-integration-core--context)
+           (fboundp 'ai-integration-edit-commit))
+      (ai-integration-edit-commit)
+    (ai-integration-agy-commit)))
+
+(defun ai-integration-artifact-abort ()
+  "Abort artifact editing without modifying the target file."
+  (interactive)
+  (if (and (bound-and-true-p ai-integration-core--context)
+           (fboundp 'ai-integration-edit-abort))
+      (ai-integration-edit-abort)
+    (ai-integration-agy-abort)))
+
+(defun ai-integration-artifact-save ()
+  "Save the staged artifact copy."
+  (interactive)
+  (if (and (bound-and-true-p ai-integration-core--context)
+           (fboundp 'ai-integration-edit-save-edit))
+      (ai-integration-edit-save-edit)
+    (ai-integration-agy-save-edit)))
+
+(defvar-keymap ai-integration-artifact-mode-map
+  :doc "Keymap active in `ai-integration-artifact-mode' buffers."
+  "C-c C-]" #'ai-integration-artifact-commit
+  "<remap> <server-edit>" #'ai-integration-artifact-commit
+  "<remap> <save-buffer>" #'ai-integration-artifact-save
+  "C-c C-k" #'ai-integration-artifact-abort)
+
+;;;###autoload
+(define-minor-mode ai-integration-artifact-mode
+  "Minor mode for verbatim artifact editing, commit, abort, and save in `agy'."
+  :lighter " AgyArtifact"
+  :keymap ai-integration-artifact-mode-map
+  :group 'ai-integration
+  (if ai-integration-artifact-mode
+      (progn
+        (setq-local header-line-format
+                    "Artifact: C-c C-] / C-x # commit, C-x C-s save staged, C-c C-k abort")
+        (visual-line-mode 1)
+        (when (fboundp 'visual-wrap-prefix-mode)
+          (visual-wrap-prefix-mode 1)))
+    (kill-local-variable 'header-line-format)))
 #+END_SRC
 
 ** Minor Mode, Derived Major Mode, and Zero-Global-Hook Activation
@@ -1221,7 +1365,9 @@ session setup, initial folding, optional default template insertion, and
   (interactive)
   (setq auto-mode-alist
         (assoc-delete-all "/ai-integration-agy-[^/]+\\.org\\'" auto-mode-alist))
-  (frame-param-handlers-unregister "ai-integration-fill-column"))
+  (frame-param-handlers-unregister "ai-integration-fill-column")
+  (frame-param-handlers-unregister "ai-integration-profile")
+  (frame-param-handlers-unregister "ai-integration-target"))
 
 (provide 'ai-integration)
 ;;; ai-integration.el ends here
@@ -1278,6 +1424,7 @@ Place the =lexical-binding= cookie on line 1 with =:comments no= so Org does not
 (defvar ai-integration-core--context)
 (defvar ai-integration-core--initialized)
 (defvar ai-integration-core--input-modified)
+(declare-function ai-integration-artifact-mode "ai-integration-edit" (&optional arg))
 #+END_SRC
 
 *** Customizations
@@ -1333,6 +1480,7 @@ Defines the harness-agnostic =ai-integration-core-turn-context= record and publi
 (cl-defstruct ai-integration-core-turn-context
   "Metadata and lifecycle hooks describing an active AI turn buffer."
   harness
+  (profile 'chat-turn)
   turn-id
   session-id
   parent-turn-id
@@ -1523,12 +1671,20 @@ above the calling terminal, then kills BUFFER if still live."
   "Register `ai-integration' handlers with `frame-param-handlers'."
   (frame-param-handlers-register
    "ai-integration-fill-column"
-   #'ai-integration-core--handle-fill-column-param))
+   #'ai-integration-core--handle-fill-column-param)
+  (frame-param-handlers-register
+   "ai-integration-profile"
+   #'ai-integration-core--handle-profile-param)
+  (frame-param-handlers-register
+   "ai-integration-target"
+   #'ai-integration-core--handle-target-param))
 
 ;;;###autoload
 (defun ai-integration-core-unregister-frame-handlers ()
   "Unregister `ai-integration' handlers from `frame-param-handlers'."
-  (frame-param-handlers-unregister "ai-integration-fill-column"))
+  (frame-param-handlers-unregister "ai-integration-fill-column")
+  (frame-param-handlers-unregister "ai-integration-profile")
+  (frame-param-handlers-unregister "ai-integration-target"))
 
 ;;;###autoload
 (defun ai-integration-core-register-kirigami-mode (mode-symbol)
@@ -1703,6 +1859,62 @@ Installed buffer-locally on `write-contents-functions' so callers such as
     (funcall save-fn)
     t))
 
+(defun ai-integration-core--parse-profile (value)
+  "Parse frame or buffer profile VALUE into a canonical symbol.
+Recognizes `artifact-org', `artifact-md', `passthrough', and `chat-turn'."
+  (let ((sym (cond
+              ((symbolp value) value)
+              ((and (stringp value) (not (string-empty-p value)))
+               (intern value))
+              (t nil))))
+    (when (memq sym '(artifact-org artifact-md passthrough chat-turn))
+      sym)))
+
+(defun ai-integration-core--setup-artifact-buffer (profile &optional target)
+  "Configure the current buffer for artifact editing with PROFILE and TARGET.
+Activates `org-mode', dissociates the buffer from its staged file while
+preserving its path as `turn-file' on `ai-integration-core--context',
+sets `fill-column', and enables `ai-integration-artifact-mode'.
+Never injects chat headings or topmatter."
+  (let* ((resolved-target
+          (or (and (stringp target) (not (string-empty-p target)) target)
+              (and ai-integration-core--context
+                   (ai-integration-core-turn-context-target-file
+                    ai-integration-core--context))
+              (ai-integration-core-read-keyword "AI_INTEGRATION_TARGET")))
+         (turn-file
+          (or (and ai-integration-core--context
+                   (ai-integration-core-turn-context-turn-file
+                    ai-integration-core--context))
+              buffer-file-name))
+         (ctx (or ai-integration-core--context
+                  (make-ai-integration-core-turn-context
+                   :harness "agy"
+                   :profile profile
+                   :target-file resolved-target
+                   :turn-file turn-file))))
+    (setf (ai-integration-core-turn-context-profile ctx) profile
+          (ai-integration-core-turn-context-target-file ctx) resolved-target
+          (ai-integration-core-turn-context-turn-file ctx) turn-file)
+    (unless (derived-mode-p 'org-mode)
+      (org-mode))
+    (setq-local ai-integration-core--context ctx)
+    (setq-local ai-integration-core--initialized t)
+    (setq-local make-backup-files nil)
+    (setq-local auto-save-default nil)
+    (setq-local fill-column (ai-integration-core-resolve-fill-column))
+    (when (or buffer-file-name turn-file)
+      (ai-integration-core-dissociate-buffer
+       (format "*artifact:%s*"
+               (if (and resolved-target (not (string-empty-p resolved-target)))
+                   (file-name-nondirectory resolved-target)
+                 (symbol-name profile)))))
+    (require 'ai-integration-edit nil t)
+    (when (fboundp 'ai-integration-artifact-mode)
+      (ai-integration-artifact-mode 1))
+    (set-buffer-modified-p nil)
+    ctx))
+
 (defun ai-integration-core--handle-fill-column-param (frame value)
   "Apply frame parameter VALUE as the `fill-column' default on FRAME.
 Stores the parsed width on FRAME's `ai-integration-fill-column' parameter
@@ -1714,6 +1926,30 @@ and updates the selected buffer when it is an active turn buffer."
         (when (or ai-integration-core--context
                   ai-integration-core--initialized)
           (setq-local fill-column cols))))))
+
+(defun ai-integration-core--handle-profile-param (frame value)
+  "Apply frame parameter VALUE as `ai-integration-profile' on FRAME.
+When VALUE is `artifact-org' or `artifact-md', activates `org-mode' and
+`ai-integration-artifact-mode' in a dissociated buffer."
+  (when-let* ((profile (ai-integration-core--parse-profile value)))
+    (set-frame-parameter frame 'ai-integration-profile profile)
+    (when (and (frame-live-p frame)
+               (memq profile '(artifact-org artifact-md)))
+      (with-current-buffer (window-buffer (frame-selected-window frame))
+        (ai-integration-core--setup-artifact-buffer
+         profile (frame-parameter frame 'ai-integration-target))))))
+
+(defun ai-integration-core--handle-target-param (frame value)
+  "Apply frame parameter VALUE as `ai-integration-target' on FRAME.
+Updates the selected buffer's context `target-file' when present."
+  (when (and (stringp value) (not (string-empty-p value)))
+    (set-frame-parameter frame 'ai-integration-target value)
+    (when (frame-live-p frame)
+      (with-current-buffer (window-buffer (frame-selected-window frame))
+        (when ai-integration-core--context
+          (setf (ai-integration-core-turn-context-target-file
+                 ai-integration-core--context)
+                value))))))
 
 (defun ai-integration-core--add-mode-to-kirigami (mode-symbol)
   "Add MODE-SYMBOL to the `org-mode' entry in `kirigami-fold-list'."
@@ -1904,9 +2140,13 @@ back to `buffer-file-name') and clears the buffer's modified flag."
 
 ;;;###autoload
 (defun ai-integration-edit-commit ()
-  "Save the turn file, write `* Input' to target, and finish the turn."
+  "Save the turn file, write output to target, and finish the turn.
+When the active context's `profile' is `artifact-org' or `artifact-md',
+writes the full widened buffer verbatim without `* Input' extraction or
+heading-level reduction.  Otherwise extracts `* Input'."
   (interactive)
   (let* ((ctx (ai-integration-core-current-context))
+         (profile (and ctx (ai-integration-core-turn-context-profile ctx)))
          (target (or (and ctx (ai-integration-core-turn-context-target-file ctx))
                      (ai-integration-core-read-keyword "AI_INTEGRATION_TARGET")))
          (turn-file (or (and ctx (ai-integration-core-turn-context-turn-file ctx))
@@ -1915,9 +2155,14 @@ back to `buffer-file-name') and clears the buffer's modified flag."
       (user-error "No target file associated with this turn buffer"))
     (when (and (stringp turn-file) (not (string-empty-p turn-file)))
       (ai-integration-edit-save-edit))
-    (let ((input-text (ai-integration-edit-extract-input)))
+    (let ((output-text
+           (if (memq profile '(artifact-org artifact-md))
+               (save-restriction
+                 (widen)
+                 (buffer-substring-no-properties (point-min) (point-max)))
+             (ai-integration-edit-extract-input))))
       (make-directory (file-name-directory (expand-file-name target)) t)
-      (write-region input-text nil target nil 'silent))
+      (write-region output-text nil target nil 'silent))
     (ai-integration-core-finish-turn)))
 
 ;;;###autoload
@@ -1959,6 +2204,67 @@ was never modified."
                     #'ai-integration-edit-write-contents nil t)))
     (when (and ai-integration-edit-header-line
                (equal header-line-format ai-integration-edit-header-line))
+      (kill-local-variable 'header-line-format))
+    (remove-hook 'write-contents-functions
+                 #'ai-integration-edit-write-contents t)))
+
+(defcustom ai-integration-artifact-header-line
+  "Artifact: C-c C-] / C-x # commit, C-x C-s save staged, C-c C-k abort"
+  "Header line displayed in `ai-integration-artifact-mode' buffers.
+Set to nil to disable the header line."
+  :type '(choice (const :tag "Disabled" nil) string)
+  :group 'ai-integration)
+
+(declare-function ai-integration-agy-commit "ai-integration" ())
+(declare-function ai-integration-agy-abort "ai-integration" ())
+(declare-function ai-integration-agy-save-edit "ai-integration" ())
+
+(defun ai-integration-artifact-commit ()
+  "Commit the active artifact buffer verbatim."
+  (interactive)
+  (if (and (not (ai-integration-core-current-context))
+           (fboundp 'ai-integration-agy-commit))
+      (ai-integration-agy-commit)
+    (ai-integration-edit-commit)))
+
+(defun ai-integration-artifact-abort ()
+  "Abort artifact editing without modifying the target file."
+  (interactive)
+  (if (and (not (ai-integration-core-current-context))
+           (fboundp 'ai-integration-agy-abort))
+      (ai-integration-agy-abort)
+    (ai-integration-edit-abort)))
+
+(defun ai-integration-artifact-save ()
+  "Save the staged artifact copy."
+  (interactive)
+  (if (and (not (ai-integration-core-current-context))
+           (fboundp 'ai-integration-agy-save-edit))
+      (ai-integration-agy-save-edit)
+    (ai-integration-edit-save-edit)))
+
+(defvar-keymap ai-integration-artifact-mode-map
+  :doc "Keymap active in `ai-integration-artifact-mode' buffers."
+  "C-c C-]" #'ai-integration-artifact-commit
+  "<remap> <server-edit>" #'ai-integration-artifact-commit
+  "<remap> <save-buffer>" #'ai-integration-artifact-save
+  "C-c C-k" #'ai-integration-artifact-abort)
+
+;;;###autoload
+(define-minor-mode ai-integration-artifact-mode
+  "Minor mode for verbatim artifact editing, commit, abort, and save."
+  :lighter " AIArtifact"
+  :keymap ai-integration-artifact-mode-map
+  :group 'ai-integration
+  (if ai-integration-artifact-mode
+      (progn
+        (when ai-integration-artifact-header-line
+          (setq-local header-line-format ai-integration-artifact-header-line))
+        (unless write-contents-functions
+          (add-hook 'write-contents-functions
+                    #'ai-integration-edit-write-contents nil t)))
+    (when (and ai-integration-artifact-header-line
+               (equal header-line-format ai-integration-artifact-header-line))
       (kill-local-variable 'header-line-format))
     (remove-hook 'write-contents-functions
                  #'ai-integration-edit-write-contents t)))
@@ -3021,7 +3327,7 @@ Place the =lexical-binding= cookie on line 1 with =:comments no= so Org does not
 
 ;; Provides the native GNU Emacs 31 `sqlite' metadata and lineage index
 ;; for `ai-integration' turn files, sharing the authoritative v1 DDL in
-;; `docs/schema/turns.sql' with the Python `agent_org_documents' package.
+;; `docs/schema/turns.sql' with the Python `agent_doc_transforms' package.
 ;; Both runtimes open `<cache-root>/turns.sqlite3' in WAL mode with
 ;; `foreign_keys = ON', `busy_timeout = 3000', and explicit `BEGIN IMMEDIATE'
 ;; write transactions with transient lock retries.
@@ -3529,7 +3835,7 @@ Supports optional HARNESS, PROJECT, PARENT-SESSION-ID, and LIMIT filters."
 
 (defun ai-integration-db-latest-committed-turn (db session-id)
   "Return the latest committed turn plist for SESSION-ID in DB, or nil.
-Matches `agent_org_documents.staging.next_turn_lineage' ordering."
+Matches `agent_doc_transforms.storage.db.next_turn_lineage' ordering."
   (ai-integration-db--require-non-empty session-id "session-id")
   (car (ai-integration-db--select-plists
         db
@@ -3669,14 +3975,30 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 SESSION_CWD="$PWD"
 DEFAULT_FILL_COLUMN="${AI_INTEGRATION_FILL_COLUMN:-120}"
+if [[ ! "$DEFAULT_FILL_COLUMN" =~ ^[0-9]+$ ]] || [[ "$DEFAULT_FILL_COLUMN" -le 0 ]]; then
+    DEFAULT_FILL_COLUMN=120
+fi
+
+TERM_COLS=""
+if command -v tput >/dev/null 2>&1; then
+    TERM_COLS="$(tput cols 2>/dev/null || true)"
+fi
+if [[ "$TERM_COLS" =~ ^[0-9]+$ ]] && [[ "$TERM_COLS" -gt 4 ]]; then
+    EFFECTIVE_WIDTH=$(( TERM_COLS - 4 ))
+else
+    EFFECTIVE_WIDTH=100
+fi
+if [[ "$EFFECTIVE_WIDTH" -gt "$DEFAULT_FILL_COLUMN" ]]; then
+    EFFECTIVE_WIDTH="$DEFAULT_FILL_COLUMN"
+fi
 
 run_python() {
     if [[ -x "$PROJECT_ROOT/.venv/bin/python" ]]; then
-        "$PROJECT_ROOT/.venv/bin/python" -m agent_org_documents "$@"
+        "$PROJECT_ROOT/.venv/bin/python" -m agent_doc_transforms "$@"
     elif command -v uv >/dev/null 2>&1; then
-        uv run --project "$PROJECT_ROOT" python -m agent_org_documents "$@"
+        uv run --project "$PROJECT_ROOT" python -m agent_doc_transforms "$@"
     else
-        PYTHONPATH="$PROJECT_ROOT/dist/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_org_documents "$@"
+        PYTHONPATH="$PROJECT_ROOT/dist/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_doc_transforms "$@"
     fi
 }
 
@@ -3731,7 +4053,10 @@ PREP_ARGS=(
     prepare-staging
     --target "$TARGET_FILE"
     --cwd "$SESSION_CWD"
-    --print-edit-meta
+    --max-table-width "$EFFECTIVE_WIDTH"
+    --table-format "${AI_INTEGRATION_TABLE_FORMAT:-table.el}"
+    --profile "${AI_INTEGRATION_PROFILE:-auto}"
+    --print-profile-meta
 )
 if [[ -n "$SESSION_KEY" ]]; then
     PREP_ARGS+=(--session-key "$SESSION_KEY")
@@ -3751,18 +4076,29 @@ umask 0077
 META_OUT="$(run_python "${PREP_ARGS[@]}")"
 umask "$OLD_UMASK"
 
-IFS=$'\t' read -r STAGING_FILE INPUT_LINE <<<"$META_OUT"
+IFS=$'\t' read -r PROFILE OPEN_FILE INPUT_LINE <<<"$META_OUT"
 
-FRAME_PARAMS="$(build_frame_params \
-    "str:name=agy-editor" \
-    "raw:ai-integration-fill-column=${DEFAULT_FILL_COLUMN}")"
+FRAME_ARG_SPECS=(
+    "str:name=agy-editor"
+    "raw:ai-integration-fill-column=${EFFECTIVE_WIDTH}"
+)
+if [[ "$PROFILE" == "artifact-org" || "$PROFILE" == "artifact-md" ]]; then
+    FRAME_ARG_SPECS+=(
+        "str:ai-integration-profile=${PROFILE}"
+        "str:ai-integration-target=${TARGET_FILE}"
+    )
+fi
+FRAME_PARAMS="$(build_frame_params "${FRAME_ARG_SPECS[@]}")"
 
 set +e
-if [[ "$INPUT_LINE" =~ ^[0-9]+$ ]]; then
-    "${EMACSCLIENT:-emacsclient}" -c -nw -F "$FRAME_PARAMS" "+${INPUT_LINE}" "$STAGING_FILE"
+if [[ "$PROFILE" == "passthrough" ]]; then
+    "${EMACSCLIENT:-emacsclient}" -c -nw -F "$FRAME_PARAMS" "$OPEN_FILE"
+    EDITOR_STATUS=$?
+elif [[ "$INPUT_LINE" =~ ^[0-9]+$ ]] && [[ "$INPUT_LINE" -gt 0 ]]; then
+    "${EMACSCLIENT:-emacsclient}" -c -nw -F "$FRAME_PARAMS" "+${INPUT_LINE}" "$OPEN_FILE"
     EDITOR_STATUS=$?
 else
-    "${EMACSCLIENT:-emacsclient}" -c -nw -F "$FRAME_PARAMS" "$STAGING_FILE"
+    "${EMACSCLIENT:-emacsclient}" -c -nw -F "$FRAME_PARAMS" "$OPEN_FILE"
     EDITOR_STATUS=$?
 fi
 set -e
@@ -3782,11 +4118,11 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 run_python() {
     if [[ -x "$PROJECT_ROOT/.venv/bin/python" ]]; then
-        "$PROJECT_ROOT/.venv/bin/python" -m agent_org_documents "$@"
+        "$PROJECT_ROOT/.venv/bin/python" -m agent_doc_transforms "$@"
     elif command -v uv >/dev/null 2>&1; then
-        uv run --project "$PROJECT_ROOT" python -m agent_org_documents "$@"
+        uv run --project "$PROJECT_ROOT" python -m agent_doc_transforms "$@"
     else
-        PYTHONPATH="$PROJECT_ROOT/dist/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_org_documents "$@"
+        PYTHONPATH="$PROJECT_ROOT/dist/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_doc_transforms "$@"
     fi
 }
 
@@ -3816,11 +4152,11 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 run_python() {
     if [[ -x "$PROJECT_ROOT/.venv/bin/python" ]]; then
-        "$PROJECT_ROOT/.venv/bin/python" -m agent_org_documents "$@"
+        "$PROJECT_ROOT/.venv/bin/python" -m agent_doc_transforms "$@"
     elif command -v uv >/dev/null 2>&1; then
-        uv run --project "$PROJECT_ROOT" python -m agent_org_documents "$@"
+        uv run --project "$PROJECT_ROOT" python -m agent_doc_transforms "$@"
     else
-        PYTHONPATH="$PROJECT_ROOT/dist/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_org_documents "$@"
+        PYTHONPATH="$PROJECT_ROOT/dist/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m agent_doc_transforms "$@"
     fi
 }
 
@@ -4248,7 +4584,6 @@ fi
 :PROPERTIES:
 :CATEGORY: standards
 :END:
-
 *** Emacs Lisp and Emacs 31 Standards
 - *Lexical binding on line 1*: Every tangled =.el= file places =-*- lexical-binding: t; -*-= on line 1 (via =:comments no= on the cookie block) to pass strict byte-compilation.
 - *Modern keymaps (=defvar-keymap=)*: Uses Emacs 29+ declarative =defvar-keymap= with command remapping (=<remap> <server-edit>=) rather than manual =make-sparse-keymap= and =define-key= boilerplate.
@@ -4275,7 +4610,6 @@ fi
 :PROPERTIES:
 :CATEGORY: emacs-tips
 :END:
-
 A running list of built-in Emacs 31 features and config patterns worth exploring together in a dedicated Emacs config session:
 
 - *=ibuffer=* (=C-x C-b= remap): Filter, group by project/VC root (=ibuffer-vc= / =ibuffer-project=), mark, save, and batch-kill buffers instead of vanilla =list-buffers=.

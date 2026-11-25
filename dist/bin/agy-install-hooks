@@ -3,6 +3,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ENV_PY="uv --project=$HOME/.cache/afw/workspace"
 HOOK_CMD="${SCRIPT_DIR}/agy-hook-cache"
 HOOK_NAME="ai-integration-transcript-cache"
 SCOPE="global"
@@ -40,34 +41,5 @@ if [[ -z "$TARGET" ]]; then
     esac
 fi
 
-python3 - "$TARGET" "$HOOK_NAME" "$HOOK_CMD" <<'PY'
-import json
-import os
-import sys
-from pathlib import Path
-
-target = Path(sys.argv[1]).expanduser()
-hook_name = sys.argv[2]
-hook_cmd = sys.argv[3]
-
-data: dict[str, object] = {}
-if target.is_file():
-    raw = target.read_text(encoding="utf-8").strip()
-    if raw:
-        parsed = json.loads(raw)
-        if not isinstance(parsed, dict):
-            raise SystemExit(f"Expected JSON object in {target}")
-        data = parsed
-
-data[hook_name] = {
-    "SessionStart": [{"type": "command", "command": hook_cmd, "timeout": 5}],
-    "Stop": [{"type": "command", "command": hook_cmd, "timeout": 5}],
-}
-
-target.parent.mkdir(parents=True, exist_ok=True)
-tmp = target.with_suffix(f".{os.getpid()}.tmp")
-tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-tmp.replace(target)
-print(f"Installed hook '{hook_name}' in {target}")
-PY
+$ENV_PY scripts/install_hook.py "$TARGET" "$HOOK_NAME" "$HOOK_CMD"
 # Install Hook Script (=dist/bin/agy-install-hooks=):1 ends here

@@ -27,6 +27,7 @@
 (defvar ai-integration-core--context)
 (defvar ai-integration-core--initialized)
 (defvar ai-integration-core--input-modified)
+(declare-function ai-integration-artifact-mode "ai-integration-edit" (&optional arg))
 ;; ai-integration-core-topmatter ends here
 
 ;; [[file:../../../ai-integration.org::ai-integration-core-customizations][ai-integration-core-customizations]]
@@ -72,6 +73,7 @@ Overridden by the `ai-integration-fill-column' frame parameter when present."
 (cl-defstruct ai-integration-core-turn-context
   "Metadata and lifecycle hooks describing an active AI turn buffer."
   harness
+  (profile 'chat-turn)
   turn-id
   session-id
   parent-turn-id
@@ -262,12 +264,20 @@ above the calling terminal, then kills BUFFER if still live."
   "Register `ai-integration' handlers with `frame-param-handlers'."
   (frame-param-handlers-register
    "ai-integration-fill-column"
-   #'ai-integration-core--handle-fill-column-param))
+   #'ai-integration-core--handle-fill-column-param)
+  (frame-param-handlers-register
+   "ai-integration-profile"
+   #'ai-integration-core--handle-profile-param)
+  (frame-param-handlers-register
+   "ai-integration-target"
+   #'ai-integration-core--handle-target-param))
 
 ;;;###autoload
 (defun ai-integration-core-unregister-frame-handlers ()
   "Unregister `ai-integration' handlers from `frame-param-handlers'."
-  (frame-param-handlers-unregister "ai-integration-fill-column"))
+  (frame-param-handlers-unregister "ai-integration-fill-column")
+  (frame-param-handlers-unregister "ai-integration-profile")
+  (frame-param-handlers-unregister "ai-integration-target"))
 
 ;;;###autoload
 (defun ai-integration-core-register-kirigami-mode (mode-symbol)
@@ -430,6 +440,62 @@ Installed buffer-locally on `write-contents-functions' so callers such as
     (funcall save-fn)
     t))
 
+(defun ai-integration-core--parse-profile (value)
+  "Parse frame or buffer profile VALUE into a canonical symbol.
+Recognizes `artifact-org', `artifact-md', `passthrough', and `chat-turn'."
+  (let ((sym (cond
+              ((symbolp value) value)
+              ((and (stringp value) (not (string-empty-p value)))
+               (intern value))
+              (t nil))))
+    (when (memq sym '(artifact-org artifact-md passthrough chat-turn))
+      sym)))
+
+(defun ai-integration-core--setup-artifact-buffer (profile &optional target)
+  "Configure the current buffer for artifact editing with PROFILE and TARGET.
+Activates `org-mode', dissociates the buffer from its staged file while
+preserving its path as `turn-file' on `ai-integration-core--context',
+sets `fill-column', and enables `ai-integration-artifact-mode'.
+Never injects chat headings or topmatter."
+  (let* ((resolved-target
+          (or (and (stringp target) (not (string-empty-p target)) target)
+              (and ai-integration-core--context
+                   (ai-integration-core-turn-context-target-file
+                    ai-integration-core--context))
+              (ai-integration-core-read-keyword "AI_INTEGRATION_TARGET")))
+         (turn-file
+          (or (and ai-integration-core--context
+                   (ai-integration-core-turn-context-turn-file
+                    ai-integration-core--context))
+              buffer-file-name))
+         (ctx (or ai-integration-core--context
+                  (make-ai-integration-core-turn-context
+                   :harness "agy"
+                   :profile profile
+                   :target-file resolved-target
+                   :turn-file turn-file))))
+    (setf (ai-integration-core-turn-context-profile ctx) profile
+          (ai-integration-core-turn-context-target-file ctx) resolved-target
+          (ai-integration-core-turn-context-turn-file ctx) turn-file)
+    (unless (derived-mode-p 'org-mode)
+      (org-mode))
+    (setq-local ai-integration-core--context ctx)
+    (setq-local ai-integration-core--initialized t)
+    (setq-local make-backup-files nil)
+    (setq-local auto-save-default nil)
+    (setq-local fill-column (ai-integration-core-resolve-fill-column))
+    (when (or buffer-file-name turn-file)
+      (ai-integration-core-dissociate-buffer
+       (format "*artifact:%s*"
+               (if (and resolved-target (not (string-empty-p resolved-target)))
+                   (file-name-nondirectory resolved-target)
+                 (symbol-name profile)))))
+    (require 'ai-integration-edit nil t)
+    (when (fboundp 'ai-integration-artifact-mode)
+      (ai-integration-artifact-mode 1))
+    (set-buffer-modified-p nil)
+    ctx))
+
 (defun ai-integration-core--handle-fill-column-param (frame value)
   "Apply frame parameter VALUE as the `fill-column' default on FRAME.
 Stores the parsed width on FRAME's `ai-integration-fill-column' parameter
@@ -441,6 +507,30 @@ and updates the selected buffer when it is an active turn buffer."
         (when (or ai-integration-core--context
                   ai-integration-core--initialized)
           (setq-local fill-column cols))))))
+
+(defun ai-integration-core--handle-profile-param (frame value)
+  "Apply frame parameter VALUE as `ai-integration-profile' on FRAME.
+When VALUE is `artifact-org' or `artifact-md', activates `org-mode' and
+`ai-integration-artifact-mode' in a dissociated buffer."
+  (when-let* ((profile (ai-integration-core--parse-profile value)))
+    (set-frame-parameter frame 'ai-integration-profile profile)
+    (when (and (frame-live-p frame)
+               (memq profile '(artifact-org artifact-md)))
+      (with-current-buffer (window-buffer (frame-selected-window frame))
+        (ai-integration-core--setup-artifact-buffer
+         profile (frame-parameter frame 'ai-integration-target))))))
+
+(defun ai-integration-core--handle-target-param (frame value)
+  "Apply frame parameter VALUE as `ai-integration-target' on FRAME.
+Updates the selected buffer's context `target-file' when present."
+  (when (and (stringp value) (not (string-empty-p value)))
+    (set-frame-parameter frame 'ai-integration-target value)
+    (when (frame-live-p frame)
+      (with-current-buffer (window-buffer (frame-selected-window frame))
+        (when ai-integration-core--context
+          (setf (ai-integration-core-turn-context-target-file
+                 ai-integration-core--context)
+                value))))))
 
 (defun ai-integration-core--add-mode-to-kirigami (mode-symbol)
   "Add MODE-SYMBOL to the `org-mode' entry in `kirigami-fold-list'."

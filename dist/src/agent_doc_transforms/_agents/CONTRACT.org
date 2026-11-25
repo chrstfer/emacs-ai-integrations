@@ -1,0 +1,51 @@
+#+TITLE: agent_doc_transforms Agent Contract
+#+PROPERTY: header-args :eval never
+
+* Overview
+:PROPERTIES:
+:STATUS: active
+:PACKAGE: agent_doc_transforms
+:END:
+
+This contract defines the public interfaces and document profile rules for =agent_doc_transforms=.
+
+* Harness Adapter Seam
+:PROPERTIES:
+:MODULE: agent_doc_transforms.harnesses
+:END:
+
+- =HarnessAdapter= defines =harness_name=, =resolve_session=, and =read_last_message=.
+- =AgyHarnessAdapter= resolves transcripts via env ID, session cache, cwd cache, and workspace tool-call ownership.
+- Adapters never fall back blindly to unrelated sessions.
+
+* Document Profile Classification
+:PROPERTIES:
+:MODULE: agent_doc_transforms.pipelines
+:END:
+
+=classify_document_profile= applies five ordered rules:
+1. Return explicit profile when not =auto=.
+2. Return =passthrough= for code, config, and special filenames (=git-rebase-todo=, =Makefile=, =Dockerfile=).
+3. Return =artifact-org= for =.org= files or Org topmatter (=#+TITLE:=, =#+PROPERTY:=, =# -*-=).
+4. Return =artifact-md= for =.md= files, =.markdown= files, YAML frontmatter (=---=), or =/brain/= paths.
+5. Return =chat-turn= for all remaining prompt targets.
+
+* Staging Behavior
+:PROPERTIES:
+:MODULE: agent_doc_transforms.pipelines
+:END:
+
+- =passthrough= returns the original file path with zero staging file and zero SQLite write.
+- =artifact-org= writes a dissociated =0600= Org copy under =<cache-root>/<harness>/artifacts/=.
+- =artifact-md= keeps YAML frontmatter at line 1 and emits Org body below it with zero chat headings.
+- =chat-turn= writes a =0600= turn file under =<cache-root>/<harness>/turns/<session-id>/= and upserts =turns.sqlite3=.
+
+* CLI Commands
+:PROPERTIES:
+:MODULE: agent_doc_transforms.cli
+:END:
+
+- =prepare-staging= classifies the target, prepares the buffer, and prints requested metadata.
+- =convert-md= converts Markdown from a file or stdin to Org on stdout.
+- =cache-hook= and =cache-statusline= record session and workspace transcript pointers from stdin JSON.
+- =rebuild-index= scans turn files on disk to rebuild =turns.sqlite3=.

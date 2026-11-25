@@ -92,6 +92,16 @@ _GRILLING_REC_RE = re.compile(r"^(?:➡️|➡|→|->)[ \t]*(.*)$", re.DOTALL)
 
 _DESC_COLON_OUTSIDE_RE = re.compile(r"^[ \t]*:[ \t]*(.*)$", re.DOTALL)
 _DESC_COLON_INSIDE_RE = re.compile(r"^(.*?)[ \t]*:[ \t]*$", re.DOTALL)
+_DESC_ARROW_TOKENS = frozenset({"->", "➡️", "➡", "→"})
+_DESC_ARROW_TEXT_RE = re.compile(r"^(?:->|➡️|➡|→)(?:[ \t]+|$)(.*)$", re.DOTALL)
+_DESC_QMARK_TOKENS = frozenset({"[?]", "❓", "❔"})
+_DESC_QMARK_TEXT_RE = re.compile(r"^(?:\[\?\]|❓|❔)(?:[ \t]+|$)(.*)$", re.DOTALL)
+_DESC_CODE_COLON_RE = re.compile(
+    r"^[ \t]*(\([^)]*\))?[ \t]*:[ \t]*(.*)$", re.DOTALL
+)
+_DESC_TEXT_ID_COLON_RE = re.compile(
+    r"^([A-Za-z0-9_.-]+(?:[ \t]*\([^)]*\))?)[ \t]*:[ \t]*(.*)$", re.DOTALL
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -712,31 +722,31 @@ def _consume_grilling_separator(
     return _trim_leading_hspace(tuple(items))
 
 
-def _split_grilling_question(
-    para: Paragraph,
+def _split_grilling_prefix(
+    inlines: SecondaryString,
 ) -> tuple[str, SecondaryString] | None:
-    """Extract ``(q_id, body_inlines)`` from a grilling question paragraph."""
-    inlines = _coalesce_plain_text_runs(para.children)
-    if not inlines:
+    """Extract ``(q_id, body_inlines)`` from an inline sequence starting with Q<N>."""
+    coalesced = _coalesce_plain_text_runs(inlines)
+    if not coalesced:
         return None
 
     # Consume optional leading emoji prefix (❓, ❔, [?]) outside Bold.
     idx = 0
-    if isinstance(inlines[0], Text):
-        lead = inlines[0].value.lstrip(" \t")
+    if isinstance(coalesced[0], Text):
+        lead = coalesced[0].value.lstrip(" \t")
         emoji_match = _GRILLING_LEAD_EMOJI_RE.match(lead)
         if emoji_match is not None:
             lead = emoji_match.group(1).lstrip(" \t")
         if lead:
-            inlines = (Text(lead), *inlines[1:])
+            coalesced = (Text(lead), *coalesced[1:])
         else:
             idx = 1
 
-    if idx >= len(inlines):
+    if idx >= len(coalesced):
         return None
 
-    head = inlines[idx]
-    tail = inlines[idx + 1 :]
+    head = coalesced[idx]
+    tail = coalesced[idx + 1 :]
 
     q_id: str
     body_inlines: SecondaryString
@@ -782,9 +792,71 @@ def _split_grilling_question(
     else:
         return None
 
+    return q_id, body_inlines
+
+
+def _split_grilling_question(
+    para: Paragraph,
+) -> tuple[str, SecondaryString] | None:
+    """Extract ``(q_id, body_inlines)`` from a grilling question paragraph."""
+    parsed = _split_grilling_prefix(para.children)
+    if parsed is None:
+        return None
+    q_id, body_inlines = parsed
     if not plain_text(body_inlines).strip():
         return None
     return q_id, body_inlines
+
+
+def _split_grilling_list_item(
+    item: ListItem,
+) -> (
+    tuple[str, SecondaryString, SecondaryString | None, tuple[BlockElement, ...]] | None
+):
+    """Extract ``(q_id, q_body, a_body, extra_blocks)`` from a grilling list item."""
+    q_id: str
+    q_body: SecondaryString
+    remaining_blocks: tuple[BlockElement, ...]
+
+    if item.tag:
+        parsed_tag = _split_grilling_prefix(item.tag)
+        if parsed_tag is None:
+            return None
+        q_id, tag_rest = parsed_tag
+        if item.children and isinstance(item.children[0], Paragraph):
+            para_inlines = _coalesce_plain_text_runs(item.children[0].children)
+            if tag_rest and para_inlines:
+                q_body = _coalesce_plain_text_runs(
+                    (*tag_rest, Text(": "), *para_inlines)
+                )
+            elif tag_rest:
+                q_body = tag_rest
+            else:
+                q_body = para_inlines
+            remaining_blocks = item.children[1:]
+        else:
+            q_body = tag_rest
+            remaining_blocks = item.children
+        if not plain_text(q_body).strip():
+            return None
+    else:
+        if not item.children or not isinstance(item.children[0], Paragraph):
+            return None
+        parsed_q = _split_grilling_question(item.children[0])
+        if parsed_q is None:
+            return None
+        q_id, q_body = parsed_q
+        remaining_blocks = item.children[1:]
+
+    a_body: SecondaryString | None = None
+    extra_blocks = remaining_blocks
+    if remaining_blocks and isinstance(remaining_blocks[0], Paragraph):
+        rec_body = _split_grilling_recommendation(remaining_blocks[0])
+        if rec_body is not None:
+            a_body = rec_body
+            extra_blocks = remaining_blocks[1:]
+
+    return q_id, q_body, a_body, extra_blocks
 
 
 def _split_grilling_recommendation(para: Paragraph) -> SecondaryString | None:
@@ -807,6 +879,7 @@ def _build_grilling_headline(
     a_body: SecondaryString | None,
     q_level: int,
     preview_max_chars: int,
+    q_extra_blocks: tuple[BlockElement, ...] = (),
 ) -> Headline:
     raw_preview = replace_emojis_with_idiomatic(
         plain_text(q_body), strip_residual=True, strip_boundary=True
@@ -816,7 +889,7 @@ def _build_grilling_headline(
     q_child = Headline(
         level=q_level + 1,
         title=(Text("Q"),),
-        children=(Paragraph(children=q_body),),
+        children=(Paragraph(children=q_body), *q_extra_blocks),
     )
     a_children: tuple[BlockElement, ...] = (
         (Paragraph(children=a_body),)
@@ -833,6 +906,49 @@ def _build_grilling_headline(
         title=(Bold(children=(Text(q_id),)), Text(f" - {preview}")),
         children=(q_child, a_child),
     )
+
+
+def _rewrite_grilling_plain_list(
+    plain_list: PlainList,
+    *,
+    q_level: int,
+    preview_max_chars: int,
+) -> tuple[list[BlockElement], bool]:
+    """Rewrite grilling items inside a ``PlainList`` into ``Headline`` subtrees."""
+    changed = False
+    out_blocks: list[BlockElement] = []
+    pending_items: list[ListItem] = []
+
+    for item in plain_list.items:
+        parsed = _split_grilling_list_item(item)
+        if parsed is None:
+            pending_items.append(item)
+            continue
+        changed = True
+        if pending_items:
+            out_blocks.append(
+                PlainList(ordered=plain_list.ordered, items=tuple(pending_items))
+            )
+            pending_items = []
+        q_id, q_body, a_body, extra_blocks = parsed
+        out_blocks.append(
+            _build_grilling_headline(
+                q_id=q_id,
+                q_body=q_body,
+                a_body=a_body,
+                q_level=q_level,
+                preview_max_chars=preview_max_chars,
+                q_extra_blocks=extra_blocks,
+            )
+        )
+
+    if not changed:
+        return [plain_list], False
+    if pending_items:
+        out_blocks.append(
+            PlainList(ordered=plain_list.ordered, items=tuple(pending_items))
+        )
+    return out_blocks, True
 
 
 def _rewrite_grilling_section(
@@ -879,6 +995,26 @@ def _rewrite_grilling_section(
                         preview_max_chars=preview_max_chars,
                     )
                 )
+                i += 1
+                continue
+        elif isinstance(block, PlainList):
+            list_blocks, list_changed = _rewrite_grilling_plain_list(
+                block,
+                q_level=q_level,
+                preview_max_chars=preview_max_chars,
+            )
+            if list_changed:
+                changed = True
+                for sub_block in list_blocks:
+                    if isinstance(sub_block, Headline):
+                        if pending_section_blocks:
+                            out_blocks.append(
+                                Section(children=tuple(pending_section_blocks))
+                            )
+                            pending_section_blocks = []
+                        out_blocks.append(sub_block)
+                    else:
+                        pending_section_blocks.append(sub_block)
                 i += 1
                 continue
         pending_section_blocks.append(block)
@@ -975,6 +1111,20 @@ def _rewrite_grilling_sequence(
                 i += 1
                 continue
 
+        if isinstance(block, PlainList):
+            list_blocks, list_changed = _rewrite_grilling_plain_list(
+                block,
+                q_level=q_level,
+                preview_max_chars=preview_max_chars,
+            )
+            if list_changed:
+                changed = True
+                out.extend(list_blocks)
+            else:
+                out.append(block)
+            i += 1
+            continue
+
         out.append(block)
         i += 1
 
@@ -1030,13 +1180,93 @@ def _strip_outer_inline_hspace(
     return tuple(items)
 
 
+def _strip_leading_desc_marker(
+    inlines: tuple[InlineObject, ...],
+    *,
+    tokens: frozenset[str],
+    text_re: re.Pattern[str],
+) -> tuple[tuple[InlineObject, ...], bool]:
+    """Strip a leading marker token (arrow or ``[?]``) and following spaces."""
+    if not inlines:
+        return inlines, False
+    head = inlines[0]
+    if isinstance(head, (Code, Verbatim)) and head.value.strip() in tokens:
+        return _trim_leading_hspace(inlines[1:]), True
+    if isinstance(head, Text):
+        matched = text_re.match(head.value.lstrip(" \t"))
+        if matched is not None:
+            rest = matched.group(1)
+            remaining = ((Text(rest),) if rest else ()) + inlines[1:]
+            return _trim_leading_hspace(remaining), True
+    return inlines, False
+
+
 def _rewrite_description_list_item(item: ListItem) -> ListItem:
     if item.tag or not item.children or not isinstance(item.children[0], Paragraph):
         return item
 
     para = item.children[0]
     inlines = _coalesce_plain_text_runs(para.children)
-    if not inlines or not isinstance(inlines[0], Bold):
+    if not inlines:
+        return item
+
+    after_arrow, had_arrow = _strip_leading_desc_marker(
+        inlines, tokens=_DESC_ARROW_TOKENS, text_re=_DESC_ARROW_TEXT_RE
+    )
+    if had_arrow:
+        if not after_arrow or not isinstance(after_arrow[0], Bold):
+            return item
+        inlines = after_arrow
+    else:
+        after_qmark, had_qmark = _strip_leading_desc_marker(
+            inlines, tokens=_DESC_QMARK_TOKENS, text_re=_DESC_QMARK_TEXT_RE
+        )
+        if had_qmark:
+            if not after_qmark:
+                return item
+            if isinstance(after_qmark[0], Bold):
+                inlines = after_qmark
+            elif (
+                isinstance(after_qmark[0], (Code, Verbatim))
+                and len(after_qmark) >= 2
+                and isinstance(after_qmark[1], Text)
+            ):
+                code_match = _DESC_CODE_COLON_RE.match(after_qmark[1].value)
+                if code_match is not None:
+                    opt_topic = code_match.group(1)
+                    rest_first = code_match.group(2)
+                    tag_inlines: SecondaryString = (
+                        (after_qmark[0], Text(f" {opt_topic.strip()}"))
+                        if opt_topic
+                        else (after_qmark[0],)
+                    )
+                    rest_raw = (
+                        (Text(rest_first),) if rest_first else ()
+                    ) + after_qmark[2:]
+                    rest_inlines = _coalesce_plain_text_runs(rest_raw)
+                    new_children = (
+                        (Paragraph(children=rest_inlines),) if rest_inlines else ()
+                    ) + item.children[1:]
+                    return replace(item, tag=tag_inlines, children=new_children)
+                return item
+            elif isinstance(after_qmark[0], Text):
+                text_match = _DESC_TEXT_ID_COLON_RE.match(after_qmark[0].value)
+                if text_match is not None:
+                    term = text_match.group(1).strip()
+                    rest_first = text_match.group(2)
+                    rest_raw = (
+                        (Text(rest_first),) if rest_first else ()
+                    ) + after_qmark[1:]
+                    rest_inlines = _coalesce_plain_text_runs(rest_raw)
+                    new_children = (
+                        (Paragraph(children=rest_inlines),) if rest_inlines else ()
+                    ) + item.children[1:]
+                    return replace(item, tag=(Text(term),), children=new_children)
+                return item
+            else:
+                return item
+
+    if not isinstance(inlines[0], Bold):
         return item
 
     bold = inlines[0]

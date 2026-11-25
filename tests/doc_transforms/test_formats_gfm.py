@@ -585,3 +585,74 @@ def test_table_el_recognized_by_emacs_if_available(tmp_path: Path) -> None:
         f"Emacs failed:\nstdout={proc.stdout}\nstderr={proc.stderr}"
     )
     assert "OK table.el verified" in proc.stdout
+
+
+def test_collapsed_single_line_gfm_pipe_table() -> None:
+    row1 = (
+        "| 1 | `foundation` | "
+        "[toolchain-workspace/spec.org](file:///tmp/toolchain-workspace/spec.org) | "
+        "`Cargo.toml`, `python/pyproject.toml` | none |"
+    )
+    row2 = (
+        "| 2 | `foundation` | "
+        "[udc-toml-config/spec.org](file:///tmp/udc-toml-config/spec.org) | "
+        "`crates/udc-config/`, `docs/udc.example.toml` | `toolchain-workspace` |"
+    )
+    row3 = (
+        "| 3 | `menu` | "
+        "[menu-core-engine/spec.org](file:///tmp/menu-core-engine/spec.org) | "
+        "`crates/udc-core/` | `toolchain-workspace` |"
+    )
+    md = (
+        "## 2. Created AFW Features (Dependency DAG)\n"
+        "| # | Category | Feature Specification | Writable Scope | Depends On |   "
+        "| :-: | :--- | :--- | :--- | :--- |   "
+        f"{row1}   {row2}   {row3}\n"
+        "Paragraph immediately before table.\n"
+        "| Col A | Col B |   | --- | --- |   | `x |   | y` | val |\n\n"
+        "| Normal |   | Row without separator |"
+    )
+    doc = parse_gfm(md)
+    assert len(doc.children) == 1
+
+    heading = doc.children[0]
+    assert isinstance(heading, Headline)
+    assert len(heading.children) == 4
+    tbl1 = heading.children[0]
+    assert isinstance(tbl1, Table)
+    assert tbl1.style == "org"
+    assert len(tbl1.rows) == 4
+    assert tbl1.rows[0].is_header is True
+    assert [plain_text(c) for c in tbl1.rows[0].cells] == [
+        "#",
+        "Category",
+        "Feature Specification",
+        "Writable Scope",
+        "Depends On",
+    ]
+    assert [plain_text(c) for c in tbl1.rows[1].cells] == [
+        "1",
+        "foundation",
+        "toolchain-workspace/spec.org",
+        "Cargo.toml, python/pyproject.toml",
+        "none",
+    ]
+    link = tbl1.rows[1].cells[2].content[0]
+    assert isinstance(link, Link)
+    assert link.target == "file:/tmp/toolchain-workspace/spec.org"
+
+    # Paragraph terminated cleanly before collapsed table with zero blank lines.
+    para = heading.children[1]
+    assert isinstance(para, Paragraph)
+    assert plain_text(para) == "Paragraph immediately before table."
+
+    # Backtick span containing |   | is not split as a row boundary; trailing
+    # pipe-like text without separator stays a Paragraph.
+    tbl2 = heading.children[2]
+    assert isinstance(tbl2, Table)
+    assert len(tbl2.rows) == 2
+    assert [plain_text(c) for c in tbl2.rows[1].cells] == ["x |   | y", "val"]
+
+    trailing = heading.children[3]
+    assert isinstance(trailing, Paragraph)
+    assert plain_text(trailing) == "| Normal |   | Row without separator |"

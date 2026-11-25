@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from agent_org_documents.staging import prepare_turn
+from agent_doc_transforms.pipelines import prepare_staging_for_profile
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _SCRIPT = _REPO_ROOT / "dist" / "bin" / "ai-turn-search"
@@ -43,7 +43,7 @@ def _seed_turn(
     cwd = workspace_root / project_name
     cwd.mkdir(parents=True, exist_ok=True)
     target = workspace_root / f"{project_name}-{session_id}.txt"
-    prepared = prepare_turn(
+    prepared = prepare_staging_for_profile(
         target_file=target,
         cwd=cwd,
         draft_text=draft_text,
@@ -51,8 +51,10 @@ def _seed_turn(
         conversation_id=session_id,
         cache_dir=cache_dir,
         harness=harness,
+        explicit_profile="chat-turn",
     )
-    return prepared.lineage.turn_id, prepared.lineage.session_id, prepared.file_path
+    assert prepared.lineage is not None
+    return prepared.lineage.turn_id, prepared.lineage.session_id, prepared.open_file
 
 
 def test_script_exists_and_is_executable() -> None:

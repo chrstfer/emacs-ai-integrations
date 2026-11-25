@@ -442,7 +442,7 @@ def test_grilling_qa_edge_cases_and_protected_containers() -> None:
             PlainList(
                 items=(
                     ListItem(
-                        children=(Paragraph(children=(Text("❓ Q9 - inside list"),)),)
+                        children=(Paragraph(children=(Text("Regular list item"),)),)
                     ),
                 )
             ),
@@ -789,3 +789,263 @@ def test_full_pipeline_idempotency_on_rich_document() -> None:
     assert [h.level for h in find_all(once, Headline)] == [2, 3, 4, 4]
     assert find_all(once, ListItem)[0].tag == (Text("Status"),)
     assert plain_text(find_all(once, ListItem)[0].children[0]) == "[X] Passing"
+
+
+def test_grilling_numbered_and_bulleted_qa_lists() -> None:
+    q2_item = ListItem(
+        bullet="1.",
+        children=(
+            Paragraph(
+                children=(
+                    Bold(children=(Text("Q2 (Rust + Python Seam)"),)),
+                    Text(": Do you prefer "),
+                    Bold(children=(Text("Option B"),)),
+                    Text(" or "),
+                    Bold(children=(Text("Option A"),)),
+                    Text("?"),
+                )
+            ),
+        ),
+    )
+    q3_item = ListItem(
+        bullet="2.",
+        children=(
+            Paragraph(
+                children=(
+                    Bold(children=(Text("Q3 (Wayland Rendering Stack)"),)),
+                    Text(": Do you want "),
+                    Code("smithay-client-toolkit"),
+                    Text("?"),
+                )
+            ),
+            Paragraph(
+                children=(
+                    Text("-> "),
+                    Bold(children=(Text("Rust Option 1"),)),
+                    Text("."),
+                )
+            ),
+        ),
+    )
+    other_item = ListItem(
+        bullet="3.",
+        children=(Paragraph(children=(Text("Non-grilling follow-up item."),)),),
+    )
+    doc = Document(
+        children=(
+            Headline(
+                level=2,
+                title=(Text("Next Decisions Needed to Lock Down the Plan"),),
+                children=(
+                    Section(
+                        children=(
+                            Paragraph(children=(Text("Context before list."),)),
+                            PlainList(
+                                ordered=True,
+                                items=(q2_item, q3_item, other_item),
+                            ),
+                        )
+                    ),
+                ),
+            ),
+        )
+    )
+
+    out = transform_document(doc, TransformOptions())
+    headlines = find_all(out, Headline)
+    # Parent (2), Q2 (3) -> Q (4), A (4), Q3 (3) -> Q (4), A (4).
+    assert [h.level for h in headlines] == [2, 3, 4, 4, 3, 4, 4]
+    assert headlines[1].title == (
+        Bold(children=(Text("Q2"),)),
+        Text(" - (Rust + Python Seam): Do you prefer Option B or Option A?"),
+    )
+    assert headlines[2].title == (Text("Q"),)
+    assert plain_text(headlines[2].children[0]) == (
+        "(Rust + Python Seam): Do you prefer Option B or Option A?"
+    )
+    assert headlines[3].title == (Text("A"),)
+    assert headlines[3].children == ()
+
+    assert headlines[4].title == (
+        Bold(children=(Text("Q3"),)),
+        Text(" - (Wayland Rendering Stack): Do you want..."),
+    )
+    assert plain_text(headlines[6].children[0]) == "Rust Option 1."
+
+    # Non-grilling item stayed in a PlainList inside a trailing Section.
+    remaining_lists = find_all(out, PlainList)
+    assert len(remaining_lists) == 1
+    assert remaining_lists[0].ordered is True
+    assert len(remaining_lists[0].items) == 1
+    assert plain_text(remaining_lists[0].items[0]) == "Non-grilling follow-up item."
+
+    # Idempotent on second pass.
+    assert transform_document(out, TransformOptions()) is out
+
+
+def test_description_list_leading_arrows_and_question_markers() -> None:
+    doc = Document(
+        children=(
+            PlainList(
+                ordered=False,
+                items=(
+                    ListItem(
+                        bullet="-",
+                        children=(
+                            Paragraph(
+                                children=(
+                                    Bold(
+                                        children=(
+                                            Text("Option A (Fast)"),
+                                        )
+                                    ),
+                                    Text(": First option."),
+                                )
+                            ),
+                        ),
+                    ),
+                    ListItem(
+                        bullet="-",
+                        children=(
+                            Paragraph(
+                                children=(
+                                    Text("-> "),
+                                    Bold(
+                                        children=(
+                                            Text("Option B (Recommended)"),
+                                        )
+                                    ),
+                                    Text(": Second option."),
+                                )
+                            ),
+                        ),
+                    ),
+                    ListItem(
+                        bullet="-",
+                        children=(
+                            Paragraph(
+                                children=(
+                                    Code("->"),
+                                    Text(" "),
+                                    Bold(
+                                        children=(
+                                            Text("Option C (Fallback)"),
+                                        )
+                                    ),
+                                    Text(": Third option."),
+                                )
+                            ),
+                        ),
+                    ),
+                    ListItem(
+                        bullet="-",
+                        children=(
+                            Paragraph(
+                                children=(
+                                    Text("➡️ "),
+                                    Bold(
+                                        children=(
+                                            Text("Option D (Alt)"),
+                                        )
+                                    ),
+                                    Text(": Fourth option."),
+                                )
+                            ),
+                        ),
+                    ),
+                    ListItem(
+                        bullet="-",
+                        children=(
+                            Paragraph(
+                                children=(
+                                    Verbatim("->"),
+                                    Text(" "),
+                                    Bold(
+                                        children=(
+                                            Text("Option E (Extra)"),
+                                        )
+                                    ),
+                                    Text(": Fifth option."),
+                                )
+                            ),
+                        ),
+                    ),
+                    ListItem(
+                        bullet="-",
+                        children=(
+                            Paragraph(
+                                children=(
+                                    Text("[?] "),
+                                    Bold(children=(Text("L1 (Topic)"),)),
+                                    Text(": Question one."),
+                                )
+                            ),
+                        ),
+                    ),
+                    ListItem(
+                        bullet="-",
+                        children=(
+                            Paragraph(
+                                children=(
+                                    Code("[?]"),
+                                    Text(" "),
+                                    Bold(children=(Text("L2 (Topic):"),)),
+                                    Text(" Question two."),
+                                )
+                            ),
+                        ),
+                    ),
+                    ListItem(
+                        bullet="-",
+                        children=(
+                            Paragraph(
+                                children=(
+                                    Verbatim("[?]"),
+                                    Text(" "),
+                                    Code("L3"),
+                                    Text(" (Topic): Question three."),
+                                )
+                            ),
+                        ),
+                    ),
+                    ListItem(
+                        bullet="-",
+                        children=(
+                            Paragraph(
+                                children=(
+                                    Text("[?] L4 (Topic): Question four."),
+                                )
+                            ),
+                        ),
+                    ),
+                    ListItem(
+                        bullet="-",
+                        children=(
+                            Paragraph(
+                                children=(
+                                    Text("-> Plain arrow without bold stays untagged."),
+                                )
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+    )
+
+    out = normalize_description_lists(doc)
+    items = find_all(out, PlainList)[0].items
+    assert items[0].tag == (Text("Option A (Fast)"),)
+    assert items[1].tag == (Text("Option B (Recommended)"),)
+    assert items[2].tag == (Text("Option C (Fallback)"),)
+    assert items[3].tag == (Text("Option D (Alt)"),)
+    assert items[4].tag == (Text("Option E (Extra)"),)
+    assert items[5].tag == (Text("L1 (Topic)"),)
+    assert items[6].tag == (Text("L2 (Topic)"),)
+    assert items[7].tag == (Code("L3"), Text(" (Topic)"))
+    assert items[8].tag == (Text("L4 (Topic)"),)
+    assert items[9].tag == ()
+    assert plain_text(items[5].children[0]) == "Question one."
+    assert plain_text(items[7].children[0]) == "Question three."
+    assert plain_text(items[8].children[0]) == "Question four."
+    assert normalize_description_lists(out) is out

@@ -14,6 +14,7 @@
 :END:
 
 This catalog inventories every architectural **Seam** and deep **Module** across Python, Emacs Lisp, Bash, and literate Org notebooks.
+
 Use this document to check **Interface** contracts, **Dependency Categories**, **Adapter** counts, and test surfaces during Waves 4 through 7.
 
 * Seam Discipline Rules
@@ -24,7 +25,6 @@ Use this document to check **Interface** contracts, **Dependency Categories**, *
 4. Test across the external **Interface** directly. Replace shallow-module tests when deepening rather than layering redundant mocks.
 
 * Master Seam Matrix
-
 | ID | Seam | Location | Scope | Dependency Category | Adapters |
 |----+------+----------+-------+---------------------+----------|
 | S1 | Canonical IR Seam | =dist/src/agent_doc_transforms/ir/= | External | In-process | 4 format slices (`org`, `gfm`, `user_input`, `agy_transcript`) |
@@ -38,7 +38,6 @@ Use this document to check **Interface** contracts, **Dependency Categories**, *
 | S9 | Inference Provider Seam (=on-hold=) | =ai/protocols.py=, =ai-integration-inference-provider.el= | External | True external | Deferred CLI/cloud providers + fake |
 
 * Detailed Seam Specifications
-
 ** S1: Canonical IR Seam (=dist/src/agent_doc_transforms/ir/=)
 :PROPERTIES:
 :SEAM_ID: S1
@@ -175,7 +174,6 @@ Use this document to check **Interface** contracts, **Dependency Categories**, *
 - *Test Surface* :: Offline unit tests on pure =prompts.py= plus injected fake adapters satisfying the **Interface**.
 
 * Wave 4-7 Deepening Guidance
-
 - *agent-doc-transforms#09 (=storage/=)* :: Keep =storage/= deep behind =prepare_turn=, =open_turns_db=, and =rebuild_index_from_disk= instead of adding an artificial repository port. Test directly with =tmp_path=.
 - *agent-doc-transforms#10 (=harnesses/=)* :: Avoid speculative extension hooks on =HarnessAdapter= while only =agy= exists.
 - *emacs-package-submodules#09 (=ai-integration-cache.el=)* :: Accept a customizable =ai-integration-cache-search-command= at seam =S3= so ERT tests substitute fake search executables cleanly.

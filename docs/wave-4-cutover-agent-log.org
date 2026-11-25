@@ -1,0 +1,106 @@
+#+TITLE: Wave 4 Cutover Multi-Agent Execution Log
+#+AUTHOR: Antigravity
+#+DATE: 2026-11-24
+#+PROPERTY: TYPE agent-log
+#+PROPERTY: WAVE wave-4-cutover
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+:PROPERTIES:
+:BRANCH: main
+:BASE_COMMIT: 2713934
+:STATUS: completed
+:END:
+
+Execution log for fast-tracking the =agent_doc_transforms= composable IR AST middleware cutover, formatting fixes, and **Primary Document Templates** (=chat-turn=, =artifact-org=, =artifact-md=, =passthrough=) while preserving all local user edits in =ai-integration.org=, =docs/SEAMS.org=, and =pyproject.toml=.
+
+| Agent | Role | Feature Slug | AFW ID | Isolated Writable Paths |
+|-------+------+--------------+--------+-------------------------|
+| Subagent 1 | Storage Shell Builder | =agent-doc-transforms= | =agent-doc-transforms#09= | =dist/src/agent_doc_transforms/storage/*=, =tests/doc_transforms/test_storage.py= |
+| Subagent 2 | IR Middleware and Format Fixer | =agent-doc-transforms= | =agent-doc-transforms#11= | =dist/src/agent_doc_transforms/ir/transforms.py=, =formats/gfm/parse.py=, =tests/doc_transforms/test_{ir_transforms,formats_gfm}.py= |
+| Subagent 3 | Harnesses, Middleware Pipelines, and CLI Builder | =agent-doc-transforms=, =agy-external-editor= | =agent-doc-transforms#10,#11=, =agy-external-editor#15= | =dist/src/agent_doc_transforms/{harnesses/*,pipelines.py,cli.py,__main__.py,_agents/*}=, =tests/doc_transforms/test_{harnesses_agy,pipelines_cli}.py= |
+| Subagent 4 | Emacs Profile and Width Seam Updater | =gfm-table-el-conversion=, =agy-external-editor= | =gfm-table-el-conversion#05=, =agy-external-editor#15= | =ai-integration.org=, =dist/bin/agy-*=, =dist/lisp/ai-integration{,-core,-edit}.el=, =tests/test_ai_integration{,_core,_edit}.el= |
+| Subagent 5 | Agent Doc Transforms Notebook Synchronizer | =agent-doc-transforms=, =gfm-table-el-conversion= | =agent-doc-transforms#12=, =gfm-table-el-conversion#03= | =agent-doc-transforms.org= |
+
+* Subagent 1: Storage Shell Builder (=agent-doc-transforms#09=)
+:PROPERTIES:
+:AGENT_ROLE: Storage Shell Builder
+:FEATURE_SLUG: agent-doc-transforms
+:AFW_ID: agent-doc-transforms#09
+:CONVERSATION_ID: 8afc8c7d-67e9-4891-8c80-428449f528e3
+:STATUS: completed
+:END:
+
+** Instructions
+- Implement =dist/src/agent_doc_transforms/storage/{__init__,paths,cache,db,turn_files}.py= as a deep Category-2 module (=S7=) with zero artificial repository ports.
+- Verify mode-=0600= atomic writes, =turns.sql= v1 WAL transactions, sequential =parent_turn_id= linking, and =rebuild_index_from_disk=.
+
+** Accomplishments
+- Implemented =paths.py=, =cache.py=, =db.py=, =turn_files.py=, and =__init__.py= using Python 3.14 native typing with zero third-party dependencies.
+- Added =tests/doc_transforms/test_storage.py= verifying all storage, WAL, and rebuild invariants (=10/10= passed).
+
+* Subagent 2: IR Middleware and Format Fixer (=agent-doc-transforms#11=)
+:PROPERTIES:
+:AGENT_ROLE: IR Middleware and Format Fixer
+:FEATURE_SLUG: agent-doc-transforms
+:AFW_ID: agent-doc-transforms#11
+:CONVERSATION_ID: 9fecb761-46e8-46ee-b2b5-c8f99afe4f50
+:STATUS: completed
+:END:
+
+** Instructions
+- Fix numbered/bulleted grilling Q/A lists (=transform-issue-example-1.org=), leading =[?]= / =->= list alignment markers, and collapsed single-line GFM pipe tables (=transform-issue-example-2.org=).
+- Add regression tests in =tests/doc_transforms/test_{ir_transforms,formats_gfm}.py=.
+
+** Accomplishments
+- Extended =transform_grilling_questions= and =normalize_description_lists= in =ir/transforms.py= to handle numbered grilling lists and strip leading =[?]= and =->= tokens cleanly.
+- Added collapsed pipe table expansion and boundary detection in =formats/gfm/parse.py=.
+- Verified =107/107= tests pass in =tests/doc_transforms/=.
+
+* Subagent 3: Harnesses, Middleware Pipelines, and CLI Builder (=agent-doc-transforms#10,#11=, =agy-external-editor#15=)
+:PROPERTIES:
+:AGENT_ROLE: Harnesses, Middleware Pipelines, and CLI Builder
+:FEATURE_SLUG: agent-doc-transforms, agy-external-editor
+:AFW_ID: agent-doc-transforms#10, agent-doc-transforms#11, agy-external-editor#15
+:CONVERSATION_ID: c0c716b9-027b-4fb1-a71d-0379b072aaf7
+:STATUS: completed
+:END:
+
+** Instructions
+- Implement minimal =HarnessAdapter= (=S6=) and =AgyHarnessAdapter= in =harnesses/=.
+- Implement composable =DocumentPipeline= middleware, 5-rule =classify_document_profile=, YAML-preserving =render_artifact_md=, =cli.py=, =__main__.py=, and =_agents/CONTRACT.org=.
+
+** Accomplishments
+- Implemented =harnesses/{protocol,agy}.py=, =pipelines.py=, =cli.py=, =__main__.py=, and =_agents/CONTRACT.org=.
+- Ported all cross-session isolation tests to =tests/doc_transforms/test_harnesses_agy.py= and added =tests/doc_transforms/test_pipelines_cli.py= (=124/124= passed).
+
+* Subagent 4: Emacs Profile and Width Seam Updater (=gfm-table-el-conversion#05=, =agy-external-editor#15=)
+:PROPERTIES:
+:AGENT_ROLE: Emacs Profile and Width Seam Updater
+:FEATURE_SLUG: gfm-table-el-conversion, agy-external-editor
+:AFW_ID: gfm-table-el-conversion#05, agy-external-editor#15
+:CONVERSATION_ID: 60a27b27-b95b-4d20-a5cb-a51d49cded14
+:STATUS: completed
+:END:
+
+** Instructions
+- Switch =dist/bin/agy-*= to =agent_doc_transforms=, compute =min(tput cols - 4, fill_column)= width seam (=S5=), and add profile-aware artifact mode across =ai-integration.org= and =dist/lisp/= while preserving local user edits.
+
+** Accomplishments
+- Updated =agy-emacs-editor=, =ai-integration-core.el=, =ai-integration-edit.el=, and =ai-integration.el= in =ai-integration.org= and tangled =54= blocks cleanly.
+- Verified zero-warning byte-compile and =44/44= ERT tests including new =artifact-md= and =artifact-org= verbatim commit tests.
+
+* Subagent 5: Agent Doc Transforms Notebook Synchronizer (=agent-doc-transforms#12=, =gfm-table-el-conversion#03=)
+:PROPERTIES:
+:AGENT_ROLE: Agent Doc Transforms Notebook Synchronizer
+:FEATURE_SLUG: agent-doc-transforms, gfm-table-el-conversion
+:AFW_ID: agent-doc-transforms#12, gfm-table-el-conversion#03
+:CONVERSATION_ID: sync-agent-doc-transforms
+:STATUS: completed
+:END:
+
+** Instructions
+- Synchronize =agent-doc-transforms.org= to tangle all =dist/src/agent_doc_transforms/= modules cleanly under =umask 0022= with zero raw literal double-bracket Org links.
+
+** Accomplishments
+- Updated =agent-doc-transforms.org= for all vertical slices, imperative shell modules, pipelines, CLI, and =_agents/CONTRACT.org=, verifying clean tangle and test parity.
