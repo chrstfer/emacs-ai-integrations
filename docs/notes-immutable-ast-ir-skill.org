@@ -1,0 +1,43 @@
+#+TITLE: Skill Authoring Notes: Immutable AST and IR Design in Python
+
+* Purpose
+:PROPERTIES:
+:CATEGORY: skill-design
+:TARGET_SKILL: immutable-ast-ir-design
+:CREATED: 2026-11-25
+:RELATED_SPEC: [[file:../.afw_project/features/agent-doc-transforms/ir-v2-spec.org][IR v2 Specification]]
+:END:
+
+These notes capture design rules and anti-pattern tripwires for a reusable skill on immutable AST and IR submodules in Python 3.14.
+They stem directly from reviewing =dist/src/agent_doc_transforms/ir/= where missing traversal primitives forced passes to hand-roll recursive container walkers.
+
+* Core Design Rules to Encode in the Skill
+
+** 1. Require Five Traversal Primitives Before Writing Passes
+- *Sequence splicing*: allow tuple-slot rewrites to return =None= (delete) or =Sequence[IRNode]= (expand siblings) while preserving tuple identity on no-op.
+- *Subtree pruning*: support =Prune(node)= in top-down rewrites and a =descend(node) -> bool= predicate on read-only walkers.
+- *Iterative frame stacks*: implement =transform=, =walk=, and text extraction with explicit heap stacks, never Python call-stack recursion.
+- *Opt-in ancestor context*: expose an immutable =TransformContext= (=ancestors=, =parent=, =field=, =index=) without allocating context tuples for context-free passes.
+- *Single-pass fusion*: provide a type-keyed handler map and pass composer so independent same-order passes run in one traversal.
+
+** 2. Separate Top-Level Blocks from Substructural Nodes
+- Never lump container-owned children (=TableRow=, =TableCell=, =ListItem=, =NodeProperty=) into the general =BlockElement= union.
+- Define a distinct =SubstructuralNode= union so =Document.children=, =Headline.children=, and =Section.children= reject orphaned rows, cells, or properties at type-check time.
+
+** 3. Centralize Derived-Cache Invalidation
+- Keep raw-text cache fields (such as =Table.raw= or =Link.raw=) invalidated inside the generic node rebuilder whenever child tuples change.
+- Never scatter manual =raw=""= resets across individual transform passes.
+
+** 4. Compile Multi-Token String Maps
+- Replace linear loops over replacement tables (=for key, val in MAP: out.replace(...)=) with one longest-match alternation regex and a lookup dictionary.
+
+* Anti-Pattern Tripwires for Code Review
+- *Tripwire 1*: A pass imports =IRNode= constructors and writes a =match block:= over =Headline=, =Section=, =QuoteBlock=, =PlainList=, and =FootnoteDefinition=. Treat that immediately as a missing primitive in =traversal.py=.
+- *Tripwire 2*: Two passes each copy-paste a =Table= -> =TableRow= -> =TableCell= loop or inline =Text= coalescing loop. Extract one shared helper or delegate to =traversal=.
+- *Tripwire 3*: A pass wraps =transform= in a lambda with =isinstance(node, T)= and =assert isinstance(result, Document)=. Use typed =map_nodes(doc, T, fn)= instead.
+
+* Mandatory Verification Gates for the Skill
+- *Depth stress test*: build a nested tree of depth >= 2500 (=Headline=, =PlainList=, or =QuoteBlock=) and assert =transform=, =walk=, and =plain_text= succeed without =RecursionError=.
+- *Identity-sharing test*: apply a no-op transform and assert =result is doc= and unchanged sibling subtrees retain =is= identity.
+- *Exhaustive match check*: enforce =assert_never= in every structural =match= statement paired with strict =mypy= checking.
+- *Python 3.14 syntax hygiene*: emit PEP 695 type parameters (=def find_all[T: IRNode](...)=) and =type= aliases without =from __future__ import annotations=.

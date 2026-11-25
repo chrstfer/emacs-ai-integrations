@@ -258,7 +258,6 @@ Install or remove the =ai-integration-transcript-cache= entry in =~/.gemini/conf
   PY
 #+END_SRC
 
-
 * Shell Wrapper and Hook Scripts
 :PROPERTIES:
 :CATEGORY: wrappers

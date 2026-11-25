@@ -180,12 +180,12 @@
     (should-error (ai-integration-nav-toggle-section) :type 'user-error)))
 
 (ert-deftest test-ai-nav-mode-keybindings-preserve-org-keys ()
-  "`ai-integration-nav-mode' binds `C-c C-x i/h/j/n/N' while preserving Org keys."
+  "`ai-integration-nav-mode' binds `C-c j i/o' and `C-c C-x j/n/N' while preserving Org keys."
   (with-temp-buffer
     (org-mode)
     (ai-integration-nav-mode 1)
-    (should (eq (key-binding (kbd "C-c C-x i")) #'ai-integration-nav-jump-to-input))
-    (should (eq (key-binding (kbd "C-c C-x h")) #'ai-integration-nav-jump-to-last-message))
+    (should (eq (key-binding (kbd "C-c j i")) #'ai-integration-nav-jump-to-input))
+    (should (eq (key-binding (kbd "C-c j o")) #'ai-integration-nav-jump-to-last-message))
     (should (eq (key-binding (kbd "C-c C-x j")) #'ai-integration-nav-toggle-section))
     (should (eq (key-binding (kbd "C-c C-x n")) #'ai-integration-nav-next-message-heading))
     (should (eq (key-binding (kbd "C-c C-x N")) #'ai-integration-nav-previous-message-heading))

@@ -1,0 +1,24 @@
+#+TITLE: Issue 14: Emacs Conversation and Sent-Response Explorer UI
+
+* Build Emacs UI for Exploring Conversations and Sent Responses
+:PROPERTIES:
+:ID: elisp-mod-14
+:FEATURE_SLUG: emacs-package-submodules
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: agent-doc-transforms#14, #07, #08, #09, agy-external-editor#16
+:ADR: [[file:../../../../docs/adr/0007-turn-storage-sqlite-index-and-builtin-ui.org][ADR-0007]]
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-explorer.el, tests/
+:END:
+
+Interactive Emacs inspection of Antigravity conversations, subagent trees, and sent user responses is blocked until the Python brain explorer submodule lands.
+
+** Deliverables
+- Build =dist/lisp/ai-integration/ai-integration-explorer.el= using =tabulated-list-mode= and =transient= helpers from =ai-integration-ui.el=.
+- Query =agent-doc-transforms brain= JSON output and =ai-integration-db= to list conversations, timestamps, token counts, and branch counts.
+- Render turn timelines showing each assistant reply alongside the user response sent to it, opening archived turn =.org= files read-only.
+- Synchronize =ai-integration.org= and add ERT tests with mocked CLI JSON payloads.
+
+** Acceptance Criteria
+- [ ] Conversation list and timeline views render assistant turns paired with sent user responses and open archived turns read-only.
+- [ ] Batch byte-compilation with =byte-compile-error-on-warn t= and ERT tests pass.

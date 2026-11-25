@@ -1,0 +1,70 @@
+#+TITLE: Canonical IR Traversal v2 Specification
+
+* Overview and Scope
+:PROPERTIES:
+:ID: adt-ir-v2-spec
+:FEATURE_SLUG: agent-doc-transforms
+:STATUS: draft
+:ADR: [[file:../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
+:ARCHITECTURE_DIAGRAM: [[file:../../../docs/diagrams/ir-traversal-v2-architecture.svg][IR v2 Architecture Diagram]]
+:PLAN: [[file:ir-v2-plan.org][IR v2 Implementation Plan]]
+:SKILL_NOTES: [[file:../../../docs/notes-immutable-ast-ir-skill.org][Immutable AST IR Skill Notes]]
+:END:
+
+This specification deepens the =agent_doc_transforms.ir= module across =ir/nodes.py=, =ir/traversal.py=, and =ir/transforms.py=.
+Currently, four passes in =ir/transforms.py= bypass =traversal.transform= because the traversal interface lacks sequence splicing, subtree pruning, stack-safe iteration, ancestor context, and pass fusion.
+Addressing all ten identified gaps eliminates duplicated recursive walkers and narrows structural node types.
+
+* Target Architecture
+[[file:../../../docs/diagrams/ir-traversal-v2-architecture.svg][IR v2 Architecture Diagram]]
+
+* Requirement Group A: Traversal Engine (=ir/traversal.py=)
+
+** 1. Sequence-Aware Splicing
+- Define =type TransformResult = IRNode | Sequence[IRNode] | None | Prune[IRNode]=.
+- Extend =transform= and provide =splice_transform= so callbacks on tuple-backed slots can return =None= (delete node) or =Sequence[IRNode]= (expand into zero or more siblings).
+- Preserve original tuple identity (=is=) whenever every element in a tuple field remains unchanged.
+- Enforce strict single-node type checks on root and optional single-slot fields (=Document.properties=, =Headline.properties=), raising =TypeError= on deletion or multi-node expansion there.
+
+** 2. Subtree Pruning
+- Add =@dataclass(frozen=True, slots=True) class Prune[T: IRNode]: node: T= for top-down =transform= callbacks.
+- When a top-down callback returns =Prune(replacement)=, unwrap =replacement=, validate its slot type, and skip descending into its children.
+- Add =descend: Callable[[IRNode], bool] | None = None= to =walk=, =find_all=, and =filter_nodes= so callers can skip protected subtrees (=PropertyDrawer=, =SrcBlock=, =RawBlock=, =QuoteBlock=, =FootnoteDefinition=).
+
+** 3. Iterative Stack-Safe Traversal and Text Extraction
+- Replace recursive =transform=, =_rewrite_children=, and =plain_text= with explicit heap-allocated frame stacks.
+- Support both =bottom_up= and =top_down= orders while preserving structural identity sharing when no descendant changes.
+- Verify stack safety on trees of depth >= 2500 without raising =RecursionError=.
+
+** 4. Optional Ancestor Context
+- Define =@dataclass(frozen=True, slots=True) class TransformContext: ancestors: tuple[IRNode, ...]=, =field: str | None = None=, =index: int | None = None=, with =@property def parent(self) -> IRNode | None=.
+- Provide =walk_with_context= and =transform_with_context= (or explicit context opt-in) so context-sensitive rules inspect enclosing =Headline=, =ListItem=, or =TableCell= nodes without manual state threading.
+- Keep context-free =walk= and =transform= zero-overhead by avoiding ancestor tuple allocation unless requested.
+
+** 5. Type-Keyed Single-Pass Fusion
+- Define a type-keyed dispatch interface (=NodeHandlerMap = Mapping[type[IRNode], Callable[...]]=) and =compose_passes= / =fused_transform=.
+- Fuse compatible same-order passes (for example =strip_horizontal_rules=, =normalize_emojis=, and =canonicalize_whitespace=) into one iterative traversal without building intermediate tree spines.
+
+* Requirement Group B: Node Taxonomy and Derived Caches (=ir/nodes.py= and =ir/traversal.py=)
+
+** 6. Narrow =BlockElement= Union
+- Move =NodeProperty=, =ListItem=, =TableRow=, and =TableCell= into a dedicated =SubstructuralNode= union and =SUBSTRUCTURAL_NODE_TYPES= tuple.
+- Narrow =BlockElement= and =BLOCK_NODE_TYPES= so =Document.children=, =Headline.children=, =Section.children=, =QuoteBlock.children=, =ListItem.children=, and =FootnoteDefinition.content= reject orphaned cells or properties statically.
+- Redefine =type IRNode = Document | BlockElement | SubstructuralNode | InlineObject=.
+
+** 7. Centralized Derived-Field (=raw=) Invalidation
+- Inside =ir/traversal.py= node reconstruction, automatically reset =raw=""= on =Table= whenever =rows= identity changes and on =Link= whenever =label= identity changes.
+- Remove manual =table.style == "table.el" and table.raw= reset branches from =ir/transforms.py=.
+
+* Requirement Group C: Transform Pass Consolidation (=ir/transforms.py=)
+
+** 8. Deduplicate Text Coalescing and Table Walkers
+- Unify =_coalesce_text_nodes=, =_coalesce_plain_text_runs=, and inline coalescing in =_canonicalize_inline_sequence= into one parameterized helper.
+- Delete =_normalize_emojis_in_table= and =_canonicalize_table= once shared traversal handles =TableCell= inlines and centralized =raw= invalidation.
+
+** 9. Use =map_nodes= in =normalize_description_lists=
+- Replace the raw =transform= lambda and runtime =assert isinstance(result, Document)= in =normalize_description_lists= with =map_nodes(doc, ListItem, _rewrite_description_list_item)=.
+
+** 10. Single-Scan Compiled =EMOJI_MAP=
+- Sort =EMOJI_MAP= keys by descending length and compile one alternation pattern =_EMOJI_RE= paired with dict =_EMOJI_LOOKUP=.
+- Perform emoji replacement in a single =_EMOJI_RE.sub(...)= scan instead of iterating over every key in =EMOJI_MAP=.

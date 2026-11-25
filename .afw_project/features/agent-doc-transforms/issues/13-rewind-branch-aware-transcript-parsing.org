@@ -1,0 +1,26 @@
+#+TITLE: Issue 13: Rewind-Branch-Aware Transcript Parsing
+
+* Prune Abandoned =/rewind= Branches When Extracting Active Assistant Replies
+:PROPERTIES:
+:ID: adt-13
+:FEATURE_SLUG: agent-doc-transforms
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #08
+:ADR: [[file:../../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
+:WRITABLE_PATHS: dist/src/agent_doc_transforms/formats/agy_transcript/, dist/src/agent_doc_transforms/harnesses/agy.py, agent-doc-transforms.org, tests/
+:END:
+
+Live transcript =037d4f81-d609-44d9-8205-0bff41e0829c= proves =transcript.jsonl= is append-only across =/rewind= events.
+Resumed turns append entries whose =step_index= regresses or repeats an earlier step (such as =772 -> 766= and =1300 -> 1300=).
+=parse_transcript_lines= currently scans linearly and returns the last visible =PLANNER_RESPONSE= across abandoned branches.
+
+** Deliverables
+- Detect =step_index <= max_seen_step= regressions in =parse_transcript_lines= and prune superseded branch entries from the active timeline.
+- Retain pruned branch records in an optional diagnostic field so explorer tools can inspect abandoned branches.
+- Inspect =chunks= and live hook payloads for pre-submit =/rewind= signals when no resumed turn has appended yet.
+- Add unit tests in =tests/doc_transforms/= covering mid-conversation and leaf =/rewind= branch selection.
+
+** Acceptance Criteria
+- [ ] =extract_last_assistant_message_from_lines= returns the latest visible reply on the active branch after =/rewind=.
+- [ ] =uv run --no-sync ruff check dist/src tests=, =uv run --no-sync mypy dist/src tests=, and =uv run --no-sync pytest= pass.

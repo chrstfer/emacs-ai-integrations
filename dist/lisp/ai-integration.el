@@ -740,8 +740,8 @@ heading-level reduction."
   "<remap> <server-edit>" #'ai-integration-agy-commit
   "<remap> <save-buffer>" #'ai-integration-agy-save-edit
   "C-c C-k" #'ai-integration-agy-abort
-  "C-c C-x i" #'ai-integration-agy-jump-to-input
-  "C-c C-x h" #'ai-integration-agy-jump-to-last-message
+  "C-c j i" #'ai-integration-agy-jump-to-input
+  "C-c j o" #'ai-integration-agy-jump-to-last-message
   "C-c C-x j" #'ai-integration-agy-toggle-section
   "C-c C-x n" #'ai-integration-agy-next-message-heading
   "C-c C-x N" #'ai-integration-agy-previous-message-heading

@@ -1,0 +1,47 @@
+digraph ir_v2_architecture {
+    rankdir=TB;
+    compound=true;
+    fontname="Helvetica";
+    fontsize=11;
+    node [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled", fillcolor="#f8fafc", color="#475569"];
+    edge [fontname="Helvetica", fontsize=9, color="#475569"];
+
+    subgraph cluster_types {
+        label="Narrowed IR Node Taxonomy (ir/nodes.py)";
+        style="rounded,filled";
+        fillcolor="#f1f5f9";
+        color="#94a3b8";
+
+        IRNode [label="IRNode\n(Document | BlockElement | SubstructuralNode | InlineObject)", fillcolor="#dbeafe", color="#2563eb"];
+        Document [label="Document\nkeywords, properties, children, footnotes"];
+        BlockElement [label="BlockElement\nHeadline, Section, Paragraph, PlainList,\nTable, QuoteBlock, SrcBlock, Keyword,\nPropertyDrawer, FootnoteDefinition, HorizontalRule, RawBlock"];
+        Substructural [label="SubstructuralNode\nNodeProperty, ListItem,\nTableRow, TableCell", fillcolor="#fef3c7", color="#d97706"];
+        InlineObject [label="InlineObject\nText, Bold, Italic, StrikeThrough,\nCode, Verbatim, Link, FootnoteReference, LineBreak"];
+
+        IRNode -> Document;
+        IRNode -> BlockElement;
+        IRNode -> Substructural;
+        IRNode -> InlineObject;
+    }
+
+    subgraph cluster_engine {
+        label="Iterative Fused Traversal Engine (ir/traversal.py)";
+        style="rounded,filled";
+        fillcolor="#eef2ff";
+        color="#6366f1";
+
+        Passes [label="Transform Pipeline\nstrip_hr + normalize_emojis + canonicalize_ws\n(fused via TypeDispatch)"];
+        Stack [label="Explicit Frame Stack\n(top_down / bottom_up, depth >= 2500 safe,\noptional TransformContext ancestors)"];
+        PruneCheck [label="descend / Prune(node)\nSkip protected subtrees:\nSrcBlock, RawBlock, PropertyDrawer, Code, Verbatim", fillcolor="#dcfce7", color="#16a34a"];
+        Splice [label="Sequence Splicing\nNone -> delete\nSequence[IRNode] -> expand siblings"];
+        Rebuild [label="Identity-Preserving Rebuild\nUnchanged tuple -> keep original (is)\nChanged Table.rows -> reset raw=''\nChanged Link.label -> reset raw=''"];
+
+        Passes -> Stack;
+        Stack -> PruneCheck;
+        PruneCheck -> Splice [label="descend"];
+        Splice -> Rebuild [label="unroll frame"];
+    }
+
+    IRNode -> Stack [lhead=cluster_engine, label="input Document"];
+    Rebuild -> Passes [style=dashed, label="single traversal output"];
+}

@@ -15,9 +15,7 @@ Every functional source block carries =:comments link= so edits in tangled files
 
 Setup instructions, shell wrappers, hook scripts, and appendices live in [[file:agy-integration-setup.org][agy-integration-setup.org]].
 The companion Python 3.14 package (=agent-org-documents= / =agent-doc-transforms=) is documented in [[file:agent-doc-transforms.org][agent-doc-transforms.org]].
-
 ** Tangled Artifacts
-
 | Target File                                               | Purpose                                                                          |
 |-----------------------------------------------------------+----------------------------------------------------------------------------------|
 | =dist/lisp/my-utilities.el=                               | General buffer utilities including dynamic window-width =fill-column= sizing.    |
@@ -29,16 +27,12 @@ The companion Python 3.14 package (=agent-org-documents= / =agent-doc-transforms
 | =dist/lisp/ai-integration/ai-integration-ui.el=           | Transient/UI helpers and status display.                                         |
 | =dist/lisp/ai-integration/ai-integration-db.el=           | SQLite turn index and persistence helpers.                                       |
 | =dist/lisp/ai-integration/ai-integration-transforms.el=   | Interactive document transforms (=ai-integration-gfm-to-org=) and minor mode.    |
-
 * General Utilities (=utils/my-general-utilities.el=)
-
 =utils/= contains some emacs utilities made incidentally to this project. Some tangle to separate files, some are tangled to an omnibus my-general-utilities.el file.
-
 ** my-utilities.el
 :PROPERTIES:
 :HEADER-ARGS:emacs-lisp: :tangle dist/lisp/my-utilities.el :comments link :padline yes
 :END:
-
 *** Header
 #+BEGIN_SRC emacs-lisp :comments no
 ;;; my-utilities.el --- Personal Emacs editing utilities -*- lexical-binding: t; -*-
@@ -56,11 +50,8 @@ The companion Python 3.14 package (=agent-org-documents= / =agent-doc-transforms
 
 ;;; Code:
 #+END_SRC
-
 *** Window-Relative Fill Column
-
 Set the current buffer's =fill-column= to the current window body width minus a margin (default 4 columns) with a safe minimum floor.
-
 #+BEGIN_SRC emacs-lisp
 (defgroup my-utilities nil
   "Personal Emacs editing and window utilities."
@@ -98,17 +89,14 @@ as a floor and returns the new `fill-column' value."
 (provide 'my-utilities)
 ;;; my-utilities.el ends here
 #+END_SRC
-
 ** Frame Parameter Handler System (=frame-param-handlers.el=)
 :PROPERTIES:
 :HEADER-ARGS:emacs-lisp: :tangle dist/lisp/frame-param-handlers.el :comments link :padline yes
 :END:
-
 GNU Emacs provides =after-make-frame-functions= and =server-after-make-frame-hook= as low-level hooks, but includes no built-in declarative alist mapping arbitrary frame parameter names to per-parameter handler functions.
+
 =frame-param-handlers= fills that gap as a standalone, general-purpose dispatcher.
-
 *** Header
-
 #+BEGIN_SRC emacs-lisp :comments no
 ;;; frame-param-handlers.el --- Declarative frame parameter handler dispatch -*- lexical-binding: t; -*-
 #+END_SRC
@@ -130,110 +118,106 @@ GNU Emacs provides =after-make-frame-functions= and =server-after-make-frame-hoo
 (require 'seq)
 (require 'server)
 #+END_SRC
-
 *** Registry and Dispatch Engine
-
 Keys in =frame-param-handlers-alist= may be strings (for example ="ai-integration-fill-column"=) or symbols (for example ='ai-integration-fill-column=).
 Because Emacs stores frame parameter keys as symbols in =(frame-parameters frame)=, the dispatcher normalizes keys via =symbol-name= so string and symbol registrations match identically.
-
 #+BEGIN_SRC emacs-lisp
-(defgroup frame-param-handlers nil
-  "Dispatch custom frame parameters to registered handler functions."
-  :group 'frames
-  :prefix "frame-param-handlers-")
+  (defgroup frame-param-handlers nil
+    "Dispatch custom frame parameters to registered handler functions."
+    :group 'frames
+    :prefix "frame-param-handlers-")
 
-(defcustom frame-param-handlers-alist nil
-  "Alist mapping frame parameter names to handler functions.
-Each entry has the form (PARAM . HANDLER), where PARAM is a string or
-symbol naming a frame parameter and HANDLER is a function called as
-\(funcall HANDLER FRAME VALUE) inside `with-selected-frame'."
-  :type '(alist :key-type (choice string symbol)
-                :value-type function)
-  :group 'frame-param-handlers)
+  (defcustom frame-param-handlers-alist nil
+    "Alist mapping frame parameter names to handler functions.
+  Each entry has the form (PARAM . HANDLER), where PARAM is a string or
+  symbol naming a frame parameter and HANDLER is a function called as
+  \(funcall HANDLER FRAME VALUE) inside `with-selected-frame'."
+    :type '(alist :key-type (choice string symbol)
+                  :value-type function)
+    :group 'frame-param-handlers)
 
-(defun frame-param-handlers--normalize-key (param)
-  "Convert frame parameter identifier PARAM (string or symbol) to a string."
-  (cond
-   ((stringp param) param)
-   ((symbolp param) (symbol-name param))
-   (t (error "Frame parameter key must be a string or symbol: %S" param))))
+  (defun frame-param-handlers--normalize-key (param)
+    "Convert frame parameter identifier PARAM (string or symbol) to a string."
+    (cond
+     ((stringp param) param)
+     ((symbolp param) (symbol-name param))
+     (t (error "Frame parameter key must be a string or symbol: %S" param))))
 
-;;;###autoload
-(defun frame-param-handlers-register (param handler)
-  "Register HANDLER for frame parameter PARAM in `frame-param-handlers-alist'.
-PARAM may be a string or symbol.  HANDLER is invoked with two arguments,
-\(FRAME VALUE), whenever a frame carrying PARAM is dispatched.
-Replaces any existing handler registered for PARAM."
-  (let ((norm-key (frame-param-handlers--normalize-key param)))
-    (setq frame-param-handlers-alist
-          (seq-remove
-           (lambda (entry)
-             (string= (frame-param-handlers--normalize-key (car entry)) norm-key))
-           frame-param-handlers-alist))
-    (push (cons norm-key handler) frame-param-handlers-alist)))
+  ;;;###autoload
+  (defun frame-param-handlers-register (param handler)
+    "Register HANDLER for frame parameter PARAM in `frame-param-handlers-alist'.
+  PARAM may be a string or symbol.  HANDLER is invoked with two arguments,
+  \(FRAME VALUE), whenever a frame carrying PARAM is dispatched.
+  Replaces any existing handler registered for PARAM."
+    (let ((norm-key (frame-param-handlers--normalize-key param)))
+      (setq frame-param-handlers-alist
+            (seq-remove
+             (lambda (entry)
+               (string= (frame-param-handlers--normalize-key (car entry)) norm-key))
+             frame-param-handlers-alist))
+      (push (cons norm-key handler) frame-param-handlers-alist)))
 
-;;;###autoload
-(defun frame-param-handlers-unregister (param)
-  "Remove any handler registered for frame parameter PARAM."
-  (let ((norm-key (frame-param-handlers--normalize-key param)))
-    (setq frame-param-handlers-alist
-          (seq-remove
-           (lambda (entry)
-             (string= (frame-param-handlers--normalize-key (car entry)) norm-key))
-           frame-param-handlers-alist))))
+  ;;;###autoload
+  (defun frame-param-handlers-unregister (param)
+    "Remove any handler registered for frame parameter PARAM."
+    (let ((norm-key (frame-param-handlers--normalize-key param)))
+      (setq frame-param-handlers-alist
+            (seq-remove
+             (lambda (entry)
+               (string= (frame-param-handlers--normalize-key (car entry)) norm-key))
+             frame-param-handlers-alist))))
 
-;;;###autoload
-(defun frame-param-handlers-apply (&optional frame force)
-  "Inspect FRAME parameters and invoke matching registered handlers.
-Matches parameters against `frame-param-handlers-alist'.
-FRAME defaults to `selected-frame'.  Unless FORCE is non-nil, each frame
-is dispatched at most once (tracked via the `frame-param-handlers--applied'
-frame parameter).  Returns the list of parameter names that ran handlers."
-  (interactive)
-  (let ((target-frame (or frame (selected-frame)))
-        (dispatched nil))
-    (when (and (frame-live-p target-frame)
-               (or force
-                   (not (frame-parameter target-frame 'frame-param-handlers--applied))))
-      (set-frame-parameter target-frame 'frame-param-handlers--applied t)
-      (let ((params (frame-parameters target-frame)))
-        (with-selected-frame target-frame
-          (dolist (entry frame-param-handlers-alist)
-            (let* ((wanted-name (frame-param-handlers--normalize-key (car entry)))
-                   (handler (cdr entry))
-                   (match (seq-find
-                           (lambda (cell)
-                             (string= (frame-param-handlers--normalize-key (car cell))
-                                      wanted-name))
-                           params)))
-              (when (and match (functionp handler))
-                (funcall handler target-frame (cdr match))
-                (push wanted-name dispatched)))))))
-    (nreverse dispatched)))
+  ;;;###autoload
+  (defun frame-param-handlers-apply (&optional frame force)
+    "Inspect FRAME parameters and invoke matching registered handlers.
+  Matches parameters against `frame-param-handlers-alist'.
+  FRAME defaults to `selected-frame'.  Unless FORCE is non-nil, each frame
+  is dispatched at most once (tracked via the `frame-param-handlers--applied'
+  frame parameter).  Returns the list of parameter names that ran handlers."
+    (interactive)
+    (let ((target-frame (or frame (selected-frame)))
+          (dispatched nil))
+      (when (and (frame-live-p target-frame)
+                 (or force
+                     (not (frame-parameter target-frame 'frame-param-handlers--applied))))
+        (set-frame-parameter target-frame 'frame-param-handlers--applied t)
+        (let ((params (frame-parameters target-frame)))
+          (with-selected-frame target-frame
+            (dolist (entry frame-param-handlers-alist)
+              (let* ((wanted-name (frame-param-handlers--normalize-key (car entry)))
+                     (handler (cdr entry))
+                     (match (seq-find
+                             (lambda (cell)
+                               (string= (frame-param-handlers--normalize-key (car cell))
+                                        wanted-name))
+                             params)))
+                (when (and match (functionp handler))
+                  (funcall handler target-frame (cdr match))
+                  (push wanted-name dispatched)))))))
+      (nreverse dispatched)))
 
-(defun frame-param-handlers--on-server-frame ()
-  "Run `frame-param-handlers-apply' from `server-after-make-frame-hook'."
-  (frame-param-handlers-apply (selected-frame)))
+  (defun frame-param-handlers--on-server-frame ()
+    "Run `frame-param-handlers-apply' from `server-after-make-frame-hook'."
+    (frame-param-handlers-apply (selected-frame)))
 
-;;;###autoload
-(define-minor-mode frame-param-handlers-mode
-  "Global minor mode that dispatches custom frame parameters on frame creation.
-Attaches `frame-param-handlers-apply' to `after-make-frame-functions' and
-`server-after-make-frame-hook' so GUI frames and `emacsclient' TTY frames
-both trigger registered handlers."
-  :global t
-  :group 'frame-param-handlers
-  (if frame-param-handlers-mode
-      (progn
-        (add-hook 'after-make-frame-functions #'frame-param-handlers-apply)
-        (add-hook 'server-after-make-frame-hook #'frame-param-handlers--on-server-frame))
-    (remove-hook 'after-make-frame-functions #'frame-param-handlers-apply)
-    (remove-hook 'server-after-make-frame-hook #'frame-param-handlers--on-server-frame)))
+  ;;;###autoload
+  (define-minor-mode frame-param-handlers-mode
+    "Global minor mode that dispatches custom frame parameters on frame creation.
+  Attaches `frame-param-handlers-apply' to `after-make-frame-functions' and
+  `server-after-make-frame-hook' so GUI frames and `emacsclient' TTY frames
+  both trigger registered handlers."
+    :global t
+    :group 'frame-param-handlers
+    (if frame-param-handlers-mode
+        (progn
+          (add-hook 'after-make-frame-functions #'frame-param-handlers-apply)
+          (add-hook 'server-after-make-frame-hook #'frame-param-handlers--on-server-frame))
+      (remove-hook 'after-make-frame-functions #'frame-param-handlers-apply)
+      (remove-hook 'server-after-make-frame-hook #'frame-param-handlers--on-server-frame)))
 
-(provide 'frame-param-handlers)
-;;; frame-param-handlers.el ends here
+  (provide 'frame-param-handlers)
+  ;;; frame-param-handlers.el ends here
 #+END_SRC
-
 * Emacs Lisp Package (=dist/lisp/ai-integration.el=)
 :PROPERTIES:
 :HEADER-ARGS:emacs-lisp: :tangle dist/lisp/ai-integration.el :comments link :padline yes
@@ -1018,8 +1002,8 @@ Normal Org buffers and normal =emacsclient= invocations never run any =ai-integr
   "<remap> <server-edit>" #'ai-integration-agy-commit
   "<remap> <save-buffer>" #'ai-integration-agy-save-edit
   "C-c C-k" #'ai-integration-agy-abort
-  "C-c C-x i" #'ai-integration-agy-jump-to-input
-  "C-c C-x h" #'ai-integration-agy-jump-to-last-message
+  "C-c j i" #'ai-integration-agy-jump-to-input
+  "C-c j o" #'ai-integration-agy-jump-to-last-message
   "C-c C-x j" #'ai-integration-agy-toggle-section
   "C-c C-x n" #'ai-integration-agy-next-message-heading
   "C-c C-x N" #'ai-integration-agy-previous-message-heading
@@ -1155,10 +1139,8 @@ session setup, initial folding, optional default template insertion, and
 :PROPERTIES:
 :CATEGORY: subpackages
 :END:
-
 Modular subpackages under =dist/lisp/ai-integration/= follow GNU Emacs core Lisp library and Org-mode conventions.
 Each functional source block declares a unique =#+NAME:= so =org-babel-detangle= resolves blocks unambiguously across subpackages that share canonical section headings.
-
 ** ai-integration-core (=dist/lisp/ai-integration/ai-integration-core.el=)
 :PROPERTIES:
 :HEADER-ARGS:emacs-lisp: :tangle dist/lisp/ai-integration/ai-integration-core.el :comments link :padline yes
@@ -2078,13 +2060,9 @@ corresponding `#+end_*' delimiters case-insensitively, or returns nil."
 :PROPERTIES:
 :HEADER-ARGS:emacs-lisp: :tangle dist/lisp/ai-integration/ai-integration-nav.el :comments link :padline yes
 :END:
-
 Position-preserving navigation between =* Last Agent Message= subheadings and =* Input=.
-
 *** Topmatter
-
 Place the =lexical-binding= cookie on line 1 with =:comments no= so Org does not insert a tangle link above it.
-
 #+BEGIN_SRC emacs-lisp :comments no
 ;;; ai-integration-nav.el --- Section and heading navigation for AI turns -*- lexical-binding: t; -*-
 #+END_SRC
@@ -2110,975 +2088,940 @@ Place the =lexical-binding= cookie on line 1 with =:comments no= so Org does not
 (defvar ai-integration-nav--last-message-pos)
 (defvar ai-integration-nav--input-pos)
 #+END_SRC
-
 *** Customizations
-
 No package-specific customization variables are defined in this subpackage.
-
 *** Public API
-
 Section bounds, position reset, interactive jump and toggle commands, and =ai-integration-nav-mode=.
-
 #+NAME: ai-integration-nav-public-api
 #+BEGIN_SRC emacs-lisp
-(defun ai-integration-nav-section-bounds (title)
-  "Return cons cell (START . END) of level-1 section TITLE, or nil."
-  (when (and (stringp title) (not (string-empty-p title)))
-    (save-excursion
-      (save-restriction
-        (widen)
-        (when (ai-integration-core-goto-level1-heading title)
-          (let ((start (point))
-                (end nil))
-            (forward-line 1)
-            (while (and (not end)
-                        (re-search-forward "^\\* " nil t))
-              (goto-char (line-beginning-position))
-              (if (and (not (ai-integration-nav--in-verbatim-block-p))
-                       (= (org-outline-level) 1))
-                  (setq end (point))
-                (forward-line 1)))
-            (cons start (or end (point-max)))))))))
-
-(defun ai-integration-nav-in-section-p (title)
-  "Return non-nil when point currently lies inside level-1 section TITLE."
-  (when-let* ((bounds (ai-integration-nav-section-bounds title)))
-    (ai-integration-nav--pos-in-bounds-p (point) bounds)))
-
-(defun ai-integration-nav-reset-positions ()
-  "Clear saved section navigation markers in the current buffer."
-  (when (markerp ai-integration-nav--last-message-pos)
-    (set-marker ai-integration-nav--last-message-pos nil))
-  (when (markerp ai-integration-nav--input-pos)
-    (set-marker ai-integration-nav--input-pos nil))
-  (setq-local ai-integration-nav--last-message-pos nil
-              ai-integration-nav--input-pos nil))
-
-;;; Interactive Commands
-
-;;;###autoload
-(defun ai-integration-nav-jump-to-input ()
-  "Jump to the `* Input' section, restoring the last editing position if known."
-  (interactive)
-  (ai-integration-nav--record-section-position)
-  (let ((bounds (ai-integration-nav-section-bounds
-                 ai-integration-core-input-heading)))
-    (unless bounds
-      (user-error "Cannot find top-level heading `* %s'"
-                  ai-integration-core-input-heading))
-    (if (and (markerp ai-integration-nav--input-pos)
-             (eq (marker-buffer ai-integration-nav--input-pos) (current-buffer))
-             (ai-integration-nav--pos-in-bounds-p
-              (marker-position ai-integration-nav--input-pos)
-              bounds))
-        (progn
-          (goto-char ai-integration-nav--input-pos)
-          (org-fold-show-context 'canonical))
-      (ai-integration-core-position-cursor-in-input))))
-
-;;;###autoload
-(defun ai-integration-nav-jump-to-last-message ()
-  "Jump to `* Last Agent Message', restoring the saved reading position."
-  (interactive)
-  (ai-integration-nav--record-section-position)
-  (let ((bounds (ai-integration-nav-section-bounds
-                 ai-integration-core-last-message-heading)))
-    (unless bounds
-      (user-error "Cannot find top-level heading `* %s'"
-                  ai-integration-core-last-message-heading))
-    (if (and (markerp ai-integration-nav--last-message-pos)
-             (eq (marker-buffer ai-integration-nav--last-message-pos)
-                 (current-buffer))
-             (ai-integration-nav--pos-in-bounds-p
-              (marker-position ai-integration-nav--last-message-pos)
-              bounds))
-        (progn
-          (goto-char ai-integration-nav--last-message-pos)
-          (org-fold-show-context 'canonical))
-      (goto-char (car bounds))
-      (org-fold-show-entry)
-      (org-fold-hide-drawer-all))))
-
-;;;###autoload
-(defun ai-integration-nav-toggle-section ()
-  "Toggle point between `* Last Agent Message' and `* Input'."
-  (interactive)
-  (if (ai-integration-nav-in-section-p ai-integration-core-input-heading)
-      (ai-integration-nav-jump-to-last-message)
-    (ai-integration-nav-jump-to-input)))
-
-;;;###autoload
-(defun ai-integration-nav-next-message-heading ()
-  "Move to the next subheading inside `* Last Agent Message' and reveal it."
-  (interactive)
-  (let ((bounds (ai-integration-nav-section-bounds
-                 ai-integration-core-last-message-heading)))
-    (unless bounds
-      (user-error "Cannot find top-level heading `* %s'"
-                  ai-integration-core-last-message-heading))
-    (let ((search-start (if (and (>= (point) (car bounds))
-                                 (< (point) (cdr bounds)))
-                            (line-end-position)
-                          (car bounds)))
-          (found nil))
-      (save-excursion
-        (goto-char search-start)
-        (while (and (not found)
-                    (re-search-forward "^\\*\\*+ " (cdr bounds) t))
-          (goto-char (line-beginning-position))
-          (unless (ai-integration-nav--in-verbatim-block-p)
-            (setq found (point)))
-          (unless found
-            (forward-line 1))))
-      (if found
-          (progn
-            (goto-char found)
-            (org-fold-show-entry)
-            (org-fold-show-children)
-            (ai-integration-nav--record-section-position)
-            found)
-        (message "No further subheadings in `* %s'"
-                 ai-integration-core-last-message-heading)
-        nil))))
-
-;;;###autoload
-(defun ai-integration-nav-previous-message-heading ()
-  "Move to the previous subheading inside `* Last Agent Message' and reveal it."
-  (interactive)
-  (let ((bounds (ai-integration-nav-section-bounds
-                 ai-integration-core-last-message-heading)))
-    (unless bounds
-      (user-error "Cannot find top-level heading `* %s'"
-                  ai-integration-core-last-message-heading))
-    (let ((search-start (if (and (> (point) (car bounds))
-                                 (<= (point) (cdr bounds)))
-                            (line-beginning-position)
-                          (cdr bounds)))
-          (found nil))
-      (save-excursion
-        (goto-char search-start)
-        (while (and (not found)
-                    (re-search-backward "^\\*\\*+ " (car bounds) t))
-          (goto-char (line-beginning-position))
-          (unless (ai-integration-nav--in-verbatim-block-p)
-            (setq found (point)))))
-      (if found
-          (progn
-            (goto-char found)
-            (org-fold-show-entry)
-            (org-fold-show-children)
-            (ai-integration-nav--record-section-position)
-            found)
-        (message "No earlier subheadings in `* %s'"
-                 ai-integration-core-last-message-heading)
-        nil))))
-
-(defvar-keymap ai-integration-nav-mode-map
-  :doc "Keymap active in `ai-integration-nav-mode' buffers."
-  "C-c C-x i" #'ai-integration-nav-jump-to-input
-  "C-c C-x h" #'ai-integration-nav-jump-to-last-message
-  "C-c C-x j" #'ai-integration-nav-toggle-section
-  "C-c C-x n" #'ai-integration-nav-next-message-heading
-  "C-c C-x N" #'ai-integration-nav-previous-message-heading)
-
-;;;###autoload
-(define-minor-mode ai-integration-nav-mode
-  "Minor mode for section and subheading navigation in AI turn buffers."
-  :lighter " AINav"
-  :keymap ai-integration-nav-mode-map
-  :group 'ai-integration)
-#+END_SRC
-
-*** Internal State and Helpers
-
-**** Internal Variables
-
-Buffer-local markers tracking the last cursor position inside each section.
-
-#+NAME: ai-integration-nav-internal-variables
-#+BEGIN_SRC emacs-lisp
-(defvar-local ai-integration-nav--last-message-pos nil
-  "Marker recording the last reading position inside `* Last Agent Message'.")
-
-(defvar-local ai-integration-nav--input-pos nil
-  "Marker recording the user's last editing position inside `* Input'.")
-#+END_SRC
-
-**** Internal Functions
-
-Private helpers for bounds checking, verbatim block detection, and marker updates.
-
-#+NAME: ai-integration-nav-internal-functions
-#+BEGIN_SRC emacs-lisp
-(defun ai-integration-nav--pos-in-bounds-p (pos bounds)
-  "Return non-nil when buffer position POS falls within section BOUNDS."
-  (and (>= pos (car bounds))
-       (if (= (cdr bounds) (save-restriction (widen) (point-max)))
-           (<= pos (cdr bounds))
-         (< pos (cdr bounds)))))
-
-(defun ai-integration-nav--in-verbatim-block-p (&optional pos)
-  "Return non-nil when POS (default point) lies inside a verbatim Org block.
-Tracks `#+begin_src', `#+begin_example', and `#+begin_verbatim' delimiters
-explicitly so unescaped leading asterisks inside code fences are skipped."
-  (or (save-excursion
-        (when pos (goto-char pos))
-        (org-in-src-block-p))
+  (defun ai-integration-nav-section-bounds (title)
+    "Return cons cell (START . END) of level-1 section TITLE, or nil."
+    (when (and (stringp title) (not (string-empty-p title)))
       (save-excursion
         (save-restriction
           (widen)
-          (let ((target (or pos (point)))
-                (case-fold-search t)
-                (in-block nil))
-            (goto-char (point-min))
-            (while (re-search-forward
-                    "^[ \t]*#\\+\\(begin\\|end\\)_\\(?:src\\|example\\|verbatim\\)\\b"
-                    target t)
-              (setq in-block
-                    (string= (downcase (match-string-no-properties 1))
-                             "begin")))
-            in-block)))))
+          (when (ai-integration-core-goto-level1-heading title)
+            (let ((start (point))
+                  (end nil))
+              (forward-line 1)
+              (while (and (not end)
+                          (re-search-forward "^\\* " nil t))
+                (goto-char (line-beginning-position))
+                (if (and (not (ai-integration-nav--in-verbatim-block-p))
+                         (= (org-outline-level) 1))
+                    (setq end (point))
+                  (forward-line 1)))
+              (cons start (or end (point-max)))))))))
 
-(defun ai-integration-nav--record-section-position ()
-  "Save point into the buffer-local marker for the current section."
-  (cond
-   ((ai-integration-nav-in-section-p ai-integration-core-input-heading)
-    (when (markerp ai-integration-nav--input-pos)
-      (set-marker ai-integration-nav--input-pos nil))
-    (setq-local ai-integration-nav--input-pos (copy-marker (point))))
-   ((ai-integration-nav-in-section-p ai-integration-core-last-message-heading)
+  (defun ai-integration-nav-in-section-p (title)
+    "Return non-nil when point currently lies inside level-1 section TITLE."
+    (when-let* ((bounds (ai-integration-nav-section-bounds title)))
+      (ai-integration-nav--pos-in-bounds-p (point) bounds)))
+
+  (defun ai-integration-nav-reset-positions ()
+    "Clear saved section navigation markers in the current buffer."
     (when (markerp ai-integration-nav--last-message-pos)
       (set-marker ai-integration-nav--last-message-pos nil))
-    (setq-local ai-integration-nav--last-message-pos (copy-marker (point))))))
+    (when (markerp ai-integration-nav--input-pos)
+      (set-marker ai-integration-nav--input-pos nil))
+    (setq-local ai-integration-nav--last-message-pos nil
+                ai-integration-nav--input-pos nil))
+
+  ;;; Interactive Commands
+
+  ;;;###autoload
+  (defun ai-integration-nav-jump-to-input ()
+    "Jump to the `* Input' section, restoring the last editing position if known."
+    (interactive)
+    (ai-integration-nav--record-section-position)
+    (let ((bounds (ai-integration-nav-section-bounds
+                   ai-integration-core-input-heading)))
+      (unless bounds
+        (user-error "Cannot find top-level heading `* %s'"
+                    ai-integration-core-input-heading))
+      (if (and (markerp ai-integration-nav--input-pos)
+               (eq (marker-buffer ai-integration-nav--input-pos) (current-buffer))
+               (ai-integration-nav--pos-in-bounds-p
+                (marker-position ai-integration-nav--input-pos)
+                bounds))
+          (progn
+            (goto-char ai-integration-nav--input-pos)
+            (org-fold-show-context 'canonical))
+        (ai-integration-core-position-cursor-in-input))))
+
+  ;;;###autoload
+  (defun ai-integration-nav-jump-to-last-message ()
+    "Jump to `* Last Agent Message', restoring the saved reading position."
+    (interactive)
+    (ai-integration-nav--record-section-position)
+    (let ((bounds (ai-integration-nav-section-bounds
+                   ai-integration-core-last-message-heading)))
+      (unless bounds
+        (user-error "Cannot find top-level heading `* %s'"
+                    ai-integration-core-last-message-heading))
+      (if (and (markerp ai-integration-nav--last-message-pos)
+               (eq (marker-buffer ai-integration-nav--last-message-pos)
+                   (current-buffer))
+               (ai-integration-nav--pos-in-bounds-p
+                (marker-position ai-integration-nav--last-message-pos)
+                bounds))
+          (progn
+            (goto-char ai-integration-nav--last-message-pos)
+            (org-fold-show-context 'canonical))
+        (goto-char (car bounds))
+        (org-fold-show-entry)
+        (org-fold-hide-drawer-all))))
+
+  ;;;###autoload
+  (defun ai-integration-nav-toggle-section ()
+    "Toggle point between `* Last Agent Message' and `* Input'."
+    (interactive)
+    (if (ai-integration-nav-in-section-p ai-integration-core-input-heading)
+        (ai-integration-nav-jump-to-last-message)
+      (ai-integration-nav-jump-to-input)))
+
+  ;;;###autoload
+  (defun ai-integration-nav-next-message-heading ()
+    "Move to the next subheading inside `* Last Agent Message' and reveal it."
+    (interactive)
+    (let ((bounds (ai-integration-nav-section-bounds
+                   ai-integration-core-last-message-heading)))
+      (unless bounds
+        (user-error "Cannot find top-level heading `* %s'"
+                    ai-integration-core-last-message-heading))
+      (let ((search-start (if (and (>= (point) (car bounds))
+                                   (< (point) (cdr bounds)))
+                              (line-end-position)
+                            (car bounds)))
+            (found nil))
+        (save-excursion
+          (goto-char search-start)
+          (while (and (not found)
+                      (re-search-forward "^\\*\\*+ " (cdr bounds) t))
+            (goto-char (line-beginning-position))
+            (unless (ai-integration-nav--in-verbatim-block-p)
+              (setq found (point)))
+            (unless found
+              (forward-line 1))))
+        (if found
+            (progn
+              (goto-char found)
+              (org-fold-show-entry)
+              (org-fold-show-children)
+              (ai-integration-nav--record-section-position)
+              found)
+          (message "No further subheadings in `* %s'"
+                   ai-integration-core-last-message-heading)
+          nil))))
+
+  ;;;###autoload
+  (defun ai-integration-nav-previous-message-heading ()
+    "Move to the previous subheading inside `* Last Agent Message' and reveal it."
+    (interactive)
+    (let ((bounds (ai-integration-nav-section-bounds
+                   ai-integration-core-last-message-heading)))
+      (unless bounds
+        (user-error "Cannot find top-level heading `* %s'"
+                    ai-integration-core-last-message-heading))
+      (let ((search-start (if (and (> (point) (car bounds))
+                                   (<= (point) (cdr bounds)))
+                              (line-beginning-position)
+                            (cdr bounds)))
+            (found nil))
+        (save-excursion
+          (goto-char search-start)
+          (while (and (not found)
+                      (re-search-backward "^\\*\\*+ " (car bounds) t))
+            (goto-char (line-beginning-position))
+            (unless (ai-integration-nav--in-verbatim-block-p)
+              (setq found (point)))))
+        (if found
+            (progn
+              (goto-char found)
+              (org-fold-show-entry)
+              (org-fold-show-children)
+              (ai-integration-nav--record-section-position)
+              found)
+          (message "No earlier subheadings in `* %s'"
+                   ai-integration-core-last-message-heading)
+          nil))))
+
+  (defvar-keymap ai-integration-nav-mode-map
+    :doc "Keymap active in `ai-integration-nav-mode' buffers."
+    "C-c j i" #'ai-integration-nav-jump-to-input
+    "C-c j o" #'ai-integration-nav-jump-to-last-message
+    "C-c C-x j" #'ai-integration-nav-toggle-section
+    "C-c C-x n" #'ai-integration-nav-next-message-heading
+    "C-c C-x N" #'ai-integration-nav-previous-message-heading)
+
+  ;;;###autoload
+  (define-minor-mode ai-integration-nav-mode
+    "Minor mode for section and subheading navigation in AI turn buffers."
+    :lighter " AINav"
+    :keymap ai-integration-nav-mode-map
+    :group 'ai-integration)
 #+END_SRC
+*** Internal State and Helpers
+**** Internal Variables
+Buffer-local markers tracking the last cursor position inside each section.
+#+NAME: ai-integration-nav-internal-variables
+#+BEGIN_SRC emacs-lisp
+  (defvar-local ai-integration-nav--last-message-pos nil
+    "Marker recording the last reading position inside `* Last Agent Message'.")
 
+  (defvar-local ai-integration-nav--input-pos nil
+    "Marker recording the user's last editing position inside `* Input'.")
+#+END_SRC
+**** Internal Functions
+Private helpers for bounds checking, verbatim block detection, and marker updates.
+#+NAME: ai-integration-nav-internal-functions
+#+BEGIN_SRC emacs-lisp
+  (defun ai-integration-nav--pos-in-bounds-p (pos bounds)
+    "Return non-nil when buffer position POS falls within section BOUNDS."
+    (and (>= pos (car bounds))
+         (if (= (cdr bounds) (save-restriction (widen) (point-max)))
+             (<= pos (cdr bounds))
+           (< pos (cdr bounds)))))
+
+  (defun ai-integration-nav--in-verbatim-block-p (&optional pos)
+    "Return non-nil when POS (default point) lies inside a verbatim Org block.
+  Tracks `#+begin_src', `#+begin_example', and `#+begin_verbatim' delimiters
+  explicitly so unescaped leading asterisks inside code fences are skipped."
+    (or (save-excursion
+          (when pos (goto-char pos))
+          (org-in-src-block-p))
+        (save-excursion
+          (save-restriction
+            (widen)
+            (let ((target (or pos (point)))
+                  (case-fold-search t)
+                  (in-block nil))
+              (goto-char (point-min))
+              (while (re-search-forward
+                      "^[ \t]*#\\+\\(begin\\|end\\)_\\(?:src\\|example\\|verbatim\\)\\b"
+                      target t)
+                (setq in-block
+                      (string= (downcase (match-string-no-properties 1))
+                               "begin")))
+              in-block)))))
+
+  (defun ai-integration-nav--record-section-position ()
+    "Save point into the buffer-local marker for the current section."
+    (cond
+     ((ai-integration-nav-in-section-p ai-integration-core-input-heading)
+      (when (markerp ai-integration-nav--input-pos)
+        (set-marker ai-integration-nav--input-pos nil))
+      (setq-local ai-integration-nav--input-pos (copy-marker (point))))
+     ((ai-integration-nav-in-section-p ai-integration-core-last-message-heading)
+      (when (markerp ai-integration-nav--last-message-pos)
+        (set-marker ai-integration-nav--last-message-pos nil))
+      (setq-local ai-integration-nav--last-message-pos (copy-marker (point))))))
+#+END_SRC
 *** Footmatter
-
 #+NAME: ai-integration-nav-footmatter
 #+BEGIN_SRC emacs-lisp
-(provide 'ai-integration-nav)
-;;; ai-integration-nav.el ends here
+  (provide 'ai-integration-nav)
+    ;;; ai-integration-nav.el ends here
 #+END_SRC
-
 ** ai-integration-ui (=dist/lisp/ai-integration/ai-integration-ui.el=)
 :PROPERTIES:
 :HEADER-ARGS:emacs-lisp: :tangle dist/lisp/ai-integration/ai-integration-ui.el :comments link :padline yes
 :END:
-
 Dependency-free Emacs 31 UI toolkit providing =completing-read= pickers, 5-preset sorting, =tabulated-list-mode= views, and a dynamic =transient= dispatch menu.
-
 *** Topmatter
-
 Place the =lexical-binding= cookie on line 1 with =:comments no= so Org does not insert a tangle link above it.
-
 #+BEGIN_SRC emacs-lisp :comments no
-;;; ai-integration-ui.el --- Shared UI toolkit for AI integrations -*- lexical-binding: t; -*-
+  ;;; ai-integration-ui.el --- Shared UI toolkit for AI integrations -*- lexical-binding: t; -*-
 #+END_SRC
 
 #+NAME: ai-integration-ui-topmatter
 #+BEGIN_SRC emacs-lisp
-;; Author: chrstfer
-;; Version: 0.3.0
-;; Package-Requires: ((emacs "31.1"))
-;; Keywords: tools, convenience, outlines
+  ;; Author: chrstfer
+  ;; Version: 0.3.0
+  ;; Package-Requires: ((emacs "31.1"))
+  ;; Keywords: tools, convenience, outlines
 
-;;; Commentary:
+  ;;; Commentary:
 
-;; Provides the dependency-free, built-in Emacs 31 UI toolkit for
-;; `ai-integration':
-;; - `completing-read' candidate picker (`ai-integration-ui-pick')
-;; - Pure 5-preset item sorter (`ai-integration-ui-sort-items')
-;; - `tabulated-list-mode' view (`ai-integration-ui-list-mode' and
-;;   `ai-integration-ui-show-list') with `M-up'/`M-down' and `K'/`J' item
-;;   reordering, point preservation, selection, deletion, and refresh
-;; - Built-in `transient' dispatch menu (`ai-integration-ui-menu') bound to
-;;   `C-c C-x u' with dynamic suffix registration for sibling subpackages.
+  ;; Provides the dependency-free, built-in Emacs 31 UI toolkit for
+  ;; `ai-integration':
+  ;; - `completing-read' candidate picker (`ai-integration-ui-pick')
+  ;; - Pure 5-preset item sorter (`ai-integration-ui-sort-items')
+  ;; - `tabulated-list-mode' view (`ai-integration-ui-list-mode' and
+  ;;   `ai-integration-ui-show-list') with `M-up'/`M-down' and `K'/`J' item
+  ;;   reordering, point preservation, selection, deletion, and refresh
+  ;; - Built-in `transient' dispatch menu (`ai-integration-ui-menu') bound to
+  ;;   `C-c C-x u' with dynamic suffix registration for sibling subpackages.
 
-;;; Code:
+  ;;; Code:
 
-(require 'cl-lib)
-(require 'seq)
-(require 'subr-x)
-(require 'tabulated-list)
-(require 'transient)
-(require 'ai-integration-core)
+  (require 'cl-lib)
+  (require 'seq)
+  (require 'subr-x)
+  (require 'tabulated-list)
+  (require 'transient)
+  (require 'ai-integration-core)
 
-(defvar ai-integration-ui--menu-actions)
-(defvar ai-integration-ui--list-records)
-(defvar ai-integration-ui--row-fn)
-(defvar ai-integration-ui--reorderable)
-(defvar ai-integration-ui--on-select)
-(defvar ai-integration-ui--on-reorder)
-(defvar ai-integration-ui--on-delete)
-(defvar ai-integration-ui--on-refresh)
-(defvar ai-integration-ui--meta-fn)
-(defvar ai-integration-ui--next-id)
+  (defvar ai-integration-ui--menu-actions)
+  (defvar ai-integration-ui--list-records)
+  (defvar ai-integration-ui--row-fn)
+  (defvar ai-integration-ui--reorderable)
+  (defvar ai-integration-ui--on-select)
+  (defvar ai-integration-ui--on-reorder)
+  (defvar ai-integration-ui--on-delete)
+  (defvar ai-integration-ui--on-refresh)
+  (defvar ai-integration-ui--meta-fn)
+  (defvar ai-integration-ui--next-id)
 #+END_SRC
-
 *** Customizations
-
 Sort preset defaults and labels governed by =ADR-0007=.
-
 #+NAME: ai-integration-ui-customizations
 #+BEGIN_SRC emacs-lisp
-(defcustom ai-integration-ui-default-sort-preset 'push-order
-  "Default ADR-0007 sort preset used by `ai-integration-ui-sort-items'."
-  :type '(choice (const :tag "Push Order (oldest first)" push-order)
-                 (const :tag "Reverse Order (newest first)" reverse)
-                 (const :tag "Heading Level" heading-level)
-                 (const :tag "Alphabetical Preview" alphabetical)
-                 (const :tag "Element Type" element-type))
-  :group 'ai-integration)
+  (defcustom ai-integration-ui-default-sort-preset 'push-order
+    "Default ADR-0007 sort preset used by `ai-integration-ui-sort-items'."
+    :type '(choice (const :tag "Push Order (oldest first)" push-order)
+                   (const :tag "Reverse Order (newest first)" reverse)
+                   (const :tag "Heading Level" heading-level)
+                   (const :tag "Alphabetical Preview" alphabetical)
+                   (const :tag "Element Type" element-type))
+    :group 'ai-integration)
 
-(defconst ai-integration-ui-sort-presets
-  '((push-order . "Push Order (oldest first)")
-    (reverse . "Reverse Order (newest first)")
-    (heading-level . "Heading Level")
-    (alphabetical . "Alphabetical Preview")
-    (element-type . "Element Type"))
-  "Alist mapping ADR-0007 sort preset symbols to human-readable labels.")
+  (defconst ai-integration-ui-sort-presets
+    '((push-order . "Push Order (oldest first)")
+      (reverse . "Reverse Order (newest first)")
+      (heading-level . "Heading Level")
+      (alphabetical . "Alphabetical Preview")
+      (element-type . "Element Type"))
+    "Alist mapping ADR-0007 sort preset symbols to human-readable labels.")
 #+END_SRC
-
 *** Public API
-
 Candidate picker, item sorter, list buffer builder, menu action registry, list mode, and =transient= dispatch menu.
-
 #+NAME: ai-integration-ui-public-api
 #+BEGIN_SRC emacs-lisp
-(cl-defun ai-integration-ui-pick
-    (prompt candidates &key format-fn annotate-fn (require-match t)
-            default initial-input history)
-  "Select one item from CANDIDATES using `completing-read' with PROMPT.
-CANDIDATES may be a list of strings, an alist of `(DISPLAY . VALUE)'
-cons cells, or arbitrary objects formatted with FORMAT-FN.
-When ANNOTATE-FN is non-nil, it is called with each candidate's value
-via `:annotation-function' in `completion-extra-properties'.
-REQUIRE-MATCH, DEFAULT, INITIAL-INPUT, and HISTORY match `completing-read'."
-  (unless candidates
-    (user-error "No candidates available for selection"))
-  (let ((mapping nil)
-        (seen-labels nil))
-    (dolist (cand candidates)
-      (let* ((pair
+  (cl-defun ai-integration-ui-pick
+      (prompt candidates &key format-fn annotate-fn (require-match t)
+              default initial-input history)
+    "Select one item from CANDIDATES using `completing-read' with PROMPT.
+  CANDIDATES may be a list of strings, an alist of `(DISPLAY . VALUE)'
+  cons cells, or arbitrary objects formatted with FORMAT-FN.
+  When ANNOTATE-FN is non-nil, it is called with each candidate's value
+  via `:annotation-function' in `completion-extra-properties'.
+  REQUIRE-MATCH, DEFAULT, INITIAL-INPUT, and HISTORY match `completing-read'."
+    (unless candidates
+      (user-error "No candidates available for selection"))
+    (let ((mapping nil)
+          (seen-labels nil))
+      (dolist (cand candidates)
+        (let* ((pair
+                (cond
+                 (format-fn
+                  (cons (format "%s" (funcall format-fn cand)) cand))
+                 ((and (consp cand) (stringp (car cand)))
+                  (cons (car cand) (cdr cand)))
+                 ((stringp cand)
+                  (cons cand cand))
+                 (t
+                  (cons (format "%s" cand) cand))))
+               (base-label (car pair))
+               (label base-label)
+               (suffix 2))
+          (while (member label seen-labels)
+            (setq label (format "%s [%d]" base-label suffix))
+            (setq suffix (1+ suffix)))
+          (push label seen-labels)
+          (push (cons label (cdr pair)) mapping)))
+      (setq mapping (nreverse mapping))
+      (let* ((display-strings (mapcar #'car mapping))
+             (default-str
               (cond
-               (format-fn
-                (cons (format "%s" (funcall format-fn cand)) cand))
-               ((and (consp cand) (stringp (car cand)))
-                (cons (car cand) (cdr cand)))
-               ((stringp cand)
-                (cons cand cand))
-               (t
-                (cons (format "%s" cand) cand))))
-             (base-label (car pair))
-             (label base-label)
-             (suffix 2))
-        (while (member label seen-labels)
-          (setq label (format "%s [%d]" base-label suffix))
-          (setq suffix (1+ suffix)))
-        (push label seen-labels)
-        (push (cons label (cdr pair)) mapping)))
-    (setq mapping (nreverse mapping))
-    (let* ((display-strings (mapcar #'car mapping))
-           (default-str
-            (cond
-             ((null default) nil)
-             ((and (stringp default) (assoc default mapping)) default)
-             ((cl-find default mapping :key #'cdr :test #'equal)
-              (car (cl-find default mapping :key #'cdr :test #'equal)))
-             ((stringp default) default)
-             (t (format "%s" default))))
-           (table
-            (lambda (string pred action)
-              (if (eq action 'metadata)
-                  '(metadata (display-sort-function . identity)
-                             (cycle-sort-function . identity))
-                (complete-with-action action display-strings string pred))))
-           (completion-extra-properties
-            (if annotate-fn
-                (append
-                 (list :annotation-function
-                       (lambda (cand-str)
-                         (let ((val (if-let* ((entry (assoc cand-str mapping)))
-                                        (cdr entry)
-                                      cand-str)))
-                           (funcall annotate-fn val))))
-                 completion-extra-properties)
-              completion-extra-properties))
-           (selected (completing-read prompt table nil require-match
-                                      initial-input history default-str)))
-      (if-let* ((entry (assoc selected mapping)))
-          (cdr entry)
-        selected))))
+               ((null default) nil)
+               ((and (stringp default) (assoc default mapping)) default)
+               ((cl-find default mapping :key #'cdr :test #'equal)
+                (car (cl-find default mapping :key #'cdr :test #'equal)))
+               ((stringp default) default)
+               (t (format "%s" default))))
+             (table
+              (lambda (string pred action)
+                (if (eq action 'metadata)
+                    '(metadata (display-sort-function . identity)
+                               (cycle-sort-function . identity))
+                  (complete-with-action action display-strings string pred))))
+             (completion-extra-properties
+              (if annotate-fn
+                  (append
+                   (list :annotation-function
+                         (lambda (cand-str)
+                           (let ((val (if-let* ((entry (assoc cand-str mapping)))
+                                          (cdr entry)
+                                        cand-str)))
+                             (funcall annotate-fn val))))
+                   completion-extra-properties)
+                completion-extra-properties))
+             (selected (completing-read prompt table nil require-match
+                                        initial-input history default-str)))
+        (if-let* ((entry (assoc selected mapping)))
+            (cdr entry)
+          selected))))
 
-(defun ai-integration-ui-sort-items (items preset &optional meta-fn)
-  "Return a new copy of ITEMS sorted according to ADR-0007 PRESET.
-PRESET must be one of `push-order', `reverse', `heading-level',
-`alphabetical', or `element-type'.  Optional META-FN extracts metadata
-from each item for sorting without coupling to caller structures."
-  (let ((indexed (cl-loop for item in items
-                          for idx from 0
-                          collect (cons idx item))))
-    (mapcar #'cdr
-            (ai-integration-ui--sort-indexed-entries
-             indexed preset meta-fn))))
+  (defun ai-integration-ui-sort-items (items preset &optional meta-fn)
+    "Return a new copy of ITEMS sorted according to ADR-0007 PRESET.
+  PRESET must be one of `push-order', `reverse', `heading-level',
+  `alphabetical', or `element-type'.  Optional META-FN extracts metadata
+  from each item for sorting without coupling to caller structures."
+    (let ((indexed (cl-loop for item in items
+                            for idx from 0
+                            collect (cons idx item))))
+      (mapcar #'cdr
+              (ai-integration-ui--sort-indexed-entries
+               indexed preset meta-fn))))
 
-(defun ai-integration-ui-current-item ()
-  "Return the item at point in the current `ai-integration-ui-list-mode' buffer."
-  (when-let* ((id (tabulated-list-get-id))
-              (record (assoc id ai-integration-ui--list-records)))
-    (cdr record)))
+  (defun ai-integration-ui-current-item ()
+    "Return the item at point in the current `ai-integration-ui-list-mode' buffer."
+    (when-let* ((id (tabulated-list-get-id))
+                (record (assoc id ai-integration-ui--list-records)))
+      (cdr record)))
 
-(defun ai-integration-ui-list-items ()
-  "Return a shallow copy of the ordered items in the current list buffer."
-  (mapcar #'cdr ai-integration-ui--list-records))
+  (defun ai-integration-ui-list-items ()
+    "Return a shallow copy of the ordered items in the current list buffer."
+    (mapcar #'cdr ai-integration-ui--list-records))
 
-(cl-defun ai-integration-ui-show-list
-    (buffer-name columns items row-fn
-                 &key (reorderable t) on-select on-reorder on-delete
-                 on-refresh meta-fn sort-preset (display t))
-  "Display ITEMS in a `tabulated-list-mode' buffer named BUFFER-NAME.
-COLUMNS defines `tabulated-list-format' as a vector or list of column
-specs.  ROW-FN maps each item to a column vector or `(ID VECTOR)'.
-When REORDERABLE is non-nil, `M-up'/`M-down' and `K'/`J' reorder items.
-Callbacks ON-SELECT, ON-REORDER, ON-DELETE, and ON-REFRESH receive list
-events.  META-FN extracts fields for sorting.  When SORT-PRESET is
-non-nil, ITEMS are sorted via `ai-integration-ui-sort-items' first.
-When DISPLAY is non-nil, shows the buffer with `pop-to-buffer'.
-Returns the populated buffer."
-  (let* ((buf (get-buffer-create buffer-name))
-         (col-vec (if (vectorp columns) columns (vconcat columns)))
-         (ordered-items (if sort-preset
-                            (ai-integration-ui-sort-items
-                             items sort-preset meta-fn)
-                          (copy-sequence items))))
-    (with-current-buffer buf
-      (ai-integration-ui-list-mode)
-      (setq tabulated-list-format col-vec
-            tabulated-list-sort-key nil)
-      (tabulated-list-init-header)
-      (setq-local ai-integration-ui--row-fn row-fn)
-      (setq-local ai-integration-ui--reorderable (not (null reorderable)))
-      (setq-local ai-integration-ui--on-select on-select)
-      (setq-local ai-integration-ui--on-reorder on-reorder)
-      (setq-local ai-integration-ui--on-delete on-delete)
-      (setq-local ai-integration-ui--on-refresh on-refresh)
-      (setq-local ai-integration-ui--meta-fn meta-fn)
-      (setq-local ai-integration-ui--next-id 0)
-      (setq-local ai-integration-ui--list-records
-                  (ai-integration-ui--build-records ordered-items))
-      (ai-integration-ui--render-list))
-    (when display
-      (pop-to-buffer buf))
-    buf))
+  (cl-defun ai-integration-ui-show-list
+      (buffer-name columns items row-fn
+                   &key (reorderable t) on-select on-reorder on-delete
+                   on-refresh meta-fn sort-preset (display t))
+    "Display ITEMS in a `tabulated-list-mode' buffer named BUFFER-NAME.
+  COLUMNS defines `tabulated-list-format' as a vector or list of column
+  specs.  ROW-FN maps each item to a column vector or `(ID VECTOR)'.
+  When REORDERABLE is non-nil, `M-up'/`M-down' and `K'/`J' reorder items.
+  Callbacks ON-SELECT, ON-REORDER, ON-DELETE, and ON-REFRESH receive list
+  events.  META-FN extracts fields for sorting.  When SORT-PRESET is
+  non-nil, ITEMS are sorted via `ai-integration-ui-sort-items' first.
+  When DISPLAY is non-nil, shows the buffer with `pop-to-buffer'.
+  Returns the populated buffer."
+    (let* ((buf (get-buffer-create buffer-name))
+           (col-vec (if (vectorp columns) columns (vconcat columns)))
+           (ordered-items (if sort-preset
+                              (ai-integration-ui-sort-items
+                               items sort-preset meta-fn)
+                            (copy-sequence items))))
+      (with-current-buffer buf
+        (ai-integration-ui-list-mode)
+        (setq tabulated-list-format col-vec
+              tabulated-list-sort-key nil)
+        (tabulated-list-init-header)
+        (setq-local ai-integration-ui--row-fn row-fn)
+        (setq-local ai-integration-ui--reorderable (not (null reorderable)))
+        (setq-local ai-integration-ui--on-select on-select)
+        (setq-local ai-integration-ui--on-reorder on-reorder)
+        (setq-local ai-integration-ui--on-delete on-delete)
+        (setq-local ai-integration-ui--on-refresh on-refresh)
+        (setq-local ai-integration-ui--meta-fn meta-fn)
+        (setq-local ai-integration-ui--next-id 0)
+        (setq-local ai-integration-ui--list-records
+                    (ai-integration-ui--build-records ordered-items))
+        (ai-integration-ui--render-list))
+      (when display
+        (pop-to-buffer buf))
+      buf))
 
-(defun ai-integration-ui-register-menu-action
-    (group key description command &optional predicate)
-  "Register a dynamic action in `ai-integration-ui-menu'.
-GROUP is a display label, KEY is the transient key string, DESCRIPTION
-is the suffix label, COMMAND is the command symbol, and optional
-PREDICATE is an `:if' visibility predicate."
-  (let ((entry (list :group group
-                     :key key
-                     :description description
-                     :command command
-                     :predicate predicate)))
+  (defun ai-integration-ui-register-menu-action
+      (group key description command &optional predicate)
+    "Register a dynamic action in `ai-integration-ui-menu'.
+  GROUP is a display label, KEY is the transient key string, DESCRIPTION
+  is the suffix label, COMMAND is the command symbol, and optional
+  PREDICATE is an `:if' visibility predicate."
+    (let ((entry (list :group group
+                       :key key
+                       :description description
+                       :command command
+                       :predicate predicate)))
+      (setq ai-integration-ui--menu-actions
+            (cl-remove-if
+             (lambda (existing)
+               (and (equal (plist-get existing :group) group)
+                    (equal (plist-get existing :key) key)))
+             ai-integration-ui--menu-actions))
+      (setq ai-integration-ui--menu-actions
+            (append ai-integration-ui--menu-actions (list entry)))
+      entry))
+
+  (defun ai-integration-ui-unregister-menu-action (key &optional group)
+    "Unregister dynamic actions matching KEY (and optional GROUP)."
     (setq ai-integration-ui--menu-actions
           (cl-remove-if
            (lambda (existing)
-             (and (equal (plist-get existing :group) group)
-                  (equal (plist-get existing :key) key)))
-           ai-integration-ui--menu-actions))
-    (setq ai-integration-ui--menu-actions
-          (append ai-integration-ui--menu-actions (list entry)))
-    entry))
+             (and (equal (plist-get existing :key) key)
+                  (or (null group)
+                      (equal (plist-get existing :group) group))))
+           ai-integration-ui--menu-actions)))
 
-(defun ai-integration-ui-unregister-menu-action (key &optional group)
-  "Unregister dynamic actions matching KEY (and optional GROUP)."
-  (setq ai-integration-ui--menu-actions
-        (cl-remove-if
-         (lambda (existing)
-           (and (equal (plist-get existing :key) key)
-                (or (null group)
-                    (equal (plist-get existing :group) group))))
-         ai-integration-ui--menu-actions)))
+  (defun ai-integration-ui-bind-keymap (keymap)
+    "Bind `ai-integration-ui-menu' to `C-c C-x u' in KEYMAP."
+    (define-key keymap (kbd "C-c C-x u") #'ai-integration-ui-menu)
+    keymap)
 
-(defun ai-integration-ui-bind-keymap (keymap)
-  "Bind `ai-integration-ui-menu' to `C-c C-x u' in KEYMAP."
-  (define-key keymap (kbd "C-c C-x u") #'ai-integration-ui-menu)
-  keymap)
+  ;;; Interactive Commands
 
-;;; Interactive Commands
+  (defvar-keymap ai-integration-ui-list-mode-map
+    :doc "Keymap for `ai-integration-ui-list-mode'."
+    :parent tabulated-list-mode-map
+    "M-<up>"    #'ai-integration-ui-move-item-up
+    "M-<down>"  #'ai-integration-ui-move-item-down
+    "K"         #'ai-integration-ui-move-item-up
+    "J"         #'ai-integration-ui-move-item-down
+    "s"         #'ai-integration-ui-sort-by-preset
+    "g"         #'ai-integration-ui-refresh-list
+    "RET"       #'ai-integration-ui-select-item
+    "d"         #'ai-integration-ui-delete-item
+    "C-c C-x u" #'ai-integration-ui-menu
+    "?"         #'ai-integration-ui-menu)
 
-(defvar-keymap ai-integration-ui-list-mode-map
-  :doc "Keymap for `ai-integration-ui-list-mode'."
-  :parent tabulated-list-mode-map
-  "M-<up>"    #'ai-integration-ui-move-item-up
-  "M-<down>"  #'ai-integration-ui-move-item-down
-  "K"         #'ai-integration-ui-move-item-up
-  "J"         #'ai-integration-ui-move-item-down
-  "s"         #'ai-integration-ui-sort-by-preset
-  "g"         #'ai-integration-ui-refresh-list
-  "RET"       #'ai-integration-ui-select-item
-  "d"         #'ai-integration-ui-delete-item
-  "C-c C-x u" #'ai-integration-ui-menu
-  "?"         #'ai-integration-ui-menu)
+  (define-derived-mode ai-integration-ui-list-mode tabulated-list-mode "AI-List"
+    "Major mode for inspecting and reordering `ai-integration' lists."
+    :group 'ai-integration
+    (setq-local tabulated-list-padding 2))
 
-(define-derived-mode ai-integration-ui-list-mode tabulated-list-mode "AI-List"
-  "Major mode for inspecting and reordering `ai-integration' lists."
-  :group 'ai-integration
-  (setq-local tabulated-list-padding 2))
+  (defvar-keymap ai-integration-ui-mode-map
+    :doc "Keymap for `ai-integration-ui-mode'."
+    "C-c C-x u" #'ai-integration-ui-menu)
 
-(defvar-keymap ai-integration-ui-mode-map
-  :doc "Keymap for `ai-integration-ui-mode'."
-  "C-c C-x u" #'ai-integration-ui-menu)
+  ;;;###autoload
+  (define-minor-mode ai-integration-ui-mode
+    "Minor mode exposing the `ai-integration-ui-menu' transient dispatch."
+    :lighter nil
+    :keymap ai-integration-ui-mode-map
+    :group 'ai-integration)
 
-;;;###autoload
-(define-minor-mode ai-integration-ui-mode
-  "Minor mode exposing the `ai-integration-ui-menu' transient dispatch."
-  :lighter nil
-  :keymap ai-integration-ui-mode-map
-  :group 'ai-integration)
+  (defun ai-integration-ui-move-item-up ()
+    "Move the item at point up one position, preserving point on that item."
+    (interactive)
+    (ai-integration-ui--move-item -1))
 
-(defun ai-integration-ui-move-item-up ()
-  "Move the item at point up one position, preserving point on that item."
-  (interactive)
-  (ai-integration-ui--move-item -1))
+  (defun ai-integration-ui-move-item-down ()
+    "Move the item at point down one position, preserving point on that item."
+    (interactive)
+    (ai-integration-ui--move-item 1))
 
-(defun ai-integration-ui-move-item-down ()
-  "Move the item at point down one position, preserving point on that item."
-  (interactive)
-  (ai-integration-ui--move-item 1))
+  (defun ai-integration-ui-sort-by-preset (&optional preset)
+    "Sort items in the current list buffer by ADR-0007 PRESET.
+  When called interactively, prompts for PRESET using
+  `ai-integration-ui-pick'."
+    (interactive
+     (list (ai-integration-ui-pick
+            "Sort preset: "
+            (mapcar (lambda (cell) (cons (cdr cell) (car cell)))
+                    ai-integration-ui-sort-presets)
+            :default ai-integration-ui-default-sort-preset)))
+    (unless (derived-mode-p 'ai-integration-ui-list-mode)
+      (user-error "Not in an `ai-integration-ui-list-mode' buffer"))
+    (let* ((chosen (or preset ai-integration-ui-default-sort-preset))
+           (cur-id (tabulated-list-get-id))
+           (meta-fn ai-integration-ui--meta-fn)
+           (indexed (cl-loop for rec in ai-integration-ui--list-records
+                             for idx from 0
+                             collect (cons idx rec)))
+           (sorted
+            (ai-integration-ui--sort-indexed-entries
+             indexed chosen
+             (lambda (rec key)
+               (ai-integration-ui--item-field (cdr rec) key meta-fn)))))
+      (setq ai-integration-ui--list-records (mapcar #'cdr sorted)
+            tabulated-list-sort-key nil)
+      (ai-integration-ui--render-list cur-id)
+      (let ((updated (ai-integration-ui-list-items)))
+        (when ai-integration-ui--on-reorder
+          (funcall ai-integration-ui--on-reorder updated))
+        updated)))
 
-(defun ai-integration-ui-sort-by-preset (&optional preset)
-  "Sort items in the current list buffer by ADR-0007 PRESET.
-When called interactively, prompts for PRESET using
-`ai-integration-ui-pick'."
-  (interactive
-   (list (ai-integration-ui-pick
-          "Sort preset: "
-          (mapcar (lambda (cell) (cons (cdr cell) (car cell)))
-                  ai-integration-ui-sort-presets)
-          :default ai-integration-ui-default-sort-preset)))
-  (unless (derived-mode-p 'ai-integration-ui-list-mode)
-    (user-error "Not in an `ai-integration-ui-list-mode' buffer"))
-  (let* ((chosen (or preset ai-integration-ui-default-sort-preset))
-         (cur-id (tabulated-list-get-id))
-         (meta-fn ai-integration-ui--meta-fn)
-         (indexed (cl-loop for rec in ai-integration-ui--list-records
-                           for idx from 0
-                           collect (cons idx rec)))
-         (sorted
-          (ai-integration-ui--sort-indexed-entries
-           indexed chosen
-           (lambda (rec key)
-             (ai-integration-ui--item-field (cdr rec) key meta-fn)))))
-    (setq ai-integration-ui--list-records (mapcar #'cdr sorted)
-          tabulated-list-sort-key nil)
-    (ai-integration-ui--render-list cur-id)
-    (let ((updated (ai-integration-ui-list-items)))
-      (when ai-integration-ui--on-reorder
-        (funcall ai-integration-ui--on-reorder updated))
-      updated)))
+  (defun ai-integration-ui-refresh-list ()
+    "Refresh the current `ai-integration-ui-list-mode' buffer."
+    (interactive)
+    (unless (derived-mode-p 'ai-integration-ui-list-mode)
+      (user-error "Not in an `ai-integration-ui-list-mode' buffer"))
+    (let ((cur-id (tabulated-list-get-id)))
+      (when ai-integration-ui--on-refresh
+        (let* ((arity (func-arity ai-integration-ui--on-refresh))
+               (min-args (car arity))
+               (res (if (and (integerp min-args) (>= min-args 1))
+                        (funcall ai-integration-ui--on-refresh
+                                 (ai-integration-ui-list-items))
+                      (funcall ai-integration-ui--on-refresh))))
+          (cond
+           ((eq res :empty)
+            (setq ai-integration-ui--list-records nil))
+           ((and res (listp res))
+            (setq ai-integration-ui--list-records
+                  (ai-integration-ui--build-records res))))))
+      (ai-integration-ui--render-list cur-id)
+      (ai-integration-ui-list-items)))
 
-(defun ai-integration-ui-refresh-list ()
-  "Refresh the current `ai-integration-ui-list-mode' buffer."
-  (interactive)
-  (unless (derived-mode-p 'ai-integration-ui-list-mode)
-    (user-error "Not in an `ai-integration-ui-list-mode' buffer"))
-  (let ((cur-id (tabulated-list-get-id)))
-    (when ai-integration-ui--on-refresh
-      (let* ((arity (func-arity ai-integration-ui--on-refresh))
-             (min-args (car arity))
-             (res (if (and (integerp min-args) (>= min-args 1))
-                      (funcall ai-integration-ui--on-refresh
-                               (ai-integration-ui-list-items))
-                    (funcall ai-integration-ui--on-refresh))))
-        (cond
-         ((eq res :empty)
-          (setq ai-integration-ui--list-records nil))
-         ((and res (listp res))
-          (setq ai-integration-ui--list-records
-                (ai-integration-ui--build-records res))))))
-    (ai-integration-ui--render-list cur-id)
-    (ai-integration-ui-list-items)))
+  (defun ai-integration-ui-select-item ()
+    "Select the item at point and invoke the list's `:on-select' callback."
+    (interactive)
+    (unless (derived-mode-p 'ai-integration-ui-list-mode)
+      (user-error "Not in an `ai-integration-ui-list-mode' buffer"))
+    (let ((item (ai-integration-ui-current-item)))
+      (unless item
+        (user-error "No item at point"))
+      (when ai-integration-ui--on-select
+        (funcall ai-integration-ui--on-select item))
+      item))
 
-(defun ai-integration-ui-select-item ()
-  "Select the item at point and invoke the list's `:on-select' callback."
-  (interactive)
-  (unless (derived-mode-p 'ai-integration-ui-list-mode)
-    (user-error "Not in an `ai-integration-ui-list-mode' buffer"))
-  (let ((item (ai-integration-ui-current-item)))
-    (unless item
-      (user-error "No item at point"))
-    (when ai-integration-ui--on-select
-      (funcall ai-integration-ui--on-select item))
-    item))
+  (defun ai-integration-ui-delete-item ()
+    "Delete the item at point and invoke `:on-delete' and `:on-reorder'."
+    (interactive)
+    (unless (derived-mode-p 'ai-integration-ui-list-mode)
+      (user-error "Not in an `ai-integration-ui-list-mode' buffer"))
+    (let ((id (tabulated-list-get-id))
+          (item (ai-integration-ui-current-item)))
+      (unless (and id item)
+        (user-error "No item at point"))
+      (let* ((idx (cl-position id ai-integration-ui--list-records
+                               :key #'car :test #'equal))
+             (remaining (cl-remove id ai-integration-ui--list-records
+                                   :key #'car :test #'equal))
+             (next-target
+              (when remaining
+                (car (nth (min idx (1- (length remaining))) remaining)))))
+        (setq ai-integration-ui--list-records remaining)
+        (ai-integration-ui--render-list next-target)
+        (when ai-integration-ui--on-delete
+          (funcall ai-integration-ui--on-delete item))
+        (when ai-integration-ui--on-reorder
+          (funcall ai-integration-ui--on-reorder (ai-integration-ui-list-items)))
+        item)))
 
-(defun ai-integration-ui-delete-item ()
-  "Delete the item at point and invoke `:on-delete' and `:on-reorder'."
-  (interactive)
-  (unless (derived-mode-p 'ai-integration-ui-list-mode)
-    (user-error "Not in an `ai-integration-ui-list-mode' buffer"))
-  (let ((id (tabulated-list-get-id))
-        (item (ai-integration-ui-current-item)))
-    (unless (and id item)
-      (user-error "No item at point"))
-    (let* ((idx (cl-position id ai-integration-ui--list-records
-                             :key #'car :test #'equal))
-           (remaining (cl-remove id ai-integration-ui--list-records
-                                 :key #'car :test #'equal))
-           (next-target
-            (when remaining
-              (car (nth (min idx (1- (length remaining))) remaining)))))
-      (setq ai-integration-ui--list-records remaining)
-      (ai-integration-ui--render-list next-target)
-      (when ai-integration-ui--on-delete
-        (funcall ai-integration-ui--on-delete item))
-      (when ai-integration-ui--on-reorder
-        (funcall ai-integration-ui--on-reorder (ai-integration-ui-list-items)))
-      item)))
-
-;;;###autoload
-(transient-define-prefix ai-integration-ui-menu ()
-  "Main dispatch menu for `ai-integration' UI actions."
-  ["List & Stack Controls"
-   :if (lambda () (derived-mode-p 'ai-integration-ui-list-mode))
-   ("K" "Move item up" ai-integration-ui-move-item-up)
-   ("J" "Move item down" ai-integration-ui-move-item-down)
-   ("s" "Sort by preset" ai-integration-ui-sort-by-preset)
-   ("g" "Refresh list" ai-integration-ui-refresh-list)
-   ("d" "Delete item" ai-integration-ui-delete-item)
-   ("RET" "Select item" ai-integration-ui-select-item)]
-  ["Registered Actions"
-   :class transient-column
-   :setup-children ai-integration-ui--build-menu-children])
+  ;;;###autoload
+  (transient-define-prefix ai-integration-ui-menu ()
+    "Main dispatch menu for `ai-integration' UI actions."
+    ["List & Stack Controls"
+     :if (lambda () (derived-mode-p 'ai-integration-ui-list-mode))
+     ("K" "Move item up" ai-integration-ui-move-item-up)
+     ("J" "Move item down" ai-integration-ui-move-item-down)
+     ("s" "Sort by preset" ai-integration-ui-sort-by-preset)
+     ("g" "Refresh list" ai-integration-ui-refresh-list)
+     ("d" "Delete item" ai-integration-ui-delete-item)
+     ("RET" "Select item" ai-integration-ui-select-item)]
+    ["Registered Actions"
+     :class transient-column
+     :setup-children ai-integration-ui--build-menu-children])
 #+END_SRC
-
 *** Internal State and Helpers
-
 **** Internal Variables
-
 Buffer-local list state and the global dynamic transient action registry.
-
 #+NAME: ai-integration-ui-internal-variables
 #+BEGIN_SRC emacs-lisp
-(defvar ai-integration-ui--menu-actions nil
-  "Registered dynamic actions for `ai-integration-ui-menu'.
-Each entry is a plist with `:group', `:key', `:description', `:command',
-and optional `:predicate'.")
+  (defvar ai-integration-ui--menu-actions nil
+    "Registered dynamic actions for `ai-integration-ui-menu'.
+  Each entry is a plist with `:group', `:key', `:description', `:command',
+  and optional `:predicate'.")
 
-(defvar-local ai-integration-ui--list-records nil
-  "Ordered list of `(ID . ITEM)' cons cells displayed in the list buffer.")
+  (defvar-local ai-integration-ui--list-records nil
+    "Ordered list of `(ID . ITEM)' cons cells displayed in the list buffer.")
 
-(defvar-local ai-integration-ui--row-fn nil
-  "Function mapping each item to column vector or `(ID VECTOR)'.")
+  (defvar-local ai-integration-ui--row-fn nil
+    "Function mapping each item to column vector or `(ID VECTOR)'.")
 
-(defvar-local ai-integration-ui--reorderable t
-  "Non-nil when manual item reordering is enabled in the list buffer.")
+  (defvar-local ai-integration-ui--reorderable t
+    "Non-nil when manual item reordering is enabled in the list buffer.")
 
-(defvar-local ai-integration-ui--on-select nil
-  "Callback invoked with selected item when `RET' is pressed.")
+  (defvar-local ai-integration-ui--on-select nil
+    "Callback invoked with selected item when `RET' is pressed.")
 
-(defvar-local ai-integration-ui--on-reorder nil
-  "Callback invoked with updated item list after reordering or sorting.")
+  (defvar-local ai-integration-ui--on-reorder nil
+    "Callback invoked with updated item list after reordering or sorting.")
 
-(defvar-local ai-integration-ui--on-delete nil
-  "Callback invoked with deleted item after deletion.")
+  (defvar-local ai-integration-ui--on-delete nil
+    "Callback invoked with deleted item after deletion.")
 
-(defvar-local ai-integration-ui--on-refresh nil
-  "Callback invoked when the user refreshes the list buffer.")
+  (defvar-local ai-integration-ui--on-refresh nil
+    "Callback invoked when the user refreshes the list buffer.")
 
-(defvar-local ai-integration-ui--meta-fn nil
-  "Optional metadata extractor function for list sorting and ID lookup.")
+  (defvar-local ai-integration-ui--meta-fn nil
+    "Optional metadata extractor function for list sorting and ID lookup.")
 
-(defvar-local ai-integration-ui--next-id 0
-  "Monotonic buffer-local counter for generating unique row IDs.")
+  (defvar-local ai-integration-ui--next-id 0
+    "Monotonic buffer-local counter for generating unique row IDs.")
 #+END_SRC
-
 **** Internal Functions
-
 Private helpers for metadata extraction, sorting, row rendering, reordering, and transient suffix parsing.
-
 #+NAME: ai-integration-ui-internal-functions
 #+BEGIN_SRC emacs-lisp
-(defun ai-integration-ui--alist-lookup (alist key)
-  "Look up KEY in ALIST, matching keyword or stripped symbol keys."
-  (let ((alt-key (if (keywordp key)
-                     (intern (substring (symbol-name key) 1))
-                   key)))
-    (or (assoc key alist #'equal)
-        (and (not (eq alt-key key))
-             (assoc alt-key alist #'equal)))))
+  (defun ai-integration-ui--alist-lookup (alist key)
+    "Look up KEY in ALIST, matching keyword or stripped symbol keys."
+    (let ((alt-key (if (keywordp key)
+                       (intern (substring (symbol-name key) 1))
+                     key)))
+      (or (assoc key alist #'equal)
+          (and (not (eq alt-key key))
+               (assoc alt-key alist #'equal)))))
 
-(defun ai-integration-ui--raw-field (container key)
-  "Extract KEY from CONTAINER (plist or alist), returning nil if absent."
-  (cond
-   ((null container) nil)
-   ((not (and (listp container) (listp (cdr container)))) nil)
-   ((keywordp (car container))
-    (plist-get container key))
-   ((consp (car container))
-    (cdr (ai-integration-ui--alist-lookup container key)))
-   (t nil)))
-
-(defun ai-integration-ui--item-field (item key &optional meta-fn)
-  "Extract metadata KEY from ITEM using optional META-FN, plist, or alist."
-  (let ((from-meta
-         (when meta-fn
-           (let* ((arity (func-arity meta-fn))
-                  (min-args (car arity)))
-             (if (and (integerp min-args) (>= min-args 2))
-                 (funcall meta-fn item key)
-               (ai-integration-ui--raw-field (funcall meta-fn item) key))))))
-    (if (not (null from-meta))
-        from-meta
-      (ai-integration-ui--raw-field item key))))
-
-(defun ai-integration-ui--first-field (item keys &optional meta-fn)
-  "Return the first non-nil field among KEYS from ITEM via META-FN."
-  (let ((result nil))
-    (while (and keys (null result))
-      (setq result (ai-integration-ui--item-field item (car keys) meta-fn))
-      (setq keys (cdr keys)))
-    result))
-
-(defun ai-integration-ui--numeric-value (value fallback)
-  "Convert VALUE to a number when possible, otherwise return FALLBACK."
-  (cond
-   ((numberp value) value)
-   ((and (stringp value)
-         (string-match-p "\\`-?[0-9]+\\(\\.[0-9]+\\)?\\'" value))
-    (string-to-number value))
-   (t fallback)))
-
-(defun ai-integration-ui--string-value (value &optional fallback)
-  "Convert VALUE to a string, or return FALLBACK (default empty string)."
-  (cond
-   ((stringp value) value)
-   ((symbolp value) (if value (symbol-name value) (or fallback "")))
-   ((numberp value) (number-to-string value))
-   (t (or fallback ""))))
-
-(defun ai-integration-ui--push-index (item default-idx &optional meta-fn)
-  "Return numeric push index for ITEM, falling back to DEFAULT-IDX."
-  (let ((raw (ai-integration-ui--first-field
-              item '(:push-index :seq :order :index) meta-fn)))
-    (ai-integration-ui--numeric-value raw default-idx)))
-
-(defun ai-integration-ui--heading-level (item &optional meta-fn)
-  "Return numeric heading level for ITEM, or `most-positive-fixnum'."
-  (let ((raw (ai-integration-ui--first-field
-              item '(:heading-level :level) meta-fn)))
-    (ai-integration-ui--numeric-value raw most-positive-fixnum)))
-
-(defun ai-integration-ui--preview-key (item &optional meta-fn)
-  "Return lowercased preview string for alphabetical sorting of ITEM."
-  (let ((raw (or (ai-integration-ui--first-field
-                  item '(:preview :label :title :name :text) meta-fn)
-                 (when (stringp item) item))))
-    (downcase (ai-integration-ui--string-value raw ""))))
-
-(defun ai-integration-ui--element-type-key (item &optional meta-fn)
-  "Return lowercased element type string for sorting ITEM."
-  (let ((raw (ai-integration-ui--first-field
-              item '(:element-type :type) meta-fn)))
-    (downcase (ai-integration-ui--string-value raw ""))))
-
-(defun ai-integration-ui--sort-indexed-entries (entries preset &optional meta-fn)
-  "Sort ENTRIES (list of `(ORIG-IDX . ITEM)') by PRESET without mutating."
-  (unless (assq preset ai-integration-ui-sort-presets)
-    (user-error "Unknown sort preset: %S" preset))
-  (let ((copy (copy-sequence entries)))
-    (seq-sort
-     (pcase preset
-       ('push-order
-        (lambda (a b)
-          (let ((pa (ai-integration-ui--push-index (cdr a) (car a) meta-fn))
-                (pb (ai-integration-ui--push-index (cdr b) (car b) meta-fn)))
-            (if (= pa pb) (< (car a) (car b)) (< pa pb)))))
-       ('reverse
-        (lambda (a b)
-          (let ((pa (ai-integration-ui--push-index (cdr a) (car a) meta-fn))
-                (pb (ai-integration-ui--push-index (cdr b) (car b) meta-fn)))
-            (if (= pa pb) (> (car a) (car b)) (> pa pb)))))
-       ('heading-level
-        (lambda (a b)
-          (let ((la (ai-integration-ui--heading-level (cdr a) meta-fn))
-                (lb (ai-integration-ui--heading-level (cdr b) meta-fn)))
-            (if (= la lb)
-                (let ((pa (ai-integration-ui--push-index
-                           (cdr a) (car a) meta-fn))
-                      (pb (ai-integration-ui--push-index
-                           (cdr b) (car b) meta-fn)))
-                  (if (= pa pb) (< (car a) (car b)) (< pa pb)))
-              (< la lb)))))
-       ('alphabetical
-        (lambda (a b)
-          (let ((sa (ai-integration-ui--preview-key (cdr a) meta-fn))
-                (sb (ai-integration-ui--preview-key (cdr b) meta-fn)))
-            (if (string= sa sb)
-                (let ((pa (ai-integration-ui--push-index
-                           (cdr a) (car a) meta-fn))
-                      (pb (ai-integration-ui--push-index
-                           (cdr b) (car b) meta-fn)))
-                  (if (= pa pb) (< (car a) (car b)) (< pa pb)))
-              (string-lessp sa sb)))))
-       ('element-type
-        (lambda (a b)
-          (let ((ta (ai-integration-ui--element-type-key (cdr a) meta-fn))
-                (tb (ai-integration-ui--element-type-key (cdr b) meta-fn)))
-            (if (string= ta tb)
-                (let ((pa (ai-integration-ui--push-index
-                           (cdr a) (car a) meta-fn))
-                      (pb (ai-integration-ui--push-index
-                           (cdr b) (car b) meta-fn)))
-                  (if (= pa pb) (< (car a) (car b)) (< pa pb)))
-              (string-lessp ta tb))))))
-     copy)))
-
-(defun ai-integration-ui--allocate-id (preferred used-ids)
-  "Return a unique row ID, preferring PREFERRED when not in USED-IDS."
-  (if (and preferred (not (member preferred used-ids)))
-      preferred
-    (setq ai-integration-ui--next-id (1+ ai-integration-ui--next-id))
-    (let ((candidate (list 'ai-ui-row ai-integration-ui--next-id)))
-      (while (member candidate used-ids)
-        (setq ai-integration-ui--next-id (1+ ai-integration-ui--next-id))
-        (setq candidate (list 'ai-ui-row ai-integration-ui--next-id)))
-      candidate)))
-
-(defun ai-integration-ui--build-records (items)
-  "Build `(ID . ITEM)' records for ITEMS in the current list buffer."
-  (let ((used-ids nil)
-        (records nil))
-    (dolist (item items)
-      (let* ((rendered (and ai-integration-ui--row-fn
-                            (funcall ai-integration-ui--row-fn item)))
-             (preferred
-              (cond
-               ((and (consp rendered)
-                     (or (vectorp (cdr rendered))
-                         (and (consp (cdr rendered))
-                              (vectorp (cadr rendered)))))
-                (car rendered))
-               (t (ai-integration-ui--first-field
-                   item '(:id :turn-id :session-id)
-                   ai-integration-ui--meta-fn))))
-             (id (ai-integration-ui--allocate-id preferred used-ids)))
-        (push id used-ids)
-        (push (cons id item) records)))
-    (nreverse records)))
-
-(defun ai-integration-ui--entry-vector (item)
-  "Compute the `tabulated-list-entries' vector for ITEM."
-  (let ((rendered (funcall ai-integration-ui--row-fn item)))
+  (defun ai-integration-ui--raw-field (container key)
+    "Extract KEY from CONTAINER (plist or alist), returning nil if absent."
     (cond
-     ((vectorp rendered) rendered)
-     ((and (consp rendered) (vectorp (cdr rendered))) (cdr rendered))
-     ((and (consp rendered) (consp (cdr rendered)) (vectorp (cadr rendered)))
-      (cadr rendered))
-     (t (error "Row function must return a vector or (ID VECTOR): %S"
-               rendered)))))
+     ((null container) nil)
+     ((not (and (listp container) (listp (cdr container)))) nil)
+     ((keywordp (car container))
+      (plist-get container key))
+     ((consp (car container))
+      (cdr (ai-integration-ui--alist-lookup container key)))
+     (t nil)))
 
-(defun ai-integration-ui--goto-item-id (target-id)
-  "Move point to the tabulated-list row whose ID matches TARGET-ID."
-  (when target-id
-    (let ((found nil))
-      (goto-char (point-min))
-      (while (and (not found) (not (eobp)))
-        (if (equal (tabulated-list-get-id) target-id)
-            (setq found t)
-          (forward-line 1)))
-      (unless found
-        (goto-char (point-min)))
-      found)))
+  (defun ai-integration-ui--item-field (item key &optional meta-fn)
+    "Extract metadata KEY from ITEM using optional META-FN, plist, or alist."
+    (let ((from-meta
+           (when meta-fn
+             (let* ((arity (func-arity meta-fn))
+                    (min-args (car arity)))
+               (if (and (integerp min-args) (>= min-args 2))
+                   (funcall meta-fn item key)
+                 (ai-integration-ui--raw-field (funcall meta-fn item) key))))))
+      (if (not (null from-meta))
+          from-meta
+        (ai-integration-ui--raw-field item key))))
 
-(defun ai-integration-ui--render-list (&optional target-id)
-  "Re-populate `tabulated-list-entries' and render the list buffer.
-When TARGET-ID is non-nil, move point onto that row after rendering."
-  (setq tabulated-list-entries
-        (mapcar (lambda (record)
-                  (list (car record)
-                        (ai-integration-ui--entry-vector (cdr record))))
-                ai-integration-ui--list-records))
-  (tabulated-list-print nil)
-  (cond
-   ((null ai-integration-ui--list-records)
-    (goto-char (point-min)))
-   ((and target-id (ai-integration-ui--goto-item-id target-id))
-    nil)
-   (t
-    (goto-char (point-min)))))
+  (defun ai-integration-ui--first-field (item keys &optional meta-fn)
+    "Return the first non-nil field among KEYS from ITEM via META-FN."
+    (let ((result nil))
+      (while (and keys (null result))
+        (setq result (ai-integration-ui--item-field item (car keys) meta-fn))
+        (setq keys (cdr keys)))
+      result))
 
-(defun ai-integration-ui--swap-records (idx-a idx-b)
-  "Swap elements at IDX-A and IDX-B in `ai-integration-ui--list-records'."
-  (let* ((vec (vconcat ai-integration-ui--list-records))
-         (tmp (aref vec idx-a)))
-    (aset vec idx-a (aref vec idx-b))
-    (aset vec idx-b tmp)
-    (setq ai-integration-ui--list-records (append vec nil))))
+  (defun ai-integration-ui--numeric-value (value fallback)
+    "Convert VALUE to a number when possible, otherwise return FALLBACK."
+    (cond
+     ((numberp value) value)
+     ((and (stringp value)
+           (string-match-p "\\`-?[0-9]+\\(\\.[0-9]+\\)?\\'" value))
+      (string-to-number value))
+     (t fallback)))
 
-(defun ai-integration-ui--move-item (delta)
-  "Move the item at point by DELTA (-1 for up, +1 for down)."
-  (unless (derived-mode-p 'ai-integration-ui-list-mode)
-    (user-error "Not in an `ai-integration-ui-list-mode' buffer"))
-  (unless ai-integration-ui--reorderable
-    (user-error "This list cannot be reordered"))
-  (let ((id (tabulated-list-get-id)))
-    (unless id
-      (user-error "No item at point"))
-    (let* ((idx (cl-position id ai-integration-ui--list-records
-                             :key #'car :test #'equal))
-           (len (length ai-integration-ui--list-records))
-           (target-idx (and idx (+ idx delta))))
-      (unless idx
-        (user-error "No item at point"))
+  (defun ai-integration-ui--string-value (value &optional fallback)
+    "Convert VALUE to a string, or return FALLBACK (default empty string)."
+    (cond
+     ((stringp value) value)
+     ((symbolp value) (if value (symbol-name value) (or fallback "")))
+     ((numberp value) (number-to-string value))
+     (t (or fallback ""))))
+
+  (defun ai-integration-ui--push-index (item default-idx &optional meta-fn)
+    "Return numeric push index for ITEM, falling back to DEFAULT-IDX."
+    (let ((raw (ai-integration-ui--first-field
+                item '(:push-index :seq :order :index) meta-fn)))
+      (ai-integration-ui--numeric-value raw default-idx)))
+
+  (defun ai-integration-ui--heading-level (item &optional meta-fn)
+    "Return numeric heading level for ITEM, or `most-positive-fixnum'."
+    (let ((raw (ai-integration-ui--first-field
+                item '(:heading-level :level) meta-fn)))
+      (ai-integration-ui--numeric-value raw most-positive-fixnum)))
+
+  (defun ai-integration-ui--preview-key (item &optional meta-fn)
+    "Return lowercased preview string for alphabetical sorting of ITEM."
+    (let ((raw (or (ai-integration-ui--first-field
+                    item '(:preview :label :title :name :text) meta-fn)
+                   (when (stringp item) item))))
+      (downcase (ai-integration-ui--string-value raw ""))))
+
+  (defun ai-integration-ui--element-type-key (item &optional meta-fn)
+    "Return lowercased element type string for sorting ITEM."
+    (let ((raw (ai-integration-ui--first-field
+                item '(:element-type :type) meta-fn)))
+      (downcase (ai-integration-ui--string-value raw ""))))
+
+  (defun ai-integration-ui--sort-indexed-entries (entries preset &optional meta-fn)
+    "Sort ENTRIES (list of `(ORIG-IDX . ITEM)') by PRESET without mutating."
+    (unless (assq preset ai-integration-ui-sort-presets)
+      (user-error "Unknown sort preset: %S" preset))
+    (let ((copy (copy-sequence entries)))
+      (seq-sort
+       (pcase preset
+         ('push-order
+          (lambda (a b)
+            (let ((pa (ai-integration-ui--push-index (cdr a) (car a) meta-fn))
+                  (pb (ai-integration-ui--push-index (cdr b) (car b) meta-fn)))
+              (if (= pa pb) (< (car a) (car b)) (< pa pb)))))
+         ('reverse
+          (lambda (a b)
+            (let ((pa (ai-integration-ui--push-index (cdr a) (car a) meta-fn))
+                  (pb (ai-integration-ui--push-index (cdr b) (car b) meta-fn)))
+              (if (= pa pb) (> (car a) (car b)) (> pa pb)))))
+         ('heading-level
+          (lambda (a b)
+            (let ((la (ai-integration-ui--heading-level (cdr a) meta-fn))
+                  (lb (ai-integration-ui--heading-level (cdr b) meta-fn)))
+              (if (= la lb)
+                  (let ((pa (ai-integration-ui--push-index
+                             (cdr a) (car a) meta-fn))
+                        (pb (ai-integration-ui--push-index
+                             (cdr b) (car b) meta-fn)))
+                    (if (= pa pb) (< (car a) (car b)) (< pa pb)))
+                (< la lb)))))
+         ('alphabetical
+          (lambda (a b)
+            (let ((sa (ai-integration-ui--preview-key (cdr a) meta-fn))
+                  (sb (ai-integration-ui--preview-key (cdr b) meta-fn)))
+              (if (string= sa sb)
+                  (let ((pa (ai-integration-ui--push-index
+                             (cdr a) (car a) meta-fn))
+                        (pb (ai-integration-ui--push-index
+                             (cdr b) (car b) meta-fn)))
+                    (if (= pa pb) (< (car a) (car b)) (< pa pb)))
+                (string-lessp sa sb)))))
+         ('element-type
+          (lambda (a b)
+            (let ((ta (ai-integration-ui--element-type-key (cdr a) meta-fn))
+                  (tb (ai-integration-ui--element-type-key (cdr b) meta-fn)))
+              (if (string= ta tb)
+                  (let ((pa (ai-integration-ui--push-index
+                             (cdr a) (car a) meta-fn))
+                        (pb (ai-integration-ui--push-index
+                             (cdr b) (car b) meta-fn)))
+                    (if (= pa pb) (< (car a) (car b)) (< pa pb)))
+                (string-lessp ta tb))))))
+       copy)))
+
+  (defun ai-integration-ui--allocate-id (preferred used-ids)
+    "Return a unique row ID, preferring PREFERRED when not in USED-IDS."
+    (if (and preferred (not (member preferred used-ids)))
+        preferred
+      (setq ai-integration-ui--next-id (1+ ai-integration-ui--next-id))
+      (let ((candidate (list 'ai-ui-row ai-integration-ui--next-id)))
+        (while (member candidate used-ids)
+          (setq ai-integration-ui--next-id (1+ ai-integration-ui--next-id))
+          (setq candidate (list 'ai-ui-row ai-integration-ui--next-id)))
+        candidate)))
+
+  (defun ai-integration-ui--build-records (items)
+    "Build `(ID . ITEM)' records for ITEMS in the current list buffer."
+    (let ((used-ids nil)
+          (records nil))
+      (dolist (item items)
+        (let* ((rendered (and ai-integration-ui--row-fn
+                              (funcall ai-integration-ui--row-fn item)))
+               (preferred
+                (cond
+                 ((and (consp rendered)
+                       (or (vectorp (cdr rendered))
+                           (and (consp (cdr rendered))
+                                (vectorp (cadr rendered)))))
+                  (car rendered))
+                 (t (ai-integration-ui--first-field
+                     item '(:id :turn-id :session-id)
+                     ai-integration-ui--meta-fn))))
+               (id (ai-integration-ui--allocate-id preferred used-ids)))
+          (push id used-ids)
+          (push (cons id item) records)))
+      (nreverse records)))
+
+  (defun ai-integration-ui--entry-vector (item)
+    "Compute the `tabulated-list-entries' vector for ITEM."
+    (let ((rendered (funcall ai-integration-ui--row-fn item)))
       (cond
-       ((< target-idx 0)
-        (message "Already at top of list")
-        (ai-integration-ui-list-items))
-       ((>= target-idx len)
-        (message "Already at bottom of list")
-        (ai-integration-ui-list-items))
-       (t
-        (ai-integration-ui--swap-records idx target-idx)
-        (setq tabulated-list-sort-key nil)
-        (ai-integration-ui--render-list id)
-        (let ((updated (ai-integration-ui-list-items)))
-          (when ai-integration-ui--on-reorder
-            (funcall ai-integration-ui--on-reorder updated))
-          updated))))))
+       ((vectorp rendered) rendered)
+       ((and (consp rendered) (vectorp (cdr rendered))) (cdr rendered))
+       ((and (consp rendered) (consp (cdr rendered)) (vectorp (cadr rendered)))
+        (cadr rendered))
+       (t (error "Row function must return a vector or (ID VECTOR): %S"
+                 rendered)))))
 
-(defun ai-integration-ui--build-menu-children (_children)
-  "Build parsed `transient' suffix objects from registered UI actions."
-  (when ai-integration-ui--menu-actions
-    (let ((specs
-           (mapcar
-            (lambda (entry)
-              (let* ((group (plist-get entry :group))
-                     (key (plist-get entry :key))
-                     (desc (plist-get entry :description))
-                     (cmd (plist-get entry :command))
-                     (pred (plist-get entry :predicate))
-                     (label (if (and (stringp group)
-                                     (not (string-empty-p group)))
-                                (format "[%s] %s" group desc)
-                              desc)))
-                (if pred
-                    (list key label cmd :if pred)
-                  (list key label cmd))))
-            ai-integration-ui--menu-actions)))
-      (transient-parse-suffixes 'ai-integration-ui-menu specs))))
+  (defun ai-integration-ui--goto-item-id (target-id)
+    "Move point to the tabulated-list row whose ID matches TARGET-ID."
+    (when target-id
+      (let ((found nil))
+        (goto-char (point-min))
+        (while (and (not found) (not (eobp)))
+          (if (equal (tabulated-list-get-id) target-id)
+              (setq found t)
+            (forward-line 1)))
+        (unless found
+          (goto-char (point-min)))
+        found)))
+
+  (defun ai-integration-ui--render-list (&optional target-id)
+    "Re-populate `tabulated-list-entries' and render the list buffer.
+  When TARGET-ID is non-nil, move point onto that row after rendering."
+    (setq tabulated-list-entries
+          (mapcar (lambda (record)
+                    (list (car record)
+                          (ai-integration-ui--entry-vector (cdr record))))
+                  ai-integration-ui--list-records))
+    (tabulated-list-print nil)
+    (cond
+     ((null ai-integration-ui--list-records)
+      (goto-char (point-min)))
+     ((and target-id (ai-integration-ui--goto-item-id target-id))
+      nil)
+     (t
+      (goto-char (point-min)))))
+
+  (defun ai-integration-ui--swap-records (idx-a idx-b)
+    "Swap elements at IDX-A and IDX-B in `ai-integration-ui--list-records'."
+    (let* ((vec (vconcat ai-integration-ui--list-records))
+           (tmp (aref vec idx-a)))
+      (aset vec idx-a (aref vec idx-b))
+      (aset vec idx-b tmp)
+      (setq ai-integration-ui--list-records (append vec nil))))
+
+  (defun ai-integration-ui--move-item (delta)
+    "Move the item at point by DELTA (-1 for up, +1 for down)."
+    (unless (derived-mode-p 'ai-integration-ui-list-mode)
+      (user-error "Not in an `ai-integration-ui-list-mode' buffer"))
+    (unless ai-integration-ui--reorderable
+      (user-error "This list cannot be reordered"))
+    (let ((id (tabulated-list-get-id)))
+      (unless id
+        (user-error "No item at point"))
+      (let* ((idx (cl-position id ai-integration-ui--list-records
+                               :key #'car :test #'equal))
+             (len (length ai-integration-ui--list-records))
+             (target-idx (and idx (+ idx delta))))
+        (unless idx
+          (user-error "No item at point"))
+        (cond
+         ((< target-idx 0)
+          (message "Already at top of list")
+          (ai-integration-ui-list-items))
+         ((>= target-idx len)
+          (message "Already at bottom of list")
+          (ai-integration-ui-list-items))
+         (t
+          (ai-integration-ui--swap-records idx target-idx)
+          (setq tabulated-list-sort-key nil)
+          (ai-integration-ui--render-list id)
+          (let ((updated (ai-integration-ui-list-items)))
+            (when ai-integration-ui--on-reorder
+              (funcall ai-integration-ui--on-reorder updated))
+            updated))))))
+
+  (defun ai-integration-ui--build-menu-children (_children)
+    "Build parsed `transient' suffix objects from registered UI actions."
+    (when ai-integration-ui--menu-actions
+      (let ((specs
+             (mapcar
+              (lambda (entry)
+                (let* ((group (plist-get entry :group))
+                       (key (plist-get entry :key))
+                       (desc (plist-get entry :description))
+                       (cmd (plist-get entry :command))
+                       (pred (plist-get entry :predicate))
+                       (label (if (and (stringp group)
+                                       (not (string-empty-p group)))
+                                  (format "[%s] %s" group desc)
+                                desc)))
+                  (if pred
+                      (list key label cmd :if pred)
+                    (list key label cmd))))
+              ai-integration-ui--menu-actions)))
+        (transient-parse-suffixes 'ai-integration-ui-menu specs))))
 #+END_SRC
-
 *** Footmatter
-
 #+NAME: ai-integration-ui-footmatter
 #+BEGIN_SRC emacs-lisp
-(provide 'ai-integration-ui)
-;;; ai-integration-ui.el ends here
+  (provide 'ai-integration-ui)
+  ;;; ai-integration-ui.el ends here
 #+END_SRC
-
 ** ai-integration-db (=dist/lisp/ai-integration/ai-integration-db.el=)
 :PROPERTIES:
 :HEADER-ARGS:emacs-lisp: :tangle dist/lisp/ai-integration/ai-integration-db.el :comments link :padline yes
@@ -3735,13 +3678,9 @@ Private validation, path normalization, timestamp formatting, lock classificatio
 :PROPERTIES:
 :HEADER-ARGS:emacs-lisp: :tangle dist/lisp/ai-integration/ai-integration-transforms.el :comments link :padline yes
 :END:
-
 Interactive document transform commands and minor mode bridging Emacs buffers with =agent_doc_transforms=.
-
 *** Topmatter
-
 Place the =lexical-binding= cookie on line 1 with =:comments no= so Org does not insert a tangle link above it.
-
 #+BEGIN_SRC emacs-lisp :comments no
 ;;; ai-integration-transforms.el --- Interactive document transforms -*- lexical-binding: t; -*-
 #+END_SRC
@@ -3765,198 +3704,187 @@ Place the =lexical-binding= cookie on line 1 with =:comments no= so Org does not
 (require 'org)
 (require 'subr-x)
 #+END_SRC
-
 *** Customizations
-
 #+NAME: ai-integration-transforms-customizations
 #+BEGIN_SRC emacs-lisp
-(defgroup ai-integration-transforms nil
-  "Interactive document transforms backed by `agent_doc_transforms'."
-  :group 'ai-integration
-  :prefix "ai-integration-transforms-")
+  (defgroup ai-integration-transforms nil
+    "Interactive document transforms backed by `agent_doc_transforms'."
+    :group 'ai-integration
+    :prefix "ai-integration-transforms-")
 
-(defcustom ai-integration-transforms-python-program nil
-  "Python command used to invoke `agent_doc_transforms'.
-When nil, auto-detects the repository `.venv/bin/python', `uv run',
-or `python3' with `PYTHONPATH' pointing at `dist/src'.
-When a string, names the Python executable to invoke with `-m'.
-When a list of strings, specifies the command prefix before `-m'."
-  :type '(choice (const :tag "Auto-detect" nil)
-                 (file :tag "Python executable")
-                 (repeat :tag "Command and arguments" string))
-  :group 'ai-integration-transforms)
+  (defcustom ai-integration-transforms-python-program nil
+    "Python command used to invoke `agent_doc_transforms'.
+  When nil, auto-detects the repository `.venv/bin/python', `uv run',
+  or `python3' with `PYTHONPATH' pointing at `dist/src'.
+  When a string, names the Python executable to invoke with `-m'.
+  When a list of strings, specifies the command prefix before `-m'."
+    :type '(choice (const :tag "Auto-detect" nil)
+                   (file :tag "Python executable")
+                   (repeat :tag "Command and arguments" string))
+    :group 'ai-integration-transforms)
 
-(defcustom ai-integration-transforms-default-table-format "org"
-  "Default Org table rendering format passed to `convert-md'."
-  :type '(choice (const :tag "Org native tables" "org")
-                 (const :tag "table.el grid tables" "table.el"))
-  :group 'ai-integration-transforms)
+  (defcustom ai-integration-transforms-default-table-format "org"
+    "Default Org table rendering format passed to `convert-md'."
+    :type '(choice (const :tag "Org native tables" "org")
+                   (const :tag "table.el grid tables" "table.el"))
+    :group 'ai-integration-transforms)
 
-(defcustom ai-integration-transforms-default-shift 0
-  "Default heading level shift passed to `convert-md'."
-  :type 'integer
-  :group 'ai-integration-transforms)
+  (defcustom ai-integration-transforms-default-shift 0
+    "Default heading level shift passed to `convert-md'."
+    :type 'integer
+    :group 'ai-integration-transforms)
 #+END_SRC
-
 *** Public API
-
 #+NAME: ai-integration-transforms-public-api
 #+BEGIN_SRC emacs-lisp
-(defvar-keymap ai-integration-doc-transforms-mode-map
-  :doc "Keymap for `ai-integration-doc-transforms-mode'.
-Reserves the `C-c C-t' prefix for future middleware, profile, and AST commands."
-  "C-c C-t g" #'ai-integration-gfm-to-org)
+  (defvar-keymap ai-integration-doc-transforms-mode-map
+    :doc "Keymap for `ai-integration-doc-transforms-mode'.
+  Reserves the `C-c C-t' prefix for future middleware, profile, and AST commands."
+    "C-c C-t g" #'ai-integration-gfm-to-org)
 
-;;;###autoload
-(define-minor-mode ai-integration-doc-transforms-mode
-  "Minor mode for interactive document transforms in any buffer.
+  ;;;###autoload
+  (define-minor-mode ai-integration-doc-transforms-mode
+    "Minor mode for interactive document transforms in any buffer.
 
-Currently binds `C-c C-t g' to `ai-integration-gfm-to-org' and reserves
-the `C-c C-t' prefix for planned middleware pipeline toggles, transform
-profile selection, and document AST inspection commands."
-  :init-value nil
-  :lighter " DocTx"
-  :keymap ai-integration-doc-transforms-mode-map
-  :group 'ai-integration-transforms)
+  Currently binds `C-c C-t g' to `ai-integration-gfm-to-org' and reserves
+  the `C-c C-t' prefix for planned middleware pipeline toggles, transform
+  profile selection, and document AST inspection commands."
+    :init-value nil
+    :lighter " DocTx"
+    :keymap ai-integration-doc-transforms-mode-map
+    :group 'ai-integration-transforms)
 #+END_SRC
-
 *** Interactive Commands
-
 #+NAME: ai-integration-transforms-interactive-commands
 #+BEGIN_SRC emacs-lisp
-;;;###autoload
-(defun ai-integration-gfm-to-org (&optional arg)
-  "Convert GitHub-Flavored Markdown to Org-mode using `agent_doc_transforms'.
+    ;;;###autoload
+  (defun ai-integration-gfm-to-org (&optional arg)
+    "Convert GitHub-Flavored Markdown to Org-mode using `agent_doc_transforms'.
 
-Operates on the active region when `use-region-p' is non-nil, otherwise
-on the entire buffer.  Passes `--shift' from
-`ai-integration-transforms-default-shift' and `--table-format' from
-`ai-integration-transforms-default-table-format'.
+  Operates on the active region when `use-region-p' is non-nil, otherwise
+  on the entire buffer.  Passes `--shift' from
+  `ai-integration-transforms-default-shift' and `--table-format' from
+  `ai-integration-transforms-default-table-format'.
 
-By default, replaces the region or buffer in place, switching the
-current buffer to `org-mode' when converting the whole buffer unless it
-already derives from `org-mode'.  With prefix argument ARG (e.g. `C-u'),
-writes the converted Org output into `*ai-integration-gfm-to-org*' in
-`org-mode' and displays it without modifying the source buffer."
-  (interactive "P")
-  (let* ((region-p (use-region-p))
-         (beg (if region-p (region-beginning) (point-min)))
-         (end (if region-p (region-end) (point-max)))
-         (converted (ai-integration-transforms--convert-region beg end)))
-    (if arg
-        (let ((out-buf (get-buffer-create "*ai-integration-gfm-to-org*")))
-          (with-current-buffer out-buf
-            (let ((inhibit-read-only t))
-              (erase-buffer)
-              (insert converted)
-              (unless (derived-mode-p 'org-mode)
-                (org-mode))
-              (goto-char (point-min))))
-          (display-buffer out-buf))
-      (save-excursion
-        (goto-char beg)
-        (delete-region beg end)
-        (insert converted))
-      (unless (or region-p (derived-mode-p 'org-mode))
-        (org-mode)))))
+  By default, replaces the region or buffer in place, switching the
+  current buffer to `org-mode' when converting the whole buffer unless it
+  already derives from `org-mode'.  With prefix argument ARG (e.g. `C-u'),
+  writes the converted Org output into `*ai-integration-gfm-to-org*' in
+  `org-mode' and displays it without modifying the source buffer."
+    (interactive "P")
+    (let* ((region-p (use-region-p))
+           (beg (if region-p (region-beginning) (point-min)))
+           (end (if region-p (region-end) (point-max)))
+           (converted (ai-integration-transforms--convert-region beg end)))
+      (if arg
+          (let ((out-buf (get-buffer-create "*ai-integration-gfm-to-org*")))
+            (with-current-buffer out-buf
+              (let ((inhibit-read-only t))
+                (erase-buffer)
+                (insert converted)
+                (unless (derived-mode-p 'org-mode)
+                  (org-mode))
+                (goto-char (point-min))))
+            (display-buffer out-buf))
+        (save-excursion
+          (goto-char beg)
+          (delete-region beg end)
+          (insert converted))
+        (unless (or region-p (derived-mode-p 'org-mode))
+          (org-mode)))))
 #+END_SRC
-
 *** Internal State and Helpers
-
 #+NAME: ai-integration-transforms-helpers
 #+BEGIN_SRC emacs-lisp
-(defun ai-integration-transforms--repo-root ()
-  "Return the repository root containing `dist/src' or `pyproject.toml', or nil."
-  (or (locate-dominating-file default-directory "pyproject.toml")
-      (let* ((lib (or (locate-library "ai-integration-transforms")
-                      load-file-name
-                      buffer-file-name)))
-        (when lib
-          (let* ((lisp-sub (file-name-directory (expand-file-name lib)))
-                 (lisp-dir (file-name-directory (directory-file-name lisp-sub)))
-                 (dist-dir (file-name-directory (directory-file-name lisp-dir)))
-                 (root (file-name-directory (directory-file-name dist-dir))))
-            (when (and root (file-directory-p (expand-file-name "dist/src" root)))
-              root))))))
+  (defun ai-integration-transforms--repo-root ()
+    "Return the repository root containing `dist/src' or `pyproject.toml', or nil."
+    (or (locate-dominating-file default-directory "pyproject.toml")
+        (let* ((lib (or (locate-library "ai-integration-transforms")
+                        load-file-name
+                        buffer-file-name)))
+          (when lib
+            (let* ((lisp-sub (file-name-directory (expand-file-name lib)))
+                   (lisp-dir (file-name-directory (directory-file-name lisp-sub)))
+                   (dist-dir (file-name-directory (directory-file-name lisp-dir)))
+                   (root (file-name-directory (directory-file-name dist-dir))))
+              (when (and root (file-directory-p (expand-file-name "dist/src" root)))
+                root))))))
 
-(defun ai-integration-transforms--python-command ()
-  "Return a cons cell (COMMAND-LIST . EXTRA-ENV) for `agent_doc_transforms'."
-  (let ((repo-root (ai-integration-transforms--repo-root)))
-    (cond
-     ((stringp ai-integration-transforms-python-program)
-      (cons (list ai-integration-transforms-python-program "-m" "agent_doc_transforms")
-            nil))
-     ((and (listp ai-integration-transforms-python-program)
-           ai-integration-transforms-python-program)
-      (cons (append ai-integration-transforms-python-program
-                    '("-m" "agent_doc_transforms"))
-            nil))
-     ((and repo-root
-           (file-executable-p (expand-file-name ".venv/bin/python" repo-root)))
-      (cons (list (expand-file-name ".venv/bin/python" repo-root)
-                  "-m" "agent_doc_transforms")
-            nil))
-     ((and repo-root
-           (file-exists-p (expand-file-name "pyproject.toml" repo-root))
-           (executable-find "uv"))
-      (cons (list "uv" "run" "--project" repo-root
-                  "python" "-m" "agent_doc_transforms")
-            nil))
-     (t
-      (let ((py (or (executable-find "python3") "python3"))
-            (env (when repo-root
-                   (let* ((src-dir (expand-file-name "dist/src" repo-root))
-                          (cur (getenv "PYTHONPATH")))
-                     (list (concat "PYTHONPATH="
-                                   (if (and cur (not (string-empty-p cur)))
-                                       (concat src-dir path-separator cur)
-                                     src-dir)))))))
-        (cons (list py "-m" "agent_doc_transforms") env))))))
+  (defun ai-integration-transforms--python-command ()
+    "Return a cons cell (COMMAND-LIST . EXTRA-ENV) for `agent_doc_transforms'."
+    (let ((repo-root (ai-integration-transforms--repo-root)))
+      (cond
+       ((stringp ai-integration-transforms-python-program)
+        (cons (list ai-integration-transforms-python-program "-m" "agent_doc_transforms")
+              nil))
+       ((and (listp ai-integration-transforms-python-program)
+             ai-integration-transforms-python-program)
+        (cons (append ai-integration-transforms-python-program
+                      '("-m" "agent_doc_transforms"))
+              nil))
+       ((and repo-root
+             (file-executable-p (expand-file-name ".venv/bin/python" repo-root)))
+        (cons (list (expand-file-name ".venv/bin/python" repo-root)
+                    "-m" "agent_doc_transforms")
+              nil))
+       ((and repo-root
+             (file-exists-p (expand-file-name "pyproject.toml" repo-root))
+             (executable-find "uv"))
+        (cons (list "uv" "run" "--project" repo-root
+                    "python" "-m" "agent_doc_transforms")
+              nil))
+       (t
+        (let ((py (or (executable-find "python3") "python3"))
+              (env (when repo-root
+                     (let* ((src-dir (expand-file-name "dist/src" repo-root))
+                            (cur (getenv "PYTHONPATH")))
+                       (list (concat "PYTHONPATH="
+                                     (if (and cur (not (string-empty-p cur)))
+                                         (concat src-dir path-separator cur)
+                                       src-dir)))))))
+          (cons (list py "-m" "agent_doc_transforms") env))))))
 
-(defun ai-integration-transforms--convert-region (beg end)
-  "Convert Markdown text between BEG and END to Org via `convert-md'.
-Returns the converted string or signals a `user-error' on failure."
-  (let* ((cmd-spec (ai-integration-transforms--python-command))
-         (cmd (car cmd-spec))
-         (extra-env (cdr cmd-spec))
-         (program (car cmd))
-         (args (append (cdr cmd)
-                       (list "convert-md"
-                             "--shift" (number-to-string
-                                        ai-integration-transforms-default-shift)
-                             "--table-format"
-                             ai-integration-transforms-default-table-format)))
-         (stderr-file (make-temp-file "ai-gfm-to-org-stderr-"))
-         (source-buf (current-buffer)))
-    (unwind-protect
-        (with-temp-buffer
-          (let ((out-buf (current-buffer))
-                (coding-system-for-read 'utf-8)
-                (coding-system-for-write 'utf-8)
-                (process-environment (append extra-env process-environment)))
-            (with-current-buffer source-buf
-              (let ((status (apply #'call-process-region
-                                   beg end program nil
-                                   (list out-buf stderr-file)
-                                   nil args)))
-                (unless (eql status 0)
-                  (let ((err (string-trim
-                              (with-temp-buffer
-                                (insert-file-contents stderr-file)
-                                (buffer-string)))))
-                    (user-error "ai-integration-gfm-to-org failed (exit %s): %s"
-                                status
-                                (if (string-empty-p err) "unknown error" err)))))))
-          (buffer-string))
-      (when (file-exists-p stderr-file)
-        (delete-file stderr-file)))))
+  (defun ai-integration-transforms--convert-region (beg end)
+    "Convert Markdown text between BEG and END to Org via `convert-md'.
+  Returns the converted string or signals a `user-error' on failure."
+    (let* ((cmd-spec (ai-integration-transforms--python-command))
+           (cmd (car cmd-spec))
+           (extra-env (cdr cmd-spec))
+           (program (car cmd))
+           (args (append (cdr cmd)
+                         (list "convert-md"
+                               "--shift" (number-to-string
+                                          ai-integration-transforms-default-shift)
+                               "--table-format"
+                               ai-integration-transforms-default-table-format)))
+           (stderr-file (make-temp-file "ai-gfm-to-org-stderr-"))
+           (source-buf (current-buffer)))
+      (unwind-protect
+          (with-temp-buffer
+            (let ((out-buf (current-buffer))
+                  (coding-system-for-read 'utf-8)
+                  (coding-system-for-write 'utf-8)
+                  (process-environment (append extra-env process-environment)))
+              (with-current-buffer source-buf
+                (let ((status (apply #'call-process-region
+                                     beg end program nil
+                                     (list out-buf stderr-file)
+                                     nil args)))
+                  (unless (eql status 0)
+                    (let ((err (string-trim
+                                (with-temp-buffer
+                                  (insert-file-contents stderr-file)
+                                  (buffer-string)))))
+                      (user-error "ai-integration-gfm-to-org failed (exit %s): %s"
+                                  status
+                                  (if (string-empty-p err) "unknown error" err)))))))
+            (buffer-string))
+        (when (file-exists-p stderr-file)
+          (delete-file stderr-file)))))
 #+END_SRC
-
 *** Footmatter
-
 #+NAME: ai-integration-transforms-footmatter
 #+BEGIN_SRC emacs-lisp
-(provide 'ai-integration-transforms)
-;;; ai-integration-transforms.el ends here
+  (provide 'ai-integration-transforms)
+  ;;; ai-integration-transforms.el ends here
 #+END_SRC
-

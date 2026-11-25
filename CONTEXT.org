@@ -9,7 +9,7 @@
 :SEAMS: [[file:docs/SEAMS.org][Seam Catalog]]
 :END:
 
-This workspace develops the =ai-integration= Emacs package suite (=dist/lisp/ai-integration.el=, =dist/lisp/ai-integration/*.el=, =dist/lisp/frame-param-handlers.el=, =dist/lisp/my-utilities.el=), its shell wrappers and search/hook scripts (=dist/bin/=), the live Python 3.14 package =agent-org-documents= (=dist/src/agent_org_documents/=), and the parallel Canonical-IR rewrite =agent-doc-transforms= (=dist/src/agent_doc_transforms/=).
+This workspace develops the =ai-integration= Emacs package suite (=dist/lisp/ai-integration.el=, =dist/lisp/ai-integration/*.el=, =dist/lisp/frame-param-handlers.el=, =dist/lisp/my-utilities.el=), its shell wrappers and search/hook scripts (=dist/bin/=), and the live Python 3.14 Canonical-IR package =agent-doc-transforms= (=dist/src/agent_doc_transforms/=).
 Canonical architecture vocabulary, entities, lifecycles, and persistence authority rules live in [[file:PROJECT_ONTOLOGY.org][PROJECT_ONTOLOGY.org]].
 Canonical seams, dependency categories, and test surfaces live in [[file:docs/SEAMS.org][docs/SEAMS.org]].
 Both the Emacs suite and the Python packages are maintained in three literate Org-mode notebooks (=ai-integration.org= for Emacs Lisp, =agy-integration-setup.org= for setup, hooks, shell scripts, and appendices, and =agent-doc-transforms.org= for Python) that tangle into =dist/= and support =org-babel-detangle=.
@@ -23,6 +23,7 @@ Host PATH =afw= is broken, so read-only graph checks run via =/home/chrstfer/dev
 
 - Every issue ticket in every feature group covers one single specific feature or verification area.
 - Every emitted ticket or frontier table includes the canonical =<feature-slug>= column alongside ticket IDs and links.
+- Prefer Graphviz (=dot= / =.dot= -> =.svg=) over Mermaid for architecture, dependency, and call graphs.
 
 * Installed Toolchain
 :PROPERTIES:
@@ -71,4 +72,5 @@ Host PATH =afw= is broken, so read-only graph checks run via =/home/chrstfer/dev
 - =statusLine= scripts receive snake_case JSON telemetry on =stdin= (including =transcript_path= and =workspace=).
 - Relocated in Wave 2 (=aeba73c=, =ADR-0007=): unified cache root defaults to =${AI_INTEGRATION_CACHE_DIR:-~/.cache/emacs/ai-integrations}/= with WAL-mode =turns.sqlite3=, canonical turn files under =agy/turns/<session-id>/= (mode =0600=), and session caches under =agy/{by-session,by-cwd}/= (with zero legacy shims and zero =latest.json= fallbacks).
 - Completed in Wave 3 (=9a4e1d5=): =agent_doc_transforms/{ir,formats/*}= vertical slices, opaque =dist/bin/ai-turn-search= CLI (=S3=), =ai-integration-{core,edit,nav,ui,db}.el=, and =table.el= =[fn:tbl-N]= link footnote extraction (=gfm-table-el-conversion#04=).
+- Verified on live transcript =037d4f81-d609-44d9-8205-0bff41e0829c=: =/rewind= leaves abandoned branch lines inside append-only =transcript.jsonl= and appends resumed branch entries with non-monotonic =step_index= values (for example =772 -> 766= and =1300 -> 1300=).
 - Feature =agent-doc-transforms= holds [[file:.afw_project/features/agent-doc-transforms/spec-addendum.org][spec-addendum.org]] (pure Canonical IR + vertical format slices + isolated =ai/= seam) and on-hold inference subfeatures [[file:.afw_project/features/agent-doc-transforms/cloud-ai-experimental/spec.org][cloud-ai-experimental]], [[file:.afw_project/features/agent-doc-transforms/vertex-ai-provider/spec.org][vertex-ai-provider]], and [[file:.afw_project/features/agent-doc-transforms/google-cloud-services-provider/spec.org][google-cloud-services-provider]].

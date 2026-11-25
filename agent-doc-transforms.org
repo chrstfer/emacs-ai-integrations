@@ -1,7 +1,6 @@
 #+TITLE: agent-doc-transforms: Literate Python 3.14 Package
 #+AUTHOR: chrstfer
 #+PROPERTY: header-args :mkdirp yes :comments link :padline yes
-
 * Overview
 :PROPERTIES:
 :ID: agent-doc-transforms-root
@@ -15,41 +14,40 @@ It implements a vertical-slice, canonical-IR document transformation library (AD
 This literate Org-mode notebook documents the package architecture and tangles to =dist/src/agent_doc_transforms/= with =:comments link= for =org-babel-detangle= round-trips.
 
 ** Tangled Modules
-
-| Module File                                                 | Responsibility                                                       |
-|-------------------------------------------------------------+----------------------------------------------------------------------|
-| =dist/src/agent_doc_transforms/__init__.py=                 | Package metadata and version export.                                 |
-| =dist/src/agent_doc_transforms/__main__.py=                 | Supports =python -m agent_doc_transforms=.                           |
-| =dist/src/agent_doc_transforms/ir/__init__.py=              | Public canonical IR AST exports.                                     |
-| =dist/src/agent_doc_transforms/ir/nodes.py=                 | Immutable canonical IR AST nodes modeled after =org-element-ast.el=. |
-| =dist/src/agent_doc_transforms/ir/traversal.py=             | Pure tree traversal, plain-text extraction, and immutable rewrites.  |
-| =dist/src/agent_doc_transforms/ir/transforms.py=            | Pure IR-to-IR document transformations.                              |
-| =dist/src/agent_doc_transforms/formats/org/__init__.py=     | Org-mode vertical slice public exports.                              |
-| =dist/src/agent_doc_transforms/formats/org/schema.py=       | Org-mode options, syntax constants, and block-escaping helpers.      |
-| =dist/src/agent_doc_transforms/formats/org/parse.py=        | Org-mode parser targeting canonical IR AST nodes.                    |
-| =dist/src/agent_doc_transforms/formats/org/emit.py=         | Org-mode layout emitter for canonical IR AST nodes.                  |
-| =dist/src/agent_doc_transforms/formats/gfm/__init__.py=     | GFM vertical slice public exports.                                   |
-| =dist/src/agent_doc_transforms/formats/gfm/schema.py=       | GFM parser options and =table.el= result types.                      |
-| =dist/src/agent_doc_transforms/formats/gfm/table_el.py=     | Width-aware =table.el= ASCII grid renderer and footnote extractor.   |
-| =dist/src/agent_doc_transforms/formats/gfm/parse.py=        | Pure GFM parser producing canonical IR nodes.                        |
-| =dist/src/agent_doc_transforms/formats/user_input/__init__.py= | User-draft parser vertical slice exports.                         |
-| =dist/src/agent_doc_transforms/formats/user_input/schema.py=   | Schema types and options for user-draft parsing.                  |
-| =dist/src/agent_doc_transforms/formats/user_input/parse.py=    | Fault-tolerant parser for unstructured and Org-mode drafts.       |
-| =dist/src/agent_doc_transforms/formats/agy_transcript/__init__.py= | Antigravity transcript slice exports.                         |
-| =dist/src/agent_doc_transforms/formats/agy_transcript/schema.py=   | Typed schema definitions for Antigravity JSONL transcripts.       |
-| =dist/src/agent_doc_transforms/formats/agy_transcript/parse.py=    | Pure JSONL parser and metadata extractor for transcripts.         |
-| =dist/src/agent_doc_transforms/storage/__init__.py=         | Storage shell public exports.                                        |
-| =dist/src/agent_doc_transforms/storage/paths.py=            | Filesystem paths, XDG cache resolution, and turn ID helpers.         |
-| =dist/src/agent_doc_transforms/storage/cache.py=            | Session-scoped and workspace-keyed transcript pointer cache.         |
-| =dist/src/agent_doc_transforms/storage/db.py=               | SQLite WAL turns index, lineage tracking, and disk rebuild.          |
-| =dist/src/agent_doc_transforms/storage/turn_files.py=       | Atomic turn Org file I/O (0600) and metadata extraction.             |
-| =dist/src/agent_doc_transforms/harnesses/__init__.py=       | Harness adapter public exports.                                      |
-| =dist/src/agent_doc_transforms/harnesses/protocol.py=       | Runtime-checkable protocol for AI coding harness session adapters.   |
-| =dist/src/agent_doc_transforms/harnesses/agy.py=            | Antigravity CLI (=agy=) harness adapter with cross-session isolation.|
-| =dist/src/agent_doc_transforms/pipelines.py=                | Composable middleware IR AST engine and Primary Document Templates.  |
-| =dist/src/agent_doc_transforms/cli.py=                      | CLI commands: =prepare-staging=, =convert-md=, =cache-hook=, etc.    |
-| =dist/src/agent_doc_transforms/_agents/__init__.py=         | Packaged agent contract resources marker.                            |
-| =dist/src/agent_doc_transforms/_agents/CONTRACT.org=        | Agent contract specification for =agent_doc_transforms=.             |
+| Module File                                                        | Responsibility                                                        |
+|--------------------------------------------------------------------+-----------------------------------------------------------------------|
+| =dist/src/agent_doc_transforms/__init__.py=                        | Package metadata and version export.                                  |
+| =dist/src/agent_doc_transforms/__main__.py=                        | Supports =python -m agent_doc_transforms=.                            |
+| =dist/src/agent_doc_transforms/ir/__init__.py=                     | Public canonical IR AST exports.                                      |
+| =dist/src/agent_doc_transforms/ir/nodes.py=                        | Immutable canonical IR AST nodes modeled after =org-element-ast.el=.  |
+| =dist/src/agent_doc_transforms/ir/traversal.py=                    | Pure tree traversal, plain-text extraction, and immutable rewrites.   |
+| =dist/src/agent_doc_transforms/ir/transforms.py=                   | Pure IR-to-IR document transformations.                               |
+| =dist/src/agent_doc_transforms/formats/org/__init__.py=            | Org-mode vertical slice public exports.                               |
+| =dist/src/agent_doc_transforms/formats/org/schema.py=              | Org-mode options, syntax constants, and block-escaping helpers.       |
+| =dist/src/agent_doc_transforms/formats/org/parse.py=               | Org-mode parser targeting canonical IR AST nodes.                     |
+| =dist/src/agent_doc_transforms/formats/org/emit.py=                | Org-mode layout emitter for canonical IR AST nodes.                   |
+| =dist/src/agent_doc_transforms/formats/gfm/__init__.py=            | GFM vertical slice public exports.                                    |
+| =dist/src/agent_doc_transforms/formats/gfm/schema.py=              | GFM parser options and =table.el= result types.                       |
+| =dist/src/agent_doc_transforms/formats/gfm/table_el.py=            | Width-aware =table.el= ASCII grid renderer and footnote extractor.    |
+| =dist/src/agent_doc_transforms/formats/gfm/parse.py=               | Pure GFM parser producing canonical IR nodes.                         |
+| =dist/src/agent_doc_transforms/formats/user_input/__init__.py=     | User-draft parser vertical slice exports.                             |
+| =dist/src/agent_doc_transforms/formats/user_input/schema.py=       | Schema types and options for user-draft parsing.                      |
+| =dist/src/agent_doc_transforms/formats/user_input/parse.py=        | Fault-tolerant parser for unstructured and Org-mode drafts.           |
+| =dist/src/agent_doc_transforms/formats/agy_transcript/__init__.py= | Antigravity transcript slice exports.                                 |
+| =dist/src/agent_doc_transforms/formats/agy_transcript/schema.py=   | Typed schema definitions for Antigravity JSONL transcripts.           |
+| =dist/src/agent_doc_transforms/formats/agy_transcript/parse.py=    | Pure JSONL parser and metadata extractor for transcripts.             |
+| =dist/src/agent_doc_transforms/storage/__init__.py=                | Storage shell public exports.                                         |
+| =dist/src/agent_doc_transforms/storage/paths.py=                   | Filesystem paths, XDG cache resolution, and turn ID helpers.          |
+| =dist/src/agent_doc_transforms/storage/cache.py=                   | Session-scoped and workspace-keyed transcript pointer cache.          |
+| =dist/src/agent_doc_transforms/storage/db.py=                      | SQLite WAL turns index, lineage tracking, and disk rebuild.           |
+| =dist/src/agent_doc_transforms/storage/turn_files.py=              | Atomic turn Org file I/O (0600) and metadata extraction.              |
+| =dist/src/agent_doc_transforms/harnesses/__init__.py=              | Harness adapter public exports.                                       |
+| =dist/src/agent_doc_transforms/harnesses/protocol.py=              | Runtime-checkable protocol for AI coding harness session adapters.    |
+| =dist/src/agent_doc_transforms/harnesses/agy.py=                   | Antigravity CLI (=agy=) harness adapter with cross-session isolation. |
+| =dist/src/agent_doc_transforms/pipelines.py=                       | Composable middleware IR AST engine and Primary Document Templates.   |
+| =dist/src/agent_doc_transforms/cli.py=                             | CLI commands: =prepare-staging=, =convert-md=, =cache-hook=, etc.     |
+| =dist/src/agent_doc_transforms/_agents/__init__.py=                | Packaged agent contract resources marker.                             |
+| =dist/src/agent_doc_transforms/_agents/CONTRACT.org=               | Agent contract specification for =agent_doc_transforms=.              |
 
 * Setup and Development Workflow
 :PROPERTIES:

@@ -1,0 +1,47 @@
+#+TITLE: Canonical IR Traversal v2 Draft Implementation Plan
+
+* Plan Overview
+:PROPERTIES:
+:ID: adt-ir-v2-plan
+:FEATURE_SLUG: agent-doc-transforms
+:STATUS: draft
+:SPEC: [[file:ir-v2-spec.org][IR v2 Specification]]
+:ARCHITECTURE_DIAGRAM: [[file:../../../docs/diagrams/ir-traversal-v2-architecture.svg][IR v2 Architecture Diagram]]
+:END:
+
+This plan executes [[file:ir-v2-spec.org][ir-v2-spec.org]] in four vertical tracer-bullet phases.
+Every phase ends with green =ruff=, =mypy=, and =pytest= checks before starting the next phase.
+
+* Phase 1: Narrow =BlockElement= and Centralize =raw= Invalidation
+- Update =dist/src/agent_doc_transforms/ir/nodes.py= to define =SubstructuralNode= (=NodeProperty=, =ListItem=, =TableRow=, =TableCell=) and =SUBSTRUCTURAL_NODE_TYPES=.
+- Narrow =BlockElement= and =BLOCK_NODE_TYPES= to exclude substructural types and update =IRNode= and =ir/__init__.py= exports.
+- Update =ir/traversal.py= reconstruction so changed =Table.rows= clears =Table.raw=""= and changed =Link.label= clears =Link.raw=""=.
+- Audit all consumers (=formats/org/parse.py=, =formats/org/emit.py=, =formats/gfm/=) for exhaustive =match= arms and type annotations.
+
+* Phase 2: Iterative Stack-Frame Engine with Splicing and Pruning
+- Add =Prune[T]= and =TransformResult= to =dist/src/agent_doc_transforms/ir/traversal.py=.
+- Replace recursive =transform=, =_rewrite_children=, and =plain_text= with explicit heap-allocated frame stacks supporting =bottom_up= and =top_down= orders, sequence splicing (=None= and =Sequence[IRNode]=), and =Prune= short-circuiting.
+- Add =descend: Callable[[IRNode], bool] | None = None= to =walk=, =find_all=, and =filter_nodes=.
+- Add depth >= 2500 stress tests and identity-sharing (=is=) assertions in =tests/doc_transforms/test_ir_traversal.py=.
+
+* Phase 3: Ancestor Context and Single-Pass Fusion
+- Add =TransformContext= (=ancestors=, =field=, =index=, =parent= property) and =walk_with_context= / =transform_with_context= to =ir/traversal.py=.
+- Add type-keyed dispatch (=NodeHandlerMap=) and =compose_passes= / =fused_transform= to fuse compatible same-order rewrites into one traversal.
+- Add context-sensitive rewrite tests and multi-pass fusion identity tests.
+
+* Phase 4: Refactor =ir/transforms.py= and Synchronize Literate Notebook
+- Compile =EMOJI_MAP= into longest-match =_EMOJI_RE= plus =_EMOJI_LOOKUP=.
+- Unify text-coalescing helpers into one shared function and delete =_normalize_emojis_in_table= and =_canonicalize_table=.
+- Replace hand-rolled walkers in =strip_horizontal_rules=, =normalize_emojis=, =canonicalize_whitespace=, and =_rewrite_grilling_sequence= with fused/pruned/context-aware =ir/traversal.py= calls.
+- Update =normalize_description_lists= to use =map_nodes(doc, ListItem, _rewrite_description_list_item)=.
+- Synchronize =agent-doc-transforms.org= and verify tangle parity in =/tmp/tangle_test=.
+
+* Risks and Edge Cases
+- Narrowing =BlockElement= may surface existing parser or test helpers placing =ListItem= or =TableRow= directly inside =Section.children= or =Headline.children=.
+- Grilling Q/A detection pairs adjacent =Paragraph= (=Q= + =->=) siblings, so the sequence rewrite step needs explicit sibling-window or container-level handling.
+- =Link.label= accepts =str | SecondaryString | None=, so string-label transforms (=normalize_emojis=, =canonicalize_whitespace=) must preserve that distinction under =TypeDispatch=.
+
+* Verification Gate
+#+BEGIN_SRC bash
+umask 0022 && uv run --no-sync ruff check dist/src tests && uv run --no-sync mypy dist/src tests && uv run --no-sync pytest
+#+END_SRC

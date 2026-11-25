@@ -1,0 +1,25 @@
+#+TITLE: Issue 16: Read-Only Detection for Already-Sent Turn Files
+
+* Open Already-Sent and Aborted Turn Files in Read-Only Mode
+:PROPERTIES:
+:ID: agy-ed-16
+:FEATURE_SLUG: agy-external-editor
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #11, emacs-package-submodules#08
+:ADR: [[file:../../../../docs/adr/0007-turn-storage-sqlite-index-and-builtin-ui.org][ADR-0007]]
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration.el, dist/lisp/ai-integration/ai-integration-core.el, dist/lisp/ai-integration/ai-integration-edit.el, tests/
+:END:
+
+Opening a previously committed or aborted turn =.org= file currently activates live editing bindings without checking archive state.
+Users can accidentally edit or run =C-c C-c= or =C-c C-k= on historical turns that lack an active =emacsclient= session.
+
+** Deliverables
+- Check SQLite turn =status= (=committed= or =aborted=) or missing live target and =server-buffer-clients= when =ai-integration-agy-org-mode= loads.
+- Enable =read-only-mode= automatically on archived turn buffers and display an =[ARCHIVED]= badge in =header-line-format=.
+- Guard commit and abort commands with a clear =user-error= when invoked in an archived read-only turn buffer.
+- Add ERT coverage in =tests/test_ai_integration_edit.el= and =tests/test_ai_integration.el=.
+
+** Acceptance Criteria
+- [ ] Reopening a committed or aborted turn =.org= file enables =read-only-mode= and displays =[ARCHIVED]=.
+- [ ] Batch byte-compilation with =byte-compile-error-on-warn t= and ERT suites pass.

@@ -1,0 +1,24 @@
+#+TITLE: Issue 13: Global Minor Mode and Active Editor Cycling
+
+* Add =ai-integration-global-mode= and Active Editor Window Cycling
+:PROPERTIES:
+:ID: elisp-mod-13
+:FEATURE_SLUG: emacs-package-submodules
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #01, #04
+:ADR: [[file:../../../../docs/adr/0009-deep-module-vocabulary-and-seam-discipline.org][ADR-0009]]
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-global.el, dist/lisp/ai-integration.el, tests/
+:END:
+
+Global utilities such as =ai-integration-gfm-to-org=, turn search, and switching between active =agy= editor buffers lack a unified global minor mode.
+
+** Deliverables
+- Create =dist/lisp/ai-integration/ai-integration-global.el= defining =ai-integration-global-mode= (=:global t=) and a customizable prefix keymap.
+- Implement =ai-integration-cycle-active-editors= to cycle live =ai-integration-agy-org-mode= and =ai-integration-artifact-mode= buffers in the current window.
+- Bind default global commands for editor cycling, =ai-integration-gfm-to-org=, and quick explorer or search entry points.
+- Synchronize =ai-integration.org= and add ERT tests covering cycling order, wrap-around, and empty-set behavior.
+
+** Acceptance Criteria
+- [ ] =ai-integration-cycle-active-editors= switches between active =agy= editor buffers in the selected window cleanly.
+- [ ] Batch byte-compilation with =byte-compile-error-on-warn t= and ERT tests pass.

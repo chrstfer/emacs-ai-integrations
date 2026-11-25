@@ -176,8 +176,8 @@
 
 (defvar-keymap ai-integration-nav-mode-map
   :doc "Keymap active in `ai-integration-nav-mode' buffers."
-  "C-c C-x i" #'ai-integration-nav-jump-to-input
-  "C-c C-x h" #'ai-integration-nav-jump-to-last-message
+  "C-c j i" #'ai-integration-nav-jump-to-input
+  "C-c j o" #'ai-integration-nav-jump-to-last-message
   "C-c C-x j" #'ai-integration-nav-toggle-section
   "C-c C-x n" #'ai-integration-nav-next-message-heading
   "C-c C-x N" #'ai-integration-nav-previous-message-heading)
