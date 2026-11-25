@@ -1,52 +1,62 @@
 #+TITLE: Project Goals
 
-* Build =ai-integration= Emacs Package Suite and =agent-org-documents=
+* Build =ai-integration= Emacs Package Suite and =agent-doc-transforms=
 :PROPERTIES:
 :ID: goal-ai-integration
 :STATUS: active
 :CREATED: 2026-11-23
-:UPDATED: 2026-11-23
+:UPDATED: 2026-11-25
+:ROADMAP: [[file:../../docs/LONG_TERM_PLAN.org][Long-Term Architecture and Execution Roadmap]]
+:DIAGRAM: [[file:../../docs/diagrams/long-term-roadmap.svg][Long-Term Roadmap Dependency Graph]]
+:SEAMS: [[file:../../docs/SEAMS.org][Seam Catalog]]
 :END:
 
 Create the =ai-integration= Emacs Lisp package suite from literate Org-mode notebooks with =org-babel-detangle= support.
-Follow late-2026 Emacs Lisp, Emacs 31, Org-mode, Python 3.14, and literate notebook best practices, documented in notebook appendices.
-Maintain the companion Python 3.14 package =agent-org-documents= managed by =uv= with zero third-party runtime dependencies.
+Follow late-2026 Emacs Lisp, Emacs 31, Org-mode, Python 3.14, and literate notebook best practices documented in notebook appendices.
+Maintain the companion Python 3.14 package =agent-doc-transforms= managed by =uv= with zero third-party runtime dependencies.
+Execute milestones across four horizons defined in [[file:../../docs/LONG_TERM_PLAN.org][docs/LONG_TERM_PLAN.org]] while protecting seams =S1= through =S9=.
 
 ** Feature 1: Antigravity CLI External Editor Integration
 :PROPERTIES:
 :SLUG: agy-external-editor
 :STATUS: active
 :SPEC: [[file:../features/agy-external-editor/spec.org][Editor Integration Spec]]
+:ROADMAP: [[file:../../docs/LONG_TERM_PLAN.org][Long-Term Plan (Horizons 1-2)]]
 :END:
 
 Integrate the Antigravity CLI (=agy=) =Ctrl+g= external editor workflow with GNU Emacs:
 - Open a TTY Emacs frame via =emacsclient -c -nw +LINE= with default =fill-column= 120.
-- Activate derived major mode =ai-integration-agy-org-mode= strictly via =auto-mode-alist= (zero global =org-mode-hook= or =server-visit-hook= listeners) and register with =kirigami-fold-list= when loaded.
+- Activate derived major mode =ai-integration-agy-org-mode= strictly via =auto-mode-alist= and register with =kirigami-fold-list= when loaded.
 - Scope =default-directory= to =agy='s working directory strictly for the staging buffer.
-- Persist staging =.org= files with descriptive names under =~/.cache/ai-integration/agy/edits/=, dissociate the buffer on open, name it =*agy:<project>*=, remap =C-x C-s= to save edits back, and save again on commit.
-- Configure per-file Org folding (=#+STARTUP: show2levels hidedrawers=) so =* Last Agent Message='s child subheadings and property drawer start folded while =* Input= starts open with point positioned inside it.
+- Persist turn =.org= files under =~/.cache/emacs/ai-integrations/agy/turns/<session-id>/=, dissociate the buffer on open, name it =*agy:<project>*=, and save on commit.
+- Configure per-file Org folding (=#+STARTUP: show2levels hidedrawers=) so =* Last Agent Message= starts folded and =* Input= starts open.
 - Enable =visual-line-mode= and =visual-wrap-prefix-mode= when =ai-integration-agy-edit-mode= activates.
 - Provide navigation commands to read =* Last Agent Message= subheadings and toggle between it and =* Input=.
 - Support prompt templates from a configured directory or literate =.org= file with configurable default and minor-mode keybindings.
-- Symmetrically increase existing Org draft headings by +1 on open and reduce nested heading levels by -1 on commit (stripping leading and trailing whitespace before writing to =agy='s =.txt= file).
+- Symmetrically increase existing Org draft headings by +1 on open and reduce nested heading levels by -1 on commit.
 - Close TTY client frames via =(server-buffer-done buf)= with =server-raise-frame= bound to =nil= so no GUI Emacs frame raises over the terminal.
 - Provide =dist/lisp/my-utilities.el= and =dist/lisp/frame-param-handlers.el= as separately tangled Emacs packages.
-- Maintain =use-package= setup docs, late-2026 best-practices appendices, an Emacs tips appendix, and an external-tool usage guide in =agent-doc-transforms.org=.
-- Refactor =ai-integration= into a generic turn-editor core plus =agy= adapter organized into 11 subpackages under =dist/lisp/ai-integration/= (core, shared UI toolkit, SQLite turn DB, cache browsing/search, session management, edit with cut/copy/sort/reorder stack and =C-c '= fix, navigation, templates with ={{token}}= placeholders, inference provider contract, =agy= adapter, facade).
 - Unify terminology behind =turn= across documentation, comments, schemas, and symbol names per [[file:../../PROJECT_ONTOLOGY.org][PROJECT_ONTOLOGY.org]].
-- Relocate cache, turn files, and SQLite WAL index (=turns.sqlite3=) under =~/.cache/emacs/ai-integrations/= with per-session directories =turns/<session-id>/= and lineage fields (=turn_id=, =session_id=, =parent_turn_id=, =turn_seq=), deleting untouched turns on abort with optional age pruning (=ADR-0007=).
-- Force UTF-8 encoding (=# -*- coding: utf-8; -*-=), normalize emojis to idiomatic ASCII/Org characters, and transform detected grilling rounds into =*Q#* - <preview>= subtrees with =Q= and =A= child subtrees.
+- Detect archived or closed turn files as read-only (=agy-ed-16=), prune untouched aborted turns (=agy-ed-12=), and cut startup latency (=agy-ed-17=).
+- Force UTF-8 encoding, normalize emojis to idiomatic ASCII or Org characters, and transform detected grilling rounds into =*Q#* - <preview>= subtrees.
 
 ** Feature 2: =agent-doc-transforms= Deep-Module Architecture Rewrite
 :PROPERTIES:
 :SLUG: agent-doc-transforms
-:STATUS: planned
+:STATUS: active
 :SPEC: [[file:../features/agent-doc-transforms/spec.org][Rewrite Specification]]
 :ADDENDUM: [[file:../features/agent-doc-transforms/spec-addendum.org][Vertical-Slice IR Addendum]]
+:IR_V2_PLAN: [[file:../features/agent-doc-transforms/ir-v2-plan.org][IR v2 Implementation Plan]]
+:ROADMAP: [[file:../../docs/LONG_TERM_PLAN.org][Long-Term Plan (Horizons 1-4)]]
 :END:
 
-Rewrite =agent-org-documents= around a pure canonical IR (=ir/=), vertical format slices (=formats/<format>/=), an isolated impure AI adapter layer (=ai/=), and composition pipelines (=pipelines.py=) inside a parallel package directory until parity verification passes.
-On-hold inference provider subfeatures (pending dedicated =/afw:grill-with-docs=):
+Maintain =agent-doc-transforms= around a pure Canonical IR (=ir/=), vertical format slices (=formats/<format>/=), an imperative =storage/= and =harnesses/= shell, and composition pipelines.
+Execute Horizon 1-4 milestones:
+- Horizon 1: Support =/rewind= branch-aware transcript parsing (=adt-13=), apply IR quick wins, and remove tracked =__pycache__= artifacts.
+- Horizon 2: Execute [[file:../features/agent-doc-transforms/ir-v2-plan.org][ir-v2-plan.org]] (narrow =BlockElement=, iterative splicing/pruning, =TransformContext=, and =TypeDispatch= single-pass fusion).
+- Horizon 3: Deliver the Python brain and transcript explorer submodule (=adt-14=).
+- Horizon 4: Add a second harness adapter over =S6= and extract reusable skills (=seam-cataloging= and =immutable-ast-ir-design=).
+On-hold inference provider subfeatures (Horizon 4, =S9=):
 - [[file:../features/agent-doc-transforms/cloud-ai-experimental/spec.org][cloud-ai-experimental]] (shared cross-language inference contract, =agy --print=, generic stdio starter kit, Google AI Studio, and =agy acp=).
 - [[file:../features/agent-doc-transforms/vertex-ai-provider/spec.org][vertex-ai-provider]] (Vertex AI provider adapter, =on-hold=).
 - [[file:../features/agent-doc-transforms/google-cloud-services-provider/spec.org][google-cloud-services-provider]] (Google Cloud Services provider adapter, =on-hold=).
@@ -54,18 +64,23 @@ On-hold inference provider subfeatures (pending dedicated =/afw:grill-with-docs=
 ** Feature 3: Convert GFM Tables to =table.el= Grid Tables
 :PROPERTIES:
 :SLUG: gfm-table-el-conversion
-:STATUS: planned
+:STATUS: completed
 :SPEC: [[file:../features/gfm-table-el-conversion/spec.org][table.el Conversion Spec]]
 :END:
 
-Convert GFM tables in the last agent message to GNU Emacs =table.el= grid tables (=+---+= borders with width-aware multi-line cell wrapping, document-unique =[fn:tbl-N]= overflowing link footnotes, and =min(tput cols - 4, fill_column)= fallback =100= width seam) in the current working =dist/src/agent_org_documents/= Python package and =agent-doc-transforms.org=.
+Convert GFM tables in the last agent message to GNU Emacs =table.el= grid tables (=+---+= borders with width-aware multi-line cell wrapping, document-unique =[fn:tbl-N]= link footnotes, and =min(tput cols - 4, fill_column)= fallback =100= width seam) inside =agent_doc_transforms=.
 
 ** Feature 4: Emacs Package Refactor and Submodule Split
 :PROPERTIES:
 :SLUG: emacs-package-submodules
-:STATUS: planned
+:STATUS: active
 :SPEC: [[file:../features/emacs-package-submodules/spec.org][Emacs Submodules Spec]]
+:ROADMAP: [[file:../../docs/LONG_TERM_PLAN.org][Long-Term Plan (Horizons 1-4)]]
 :END:
 
-Split monolithic =dist/lisp/ai-integration.el= into 11 cohesive subpackages under =dist/lisp/ai-integration/= following GNU Emacs core Lisp library and Org-mode conventions (=Public API= single-hyphen vs =Internal= double-hyphen, =;;;###autoload= cookies, acyclic =require=, and one-block-per-file or canonical complex subtree layout).
-On-hold companion feature: [[file:../features/emacs-ui-ecosystem-integrations/spec.org][emacs-ui-ecosystem-integrations]] (optional =corfu=/=vertico=/=consult=/=embark=/=marginalia= integrations on top of built-in =ai-integration-ui.el=).
+Split monolithic =dist/lisp/ai-integration.el= into cohesive subpackages under =dist/lisp/ai-integration/= following GNU Emacs Lisp conventions.
+Execute Horizon 1-4 milestones:
+- Horizon 1: Deliver global minor mode with =C-c j i= / =o= and editor cycling (=elisp-mod-13=).
+- Horizon 2: Deliver turn object stack (=elisp-mod-03=), templates (=elisp-mod-05=), cache search (=elisp-mod-09=), sessions (=elisp-mod-10=), and thin facade (=elisp-mod-06=).
+- Horizon 3: Deliver Emacs conversation and brain explorer UI (=elisp-mod-14=).
+- Horizon 4: Deliver =ai-integration-doc-transforms-mode= (=elisp-mod-12=), inference provider contract (=elisp-mod-11=, =on-hold=), and optional =corfu=/=vertico=/=consult=/=embark= integrations (=emacs-ui-ecosystem-integrations=).

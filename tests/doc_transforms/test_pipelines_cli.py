@@ -5,6 +5,7 @@ import io
 import json
 import runpy
 import stat
+import subprocess
 import sys
 from pathlib import Path
 
@@ -405,3 +406,29 @@ def test_main_module_and_contract_resource(
         runpy.run_module("agent_doc_transforms", run_name="__main__")
     assert exc_info.value.code == 0
     assert "prepare-staging" in capsys.readouterr().out
+
+
+def test_cli_cache_hook_avoids_importing_parsers(tmp_path: Path) -> None:
+    cache_dir = str(tmp_path / "cache")
+    code = (
+        "import io, json, sys; "
+        "from agent_doc_transforms.cli import main; "
+        "sys.stdin = io.StringIO(json.dumps({'conversationId': 'c1', "
+        f"'transcriptPath': {str(tmp_path / 't.jsonl')!r}, "
+        f"'cwd': {str(tmp_path)!r}}})); "
+        f"assert main(['cache-hook', '--cache-dir', {cache_dir!r}]) == 0; "
+        "forbidden = [m for m in sys.modules if m.startswith(("
+        "'agent_doc_transforms.pipelines', "
+        "'agent_doc_transforms.harnesses', "
+        "'agent_doc_transforms.formats.markdown', "
+        "'agent_doc_transforms.formats.org'"
+        "))]; "
+        "assert not forbidden, forbidden"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr

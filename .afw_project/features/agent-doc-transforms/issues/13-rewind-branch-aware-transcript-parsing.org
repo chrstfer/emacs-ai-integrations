@@ -5,7 +5,7 @@
 :ID: adt-13
 :FEATURE_SLUG: agent-doc-transforms
 :TYPE: task
-:STATUS: open
+:STATUS: done
 :BLOCKED_BY: #08
 :ADR: [[file:../../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
 :WRITABLE_PATHS: dist/src/agent_doc_transforms/formats/agy_transcript/, dist/src/agent_doc_transforms/harnesses/agy.py, agent-doc-transforms.org, tests/
@@ -22,5 +22,5 @@ Resumed turns append entries whose =step_index= regresses or repeats an earlier 
 - Add unit tests in =tests/doc_transforms/= covering mid-conversation and leaf =/rewind= branch selection.
 
 ** Acceptance Criteria
-- [ ] =extract_last_assistant_message_from_lines= returns the latest visible reply on the active branch after =/rewind=.
-- [ ] =uv run --no-sync ruff check dist/src tests=, =uv run --no-sync mypy dist/src tests=, and =uv run --no-sync pytest= pass.
+- [X] =extract_last_assistant_message_from_lines= returns the latest visible reply on the active branch after =/rewind=.
+- [X] =uv run --no-sync ruff check dist/src tests=, =uv run --no-sync mypy dist/src tests=, and =uv run --no-sync pytest= pass.

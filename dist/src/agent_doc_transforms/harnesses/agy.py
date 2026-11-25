@@ -1,16 +1,19 @@
 """Antigravity CLI (agy) harness adapter with strict cross-session isolation."""
 
+import json
 import os
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from agent_doc_transforms.formats.agy_transcript import (
+    ToolCallPath,
     TranscriptAssistantMessage,
     extract_conversation_id_from_path,
     extract_last_assistant_message_from_lines,
+    extract_tool_call_paths,
     is_pure_subpath,
     is_user_conversation_transcript,
-    score_transcript_workspace_ownership,
+    score_workspace_ownership,
 )
 from agent_doc_transforms.storage.cache import (
     detect_session_key,
@@ -76,23 +79,49 @@ def _has_project_marker(cwd: Path) -> bool:
     return any((cwd / marker).exists() for marker in _PROJECT_MARKERS)
 
 
+def _extract_candidate_tool_paths(candidate: Path) -> tuple[ToolCallPath, ...]:
+    paths: list[ToolCallPath] = []
+    with candidate.open("r", encoding="utf-8", errors="replace") as handle:
+        for line_number, raw_line in enumerate(handle, start=1):
+            if '"tool_calls"' not in raw_line:
+                continue
+            stripped = raw_line.strip()
+            if not stripped:
+                continue
+            try:
+                raw_obj = json.loads(stripped)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(raw_obj, dict):
+                continue
+            extracted = extract_tool_call_paths(raw_obj, line_number=line_number)
+            if extracted:
+                paths.extend(extracted)
+    return tuple(paths)
+
+
 def _first_matching_transcript(
     candidates: list[Path],
     target_str: str,
     is_in_workspace: Callable[[PurePosixPath, PurePosixPath], bool],
+    cached_paths: dict[Path, tuple[ToolCallPath, ...]],
 ) -> tuple[Path, str | None] | None:
     for candidate in candidates:
-        try:
-            with candidate.open("r", encoding="utf-8", errors="replace") as handle:
-                score = score_transcript_workspace_ownership(
-                    handle,
-                    target_str,
-                    is_in_workspace=is_in_workspace,
-                )
-        except OSError:
-            continue
+        paths = cached_paths.get(candidate)
+        if paths is None:
+            try:
+                paths = _extract_candidate_tool_paths(candidate)
+            except OSError:
+                continue
+            cached_paths[candidate] = paths
+        score = score_workspace_ownership(
+            paths,
+            target_str,
+            is_in_workspace=is_in_workspace,
+        )
         if score.owns_workspace:
-            return candidate, extract_conversation_id_from_path(candidate.as_posix())
+            winning = prefer_full_transcript(candidate)
+            return winning, extract_conversation_id_from_path(winning.as_posix())
     return None
 
 
@@ -125,10 +154,10 @@ def _discover_from_brain_dir(
         logs_dir = entry / ".system_generated" / "logs"
         full_log = logs_dir / "transcript_full.jsonl"
         compact_log = logs_dir / "transcript.jsonl"
-        if full_log.is_file():
-            candidates.append(full_log)
-        elif compact_log.is_file():
+        if compact_log.is_file():
             candidates.append(compact_log)
+        elif full_log.is_file():
+            candidates.append(full_log)
 
     if not candidates:
         return None
@@ -151,10 +180,12 @@ def _discover_from_brain_dir(
 
     resolved_cwd = cwd.resolve()
     target_str = str(resolved_cwd)
+    cached_paths: dict[Path, tuple[ToolCallPath, ...]] = {}
     pass1_match = _first_matching_transcript(
         user_candidates,
         target_str,
         _is_in_git_workspace,
+        cached_paths,
     )
     if pass1_match is not None:
         return pass1_match
@@ -164,6 +195,7 @@ def _discover_from_brain_dir(
             user_candidates,
             target_str,
             is_pure_subpath,
+            cached_paths,
         )
 
     return None

@@ -421,5 +421,84 @@
         (ai-integration-agy-disable)
         (delete-directory tmp-dir t)))))
 
+(ert-deftest test-ai-archived-turn-sqlite-readonly-and-guards ()
+  "Opening a committed or aborted turn in SQLite enables read-only mode and blocks commit/abort."
+  (dolist (status '("committed" "aborted"))
+    (let* ((tmp-dir (make-temp-file "ai-arch-db-" t))
+           (db-path (expand-file-name "turns.sqlite3" tmp-dir))
+           (target (expand-file-name "agy.txt" tmp-dir))
+           (staging (expand-file-name "ai-integration-agy-arch.org" tmp-dir))
+           (ai-integration-db-file db-path))
+      (unwind-protect
+          (progn
+            (write-region "existing" nil target nil 'silent)
+            (write-region
+             (format (concat "#+TITLE: Antigravity Input\n"
+                             "#+AI_INTEGRATION_TARGET: %s\n"
+                             "#+AI_INTEGRATION_CWD: %s\n\n"
+                             "* Last Agent Message\n"
+                             ":PROPERTIES:\n"
+                             ":TURN_ID: turn-arch-%s\n"
+                             ":END:\n"
+                             "Reply.\n\n"
+                             "* Input\nDraft\n")
+                     target tmp-dir status)
+             nil staging nil 'silent)
+            (ai-integration-db-call-with-db
+             (lambda (db)
+               (ai-integration-db-upsert-turn
+                db
+                :turn-id (format "turn-arch-%s" status)
+                :session-id "sess-arch-1"
+                :harness "agy"
+                :project "proj"
+                :cwd tmp-dir
+                :file-path staging
+                :turn-seq 1
+                :status status))
+             db-path)
+            (ai-integration-agy-enable)
+            (let ((buf (find-file-noselect staging)))
+              (unwind-protect
+                  (with-current-buffer buf
+                    (should ai-integration-agy--archived-p)
+                    (should buffer-read-only)
+                    (should (stringp header-line-format))
+                    (should (string-match-p "\\[ARCHIVED" header-line-format))
+                    (should-error (ai-integration-agy-commit) :type 'user-error)
+                    (should-error (ai-integration-agy-abort) :type 'user-error))
+                (when (buffer-live-p buf)
+                  (with-current-buffer buf (set-buffer-modified-p nil))
+                  (kill-buffer buf)))))
+        (ai-integration-agy-disable)
+        (delete-directory tmp-dir t)))))
+
+(ert-deftest test-ai-archived-turn-missing-target-readonly-and-guards ()
+  "Opening a turn with missing target and no server clients enables read-only mode and blocks commit/abort."
+  (let* ((tmp-dir (make-temp-file "ai-arch-missing-" t))
+         (db-path (expand-file-name "nonexistent.sqlite3" tmp-dir))
+         (target (expand-file-name "missing-agy.txt" tmp-dir))
+         (staging (expand-file-name "ai-integration-agy-missing.org" tmp-dir))
+         (ai-integration-db-file db-path))
+    (unwind-protect
+        (progn
+          (write-region (test-ai--make-staging target tmp-dir "Old prompt\n")
+                        nil staging nil 'silent)
+          (ai-integration-agy-enable)
+          (let ((buf (find-file-noselect staging)))
+            (unwind-protect
+                (with-current-buffer buf
+                  (should ai-integration-agy--archived-p)
+                  (should buffer-read-only)
+                  (should (stringp header-line-format))
+                  (should (string-match-p "\\[ARCHIVED" header-line-format))
+                  (should-error (ai-integration-agy-commit) :type 'user-error)
+                  (should-error (ai-integration-agy-abort) :type 'user-error))
+              (when (buffer-live-p buf)
+                (with-current-buffer buf (set-buffer-modified-p nil))
+                (kill-buffer buf)))))
+      (ai-integration-agy-disable)
+      (delete-directory tmp-dir t))))
+
 (provide 'test_ai_integration)
 ;;; test_ai_integration.el ends here

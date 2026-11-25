@@ -135,6 +135,18 @@ def test_all_emoji_map_entries_replace_idiomatically(emoji: str, expected: str) 
     )
 
 
+def test_emoji_map_longest_match_ordering() -> None:
+    # Multi-codepoint emojis with \ufe0f must match before their 1-codepoint base,
+    # leaving no stray variation selector when strip_residual=False.
+    assert (
+        replace_emojis_with_idiomatic(
+            "➡️ ⬅️ ✔️ ✖️ ⚠️ ℹ️ 🛠️ ⚙️",
+            strip_residual=False,
+        )
+        == "-> <- [X] [FAIL] [WARN] [INFO] [TOOL] [TOOL]"
+    )
+
+
 def test_emoji_normalization_edge_cases_and_protected_nodes() -> None:
     assert (
         replace_emojis_with_idiomatic("✅ Done ➡️ Next ⚠️ Warn")

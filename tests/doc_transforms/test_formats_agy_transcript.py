@@ -653,3 +653,157 @@ def test_is_user_conversation_transcript() -> None:
             json.dumps({"source": "USER_EXPLICIT", "type": "USER_INPUT"}),
         ]
     )
+
+
+def test_parse_transcript_prunes_mid_conversation_rewind_branch() -> None:
+    text = _jsonl(
+        [
+            {
+                "step_index": 760,
+                "source": "USER_EXPLICIT",
+                "type": "USER_INPUT",
+                "content": "initial",
+            },
+            {
+                "step_index": 765,
+                "source": MODEL_SOURCE,
+                "type": PLANNER_RESPONSE_TYPE,
+                "content": "keep before",
+            },
+            {
+                "step_index": 766,
+                "source": MODEL_SOURCE,
+                "type": PLANNER_RESPONSE_TYPE,
+                "tool_calls": [
+                    {"name": "read_file", "args": {"Path": "/ws/abandoned.py"}}
+                ],
+                "content": "abandoned 766",
+            },
+            {
+                "step_index": 772,
+                "source": MODEL_SOURCE,
+                "type": PLANNER_RESPONSE_TYPE,
+                "content": "abandoned 772",
+            },
+            {
+                "step_index": 766,
+                "source": "USER_EXPLICIT",
+                "type": "USER_INPUT",
+                "content": "rewound prompt",
+            },
+            {
+                "step_index": 767,
+                "source": MODEL_SOURCE,
+                "type": PLANNER_RESPONSE_TYPE,
+                "content": "resumed 767",
+            },
+        ]
+    )
+
+    res = parse_transcript(text, conversation_id="conv-rewind")
+    assert [e.step_index for e in res.entries] == [760, 765, 766, 767]
+    assert [e.step_index for e in res.pruned_entries] == [766, 772]
+    assert [m.content for m in res.assistant_messages] == [
+        "keep before",
+        "resumed 767",
+    ]
+    assert res.tool_call_paths == ()
+    assert res.last_assistant_message is not None
+    assert res.last_assistant_message.step_index == 767
+    assert res.last_assistant_message.content == "resumed 767"
+
+    fast = extract_last_assistant_message_from_lines(
+        text.splitlines(), conversation_id="conv-rewind"
+    )
+    assert fast == res.last_assistant_message
+
+
+def test_parse_transcript_prunes_repeated_step_rewind_and_preserves_none_steps() -> (
+    None
+):
+    text = _jsonl(
+        [
+            {
+                "source": "USER_EXPLICIT",
+                "type": "USER_INPUT",
+                "content": "no step",
+            },
+            {
+                "step_index": 1299,
+                "source": MODEL_SOURCE,
+                "type": PLANNER_RESPONSE_TYPE,
+                "content": "before",
+            },
+            {
+                "step_index": 1300,
+                "source": MODEL_SOURCE,
+                "type": PLANNER_RESPONSE_TYPE,
+                "content": "abandoned leaf 1300",
+            },
+            {
+                "step_index": 1300,
+                "source": MODEL_SOURCE,
+                "type": PLANNER_RESPONSE_TYPE,
+                "content": "resumed leaf 1300",
+            },
+        ]
+    )
+
+    res = parse_transcript(text, conversation_id="conv-leaf")
+    assert [e.step_index for e in res.entries] == [None, 1299, 1300]
+    assert [e.step_index for e in res.pruned_entries] == [1300]
+    assert [m.content for m in res.assistant_messages] == [
+        "before",
+        "resumed leaf 1300",
+    ]
+    assert res.last_assistant_message is not None
+    assert res.last_assistant_message.content == "resumed leaf 1300"
+
+    fast = extract_last_assistant_message_from_lines(
+        text.splitlines(), conversation_id="conv-leaf"
+    )
+    assert fast == res.last_assistant_message
+
+
+def test_extract_last_assistant_message_fast_path_parity() -> None:
+    lines = [
+        "",
+        "{malformed",
+        "[]",
+        json.dumps({"step_index": 10, "source": "USER_EXPLICIT", "type": "USER_INPUT"}),
+        json.dumps(
+            {
+                "step_index": 11,
+                "source": MODEL_SOURCE,
+                "type": PLANNER_RESPONSE_TYPE,
+                "content": "reply 11",
+            }
+        ),
+        json.dumps(
+            {
+                "step_index": 15,
+                "source": MODEL_SOURCE,
+                "type": PLANNER_RESPONSE_TYPE,
+                "content": "abandoned 15",
+            }
+        ),
+        json.dumps({"step_index": 12, "source": "USER_EXPLICIT", "type": "USER_INPUT"}),
+        json.dumps(
+            {
+                "step_index": True,
+                "source": MODEL_SOURCE,
+                "type": PLANNER_RESPONSE_TYPE,
+                "content": "bool step",
+            }
+        ),
+    ]
+    opts = AgyTranscriptParseOptions(
+        conversation_id="conv-parity", extract_tool_paths=False
+    )
+    expected = parse_transcript_lines(lines, opts).last_assistant_message
+    actual = extract_last_assistant_message_from_lines(
+        lines, conversation_id="conv-parity"
+    )
+    assert actual == expected
+    assert actual is not None
+    assert actual.content == "bool step"

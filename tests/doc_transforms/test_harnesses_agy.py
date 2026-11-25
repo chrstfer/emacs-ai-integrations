@@ -543,3 +543,59 @@ def test_nested_git_reference_clone_resolves_for_project_root_not_bare_parent(
         )
         is None
     )
+
+
+def test_brain_dir_discovery_scans_compact_caches_paths_and_returns_full(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pathlib import Path as _Path
+    from typing import Any as _Any
+
+    ws = tmp_path / "main-repo"
+    subrepo = ws / "references" / "subrepo"
+    (ws / ".afw_project").mkdir(parents=True)
+    (subrepo / ".git").mkdir(parents=True)
+
+    brain_dir = tmp_path / "brain"
+    logs_dir = brain_dir / "conv-opt" / ".system_generated" / "logs"
+    compact = logs_dir / "transcript.jsonl"
+    full = logs_dir / "transcript_full.jsonl"
+
+    entries: list[dict[str, object]] = [
+        {
+            "step_index": 0,
+            "source": "USER_EXPLICIT",
+            "type": "USER_INPUT",
+            "content": "inspect reference clone",
+        },
+        {
+            "step_index": 1,
+            "source": "MODEL",
+            "type": "PLANNER_RESPONSE",
+            "tool_calls": [
+                {
+                    "name": "read_file",
+                    "args": {"Path": str(subrepo / "README.md")},
+                }
+            ],
+        },
+    ]
+    _write_jsonl(compact, entries)
+    _write_jsonl(full, entries)
+
+    open_counts: dict[_Path, int] = {}
+    orig_open = _Path.open
+
+    def counting_open(self: _Path, *args: _Any, **kwargs: _Any) -> _Any:
+        open_counts[self] = open_counts.get(self, 0) + 1
+        return orig_open(self, *args, **kwargs)
+
+    monkeypatch.setattr(_Path, "open", counting_open)
+
+    adapter = AgyHarnessAdapter()
+    resolved = adapter.resolve_session(
+        ws, cache_dir=tmp_path / "empty-cache", brain_dir=brain_dir
+    )
+    assert resolved == (full, "conv-opt")
+    assert open_counts.get(full, 0) == 0
+    assert open_counts.get(compact, 0) == 2

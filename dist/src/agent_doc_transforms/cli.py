@@ -4,20 +4,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any
-
-from agent_doc_transforms.formats.agy_transcript import (
-    extract_conversation_id_from_path,
-)
-from agent_doc_transforms.harnesses import AgyHarnessAdapter
-from agent_doc_transforms.pipelines import (
-    PipelineContext,
-    TableFormatKind,
-    markdown_to_org_pipeline,
-    prepare_staging_for_profile,
-)
-from agent_doc_transforms.storage.cache import update_cache_from_payload
-from agent_doc_transforms.storage.db import rebuild_index_from_disk
+from typing import Any, Literal
 
 try:
     import argcomplete  # type: ignore[import-not-found]
@@ -45,13 +32,19 @@ def _normalize_max_width(value: int) -> int | None:
     return value
 
 
-def _parse_table_format(raw: str) -> TableFormatKind:
+def _parse_table_format(raw: str) -> Literal["org", "table.el"]:
     if raw == "table.el":
         return "table.el"
     return "org"
 
 
 def _cmd_prepare_staging(args: argparse.Namespace) -> int:
+    from agent_doc_transforms.formats.agy_transcript import (
+        extract_conversation_id_from_path,
+    )
+    from agent_doc_transforms.harnesses import AgyHarnessAdapter
+    from agent_doc_transforms.pipelines import prepare_staging_for_profile
+
     target_file = Path(args.target).resolve()
     cwd = Path(args.cwd).resolve() if args.cwd else Path.cwd().resolve()
     cache_dir = Path(args.cache_dir).expanduser() if args.cache_dir else None
@@ -115,6 +108,11 @@ def _cmd_prepare_staging(args: argparse.Namespace) -> int:
 
 
 def _cmd_convert_md(args: argparse.Namespace) -> int:
+    from agent_doc_transforms.pipelines import (
+        PipelineContext,
+        markdown_to_org_pipeline,
+    )
+
     if args.file:
         source = Path(args.file).read_text(encoding="utf-8")
     else:
@@ -131,6 +129,8 @@ def _cmd_convert_md(args: argparse.Namespace) -> int:
 
 
 def _cmd_cache_hook(args: argparse.Namespace) -> int:
+    from agent_doc_transforms.storage.cache import update_cache_from_payload
+
     cache_dir = Path(args.cache_dir).expanduser() if args.cache_dir else None
     payload = _read_stdin_json()
     if payload is not None:
@@ -146,6 +146,8 @@ def _cmd_cache_hook(args: argparse.Namespace) -> int:
 
 
 def _cmd_cache_statusline(args: argparse.Namespace) -> int:
+    from agent_doc_transforms.storage.cache import update_cache_from_payload
+
     cache_dir = Path(args.cache_dir).expanduser() if args.cache_dir else None
     payload = _read_stdin_json()
     if payload is not None:
@@ -160,6 +162,8 @@ def _cmd_cache_statusline(args: argparse.Namespace) -> int:
 
 
 def _cmd_rebuild_index(args: argparse.Namespace) -> int:
+    from agent_doc_transforms.storage.db import rebuild_index_from_disk
+
     cache_dir = Path(args.cache_dir).expanduser() if args.cache_dir else None
     count = rebuild_index_from_disk(
         cache_dir=cache_dir,

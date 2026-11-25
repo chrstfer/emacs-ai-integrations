@@ -97,28 +97,40 @@ def iter_children(node: IRNode) -> Iterator[IRNode]:
             assert_never(node)
 
 
-def walk(node: IRNode) -> Iterator[IRNode]:
+def walk(
+    node: IRNode,
+    descend: Callable[[IRNode], bool] | None = None,
+) -> Iterator[IRNode]:
     """Yield ``node`` and all descendants in pre-order depth-first order."""
     stack: list[IRNode] = [node]
     while stack:
         current = stack.pop()
         yield current
+        if descend is not None and not descend(current):
+            continue
         children = list(iter_children(current))
         if children:
             stack.extend(reversed(children))
 
 
-def find_all[T: IRNode](node: IRNode, node_type: type[T]) -> list[T]:
+def find_all[T: IRNode](
+    node: IRNode,
+    node_type: type[T],
+    descend: Callable[[IRNode], bool] | None = None,
+) -> list[T]:
     """Return all nodes matching ``node_type`` in pre-order depth-first order."""
-    return [item for item in walk(node) if isinstance(item, node_type)]
+    return [
+        item for item in walk(node, descend=descend) if isinstance(item, node_type)
+    ]
 
 
 def filter_nodes(
     node: IRNode,
     predicate: Callable[[IRNode], bool],
+    descend: Callable[[IRNode], bool] | None = None,
 ) -> list[IRNode]:
     """Return all nodes satisfying ``predicate`` in pre-order depth-first order."""
-    return [item for item in walk(node) if predicate(item)]
+    return [item for item in walk(node, descend=descend) if predicate(item)]
 
 
 def _expect_node[T: IRNode](
@@ -264,7 +276,7 @@ def _rewrite_children(
             new_rows = _transform_tuple(node.rows, fn, order, TableRow, "Table.rows")
             if new_rows is node.rows:
                 return node
-            return replace(node, rows=new_rows)
+            return replace(node, rows=new_rows, raw="")
         case TableRow():
             new_cells = _transform_tuple(
                 node.cells, fn, order, TableCell, "TableRow.cells"
@@ -309,7 +321,7 @@ def _rewrite_children(
             )
             if new_label is node.label:
                 return node
-            return replace(node, label=new_label)
+            return replace(node, label=new_label, raw="")
         case (
             Text()
             | Code()
@@ -461,60 +473,107 @@ def shift_headlines(
     return map_headlines(doc, _shift)
 
 
+type _PlainTextFrame = (
+    tuple[Literal["eval"], IRNode | SecondaryString]
+    | tuple[Literal["join"], Literal["", "\n"], int]
+)
+
+
 def plain_text(node: IRNode | SecondaryString) -> str:
     """Extract concatenated plain text from an inline sequence or IR node."""
-    if isinstance(node, tuple):
-        return "".join(plain_text(item) for item in node)
-    match node:
-        case Text() | Code() | Verbatim():
-            return node.value
-        case LineBreak():
-            return "\n"
-        case FootnoteReference():
-            return f"[fn:{node.label}]"
-        case Link():
-            if isinstance(node.label, str):
-                return node.label
-            if isinstance(node.label, tuple) and node.label:
-                return "".join(plain_text(item) for item in node.label)
-            return node.target
-        case Bold() | Italic() | StrikeThrough() | Paragraph():
-            return "".join(plain_text(item) for item in node.children)
-        case Headline():
-            title_str = "".join(plain_text(item) for item in node.title)
-            parts = [
-                title_str,
-                plain_text(node.properties) if node.properties else "",
-                *(plain_text(child) for child in node.children),
-            ]
-            return "\n".join(part for part in parts if part)
-        case TableCell():
-            return "".join(plain_text(item) for item in node.content)
-        case SrcBlock():
-            return node.body
-        case RawBlock():
-            return node.content
-        case Keyword():
-            return node.value
-        case NodeProperty():
-            return node.value
-        case HorizontalRule():
-            return ""
-        case (
-            Document()
-            | Section()
-            | PropertyDrawer()
-            | QuoteBlock()
-            | PlainList()
-            | ListItem()
-            | Table()
-            | TableRow()
-            | FootnoteDefinition()
-        ):
-            parts = [plain_text(child) for child in iter_children(node)]
-            return "\n".join(part for part in parts if part)
-        case _:
-            assert_never(node)
+    stack: list[_PlainTextFrame] = [("eval", node)]
+    results: list[str] = []
+
+    while stack:
+        frame = stack.pop()
+        if frame[0] == "join":
+            _, sep, count = frame
+            chunk = results[-count:]
+            del results[-count:]
+            if sep == "":
+                results.append("".join(chunk))
+            else:
+                results.append("\n".join(part for part in chunk if part))
+            continue
+
+        item = frame[1]
+        if isinstance(item, tuple):
+            if not item:
+                results.append("")
+            else:
+                stack.append(("join", "", len(item)))
+                for child in reversed(item):
+                    stack.append(("eval", child))
+            continue
+
+        match item:
+            case Text() | Code() | Verbatim():
+                results.append(item.value)
+            case LineBreak():
+                results.append("\n")
+            case FootnoteReference():
+                results.append(f"[fn:{item.label}]")
+            case Link():
+                if isinstance(item.label, str):
+                    results.append(item.label)
+                elif isinstance(item.label, tuple) and item.label:
+                    stack.append(("join", "", len(item.label)))
+                    for child in reversed(item.label):
+                        stack.append(("eval", child))
+                else:
+                    results.append(item.target)
+            case Bold() | Italic() | StrikeThrough() | Paragraph():
+                if not item.children:
+                    results.append("")
+                else:
+                    stack.append(("join", "", len(item.children)))
+                    for child in reversed(item.children):
+                        stack.append(("eval", child))
+            case Headline():
+                parts: list[IRNode | SecondaryString] = [item.title]
+                if item.properties is not None:
+                    parts.append(item.properties)
+                parts.extend(item.children)
+                stack.append(("join", "\n", len(parts)))
+                for part in reversed(parts):
+                    stack.append(("eval", part))
+            case TableCell():
+                if not item.content:
+                    results.append("")
+                else:
+                    stack.append(("join", "", len(item.content)))
+                    for child in reversed(item.content):
+                        stack.append(("eval", child))
+            case SrcBlock():
+                results.append(item.body)
+            case RawBlock():
+                results.append(item.content)
+            case Keyword() | NodeProperty():
+                results.append(item.value)
+            case HorizontalRule():
+                results.append("")
+            case (
+                Document()
+                | Section()
+                | PropertyDrawer()
+                | QuoteBlock()
+                | PlainList()
+                | ListItem()
+                | Table()
+                | TableRow()
+                | FootnoteDefinition()
+            ):
+                children = list(iter_children(item))
+                if not children:
+                    results.append("")
+                else:
+                    stack.append(("join", "\n", len(children)))
+                    for block_child in reversed(children):
+                        stack.append(("eval", block_child))
+            case _:
+                assert_never(item)
+
+    return results[0]
 
 
 __all__ = [

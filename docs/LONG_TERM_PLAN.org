@@ -1,0 +1,202 @@
+#+TITLE: Long-Term Architecture and Execution Roadmap
+#+AUTHOR: chrstfer
+#+DATE: 2026-11-25
+#+PROPERTY: TYPE roadmap
+#+PROPERTY: STATUS canonical
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+:PROPERTIES:
+:ID: long-term-plan
+:ONTOLOGY: [[file:../PROJECT_ONTOLOGY.org][Project Ontology]]
+:SEAMS: [[file:SEAMS.org][Seam Catalog]]
+:CONTEXT: [[file:../CONTEXT.org][Project Context]]
+:GOALS: [[file:../.afw_project/goals/goals.org][Project Goals]]
+:DIAGRAM: [[file:diagrams/long-term-roadmap.svg][Long-Term Roadmap Dependency Graph]]
+:END:
+
+This plan defines the multi-horizon architecture and execution sequence for =ai-integration= and =agent-doc-transforms=.
+Every horizon preserves **Seam** boundaries in [[file:SEAMS.org][SEAMS.org]] and deepens each **Module** behind a narrow **Interface**.
+[[file:diagrams/long-term-roadmap.svg][Long-Term Roadmap Dependency Graph]] maps cross-horizon dependencies and **Seam** protections.
+
+* North Star Architecture
+:PROPERTIES:
+:ID: north-star-architecture
+:PATTERN: 3-layer-deep-stack
+:END:
+
+The target system separates pure AST transformation, imperative storage and harness I/O, and modular Emacs 31.1 interaction into three layers.
+
+1. **Layer 1: Pure Canonical IR (=agent_doc_transforms.ir= and =formats/*=)**
+   - **Module** =ir/= owns frozen-slotted AST nodes, iterative traversal, and pure IR-to-IR passes with zero I/O.
+   - Vertical format **Adapters** (=org=, =gfm=, =user_input=, =agy_transcript=) translate external syntax through the =S1= **Interface** in O(N + M).
+   - High **Depth** concentrates tree-walking complexity inside =ir/traversal.py= rather than scattering walkers across format **Modules**.
+
+2. **Layer 2: Imperative Storage, Harness, and Brain Shell (=storage/=, =harnesses/=, =brain/=)**
+   - **Module** =storage/= hides atomic mode-=0600= turn files and WAL SQLite writes (=S2=, =S7=) behind =prepare_turn= and =rebuild_index_from_disk=.
+   - **Module** =harnesses/= keeps **Seam** =S6= minimal (=HarnessAdapter= protocol) while isolating transcript parsing and brain indexing.
+   - **Module** =ai/= (=S9=, =on-hold=) isolates external inference clients behind pure prompt rendering and structured response contracts.
+
+3. **Layer 3: Modular Emacs 31.1 Editing, Exploration, and Global Workflow Suite (=dist/lisp/ai-integration/=)**
+   - **Module** =ai-integration-core.el= owns the =S4= turn lifecycle **Interface** without exposing internal buffers or hooks.
+   - Specialized **Modules** (=edit=, =nav=, =ui=, =db=, =templates=, =cache=, =sessions=, =explorer=, =doc-transforms=) compose over =S4= and =S2=.
+   - **Module** =ai-integration.el= acts solely as a thin autoload facade once the legacy monolith retires.
+
+[[file:diagrams/long-term-roadmap.svg][Long-Term Roadmap Dependency Graph]]
+
+* Four Execution Horizons
+
+** Horizon 1: Stabilization and Low-Hanging Fruit
+:PROPERTIES:
+:ID: horizon-1
+:STATUS: active
+:FOCUS: daily-ergonomics-and-hygiene
+:END:
+
+Horizon 1 delivers immediate daily editing ergonomics, branch-safe transcript parsing, archived turn safety, and repository hygiene.
+
+| Feature Slug | Ticket ID | Deliverable | Seam / Module |
+|--------------+-----------+-------------+---------------|
+| =emacs-package-submodules= | =elisp-mod-13= | Add global minor mode with =C-c j i= / =o= and editor cycling | =S4= / =ai-integration-core.el= |
+| =agent-doc-transforms= | =adt-13= | Support =/rewind= branch-aware transcript parsing via =step_index= | =S6= / =harnesses/agy.py= |
+| =agy-external-editor= | =agy-ed-16= | Enable read-only detection for archived or closed turn files | =S4= / =ai-integration-edit.el= |
+| =agy-external-editor= | =agy-ed-17= | Reduce Python CLI and Emacs startup latency on =Ctrl+g= open | =S5= / =agy-emacs-editor= |
+| =agent-doc-transforms= | =adt-ir-quick= | Apply low-risk IR quick wins before v2 traversal refactor | =S1= / =ir/transforms.py= |
+| =agent-doc-transforms= | =repo-hygiene= | Remove tracked =__pycache__= artifacts and enforce ignore rules | =S8= / =.gitignore= |
+
+*** Exit Criteria
+- Global =C-c j i= and =C-c j o= bindings cycle active turn buffers without raising GUI frames.
+- Rewound Antigravity transcripts parse only the active branch in =tests/doc_transforms/=.
+- Archived turn buffers open read-only and refuse accidental commit edits.
+- All =ruff=, =mypy=, =pytest=, and ERT checks pass with zero tracked =__pycache__= files.
+
+** Horizon 2: Structural Deepening
+:PROPERTIES:
+:ID: horizon-2
+:STATUS: planned
+:DEPENDS: horizon-1
+:PLAN: [[file:../.afw_project/features/agent-doc-transforms/ir-v2-plan.org][IR v2 Implementation Plan]]
+:END:
+
+Horizon 2 executes two high-**Leverage** refactors: the full =ir= v2 traversal engine and retirement of the =ai-integration.el= monolith.
+
+| Feature Slug | Ticket ID | Deliverable | Seam / Module |
+|--------------+-----------+-------------+---------------|
+| =agent-doc-transforms= | =adt-ir-v2-p1= | Narrow =BlockElement= union and centralize =Table.raw= / =Link.raw= invalidation | =S1= / =ir/nodes.py= |
+| =agent-doc-transforms= | =adt-ir-v2-p2= | Implement iterative stack-safe splicing and =Prune= in =traversal.py= | =S1= / =ir/traversal.py= |
+| =agent-doc-transforms= | =adt-ir-v2-p3= | Add =TransformContext= and =TypeDispatch= single-pass fusion | =S1= / =ir/traversal.py= |
+| =agent-doc-transforms= | =adt-ir-v2-p4= | Consolidate =ir/transforms.py= passes and sync =agent-doc-transforms.org= | =S1=, =S8= / =ir/transforms.py= |
+| =emacs-package-submodules= | =elisp-mod-03= | Add turn object cut, copy, pop, and sort stack in =edit.el= | =S4= / =ai-integration-edit.el= |
+| =emacs-package-submodules= | =elisp-mod-05= | Extract =ai-integration-templates.el= with ={{token}}= and starter Org library | =S4= / =ai-integration-templates.el= |
+| =emacs-package-submodules= | =elisp-mod-09= | Extract =ai-integration-cache.el= integrating DB and =ai-turn-search= | =S2=, =S3= / =ai-integration-cache.el= |
+| =emacs-package-submodules= | =elisp-mod-10= | Extract =ai-integration-sessions.el= for multi-session discovery | =S2=, =S4= / =ai-integration-sessions.el= |
+| =agy-external-editor= | =agy-ed-12= | Prune untouched aborted turn files and stale turn rows | =S2=, =S7= / =edit.el=, =db.el= |
+| =emacs-package-submodules= | =elisp-mod-06= | Retire legacy =ai-integration.el= monolith behind =agy= adapter and facade | =S4=, =S8= / =ai-integration.el= |
+
+*** Exit Criteria
+- Iterative traversal passes depth >= 2500 tests without =RecursionError= and eliminates duplicate recursive walkers in =ir/transforms.py=.
+- Legacy monolithic functions in =ai-integration.el= move completely into cohesive subpackages behind =S4=.
+- Template library, cache search (=S3=), session browser, and abort pruning operate end-to-end across =ai-integration.org= tangle parity.
+
+** Horizon 3: Conversation and Brain Observability
+:PROPERTIES:
+:ID: horizon-3
+:STATUS: planned
+:DEPENDS: horizon-2
+:END:
+
+Horizon 3 surfaces Antigravity brain directories, artifacts, transcripts, and sent-response histories inside Python and Emacs 31.1.
+
+| Feature Slug | Ticket ID | Deliverable | Seam / Module |
+|--------------+-----------+-------------+---------------|
+| =agent-doc-transforms= | =adt-14= | Build Python brain and transcript explorer submodule with JSON/Org output | =S1=, =S6= / =brain/= |
+| =emacs-package-submodules= | =elisp-mod-14= | Build Emacs conversation, brain artifact, and sent-response explorer UI | =S2=, =S3=, =S4= / =ai-integration-explorer.el= |
+
+*** Exit Criteria
+- Users inspect any conversation transcript, brain artifact, and sent prompt timeline from Emacs without leaving the editor.
+- Python explorer reads =transcript_full.jsonl= and brain files read-only through =S1= and =S6= without mutating harness state.
+
+** Horizon 4: Multi-Harness Ecosystem, Interactive Workbench, and Skill Extraction
+:PROPERTIES:
+:ID: horizon-4
+:STATUS: planned
+:DEPENDS: horizon-3
+:END:
+
+Horizon 4 expands harness coverage, unlocks interactive document transforms in Emacs, activates inference providers, and extracts reusable skills.
+
+| Feature Slug | Ticket ID | Deliverable | Seam / Module |
+|--------------+-----------+-------------+---------------|
+| =agent-doc-transforms= | =adt-harness-2= | Add second CLI harness **Adapter** validating =S6= =HarnessProtocol= | =S6= / =harnesses/= |
+| =emacs-package-submodules= | =elisp-mod-12= | Deliver =ai-integration-doc-transforms-mode= minor mode over =S1= CLI | =S1=, =S4= / =doc-transforms.el= |
+| =emacs-package-submodules= | =elisp-mod-11= | Implement =ai-integration-inference-provider.el= (=on-hold= until needed) | =S9= / =inference-provider.el= |
+| =agent-doc-transforms= | =adt-ai-layer= | Implement =ai/= protocols and pure prompt **Module** (=on-hold= until needed) | =S9= / =ai/= |
+| =emacs-ui-ecosystem-integrations= | =ui-eco-01= | Add optional =corfu=, =vertico=, =consult=, and =embark= adapters over =ui.el= | =S4= / =ai-integration-ui.el= |
+| =agent-doc-transforms= | =skill-extract= | Merge =seam-cataloging= skill and publish =immutable-ast-ir-design= skill | =S1=, =S8= / =docs/notes-immutable-ast-ir-skill.org= |
+
+*** Exit Criteria
+- At least two production harness **Adapters** satisfy =S6= =HarnessProtocol= with isolated transcript tests.
+- Users invoke =ai-integration-doc-transforms-mode= on arbitrary Org or Markdown buffers in Emacs.
+- Both extracted skills pass validation and document reusable patterns from =SEAMS.org= and =ir-v2-spec.org=.
+
+* Seam Protection Matrix (=S1=-=S9=)
+:PROPERTIES:
+:ID: seam-protection-matrix
+:SEAMS: [[file:SEAMS.org][Seam Catalog]]
+:END:
+
+| Seam | Interface Owner | Protected Invariant | Permitted Adapters | Horizon Change Rule |
+|------+-----------------+---------------------+--------------------+---------------------|
+| =S1= | =ir/nodes.py=, =ir/traversal.py= | Zero I/O and zero sibling imports | =org=, =gfm=, =user_input=, =agy_transcript= | Deepen traversal in H2 without breaking format **Adapters** |
+| =S2= | =docs/schema/turns.sql= | WAL mode, =STRICT= tables, =user_version=1= | Python =sqlite3=, Emacs =sqlite= | Preserve v1 schema parity across Python and Elisp |
+| =S3= | =dist/bin/ai-turn-search= | Structured JSON/TSV CLI contract | =rg= script, ERT fake, future FTS5 | Keep =rg= flags hidden behind CLI **Interface** |
+| =S4= | =ai-integration-core.el= | Dissociated buffer lifecycle and focus safety | 8+ Emacs subpackages | Route all new UI **Modules** through =S4= |
+| =S5= | =agy-emacs-editor= | Integer width budget =min(cols - 4, fill)= | TTY wrapper, CLI, tests | Keep TTY width probing outside Python **Modules** |
+| =S6= | =harnesses/protocol.py= | Minimal session and transcript contract | =agy= (H1-H3), 2nd harness (H4) | Avoid extra protocol methods until H4 second **Adapter** |
+| =S7= | =storage/= | Deep internal **Module** with mode-=0600= atomic writes | None (internal only) | Never extract a repository port |
+| =S8= | 3 Org notebooks | =org-babel-detangle= round-trip parity | Elisp, Bash, Python tangles | Keep notebooks synchronized at every phase gate |
+| =S9= | =ai/protocols.py= | Sync/async inference contract (=on-hold=) | Deferred providers + fake | Keep isolated from =ir/= and =storage/= until H4 |
+
+* Top 3 Highest-Leverage Refactors
+:PROPERTIES:
+:ID: top-3-refactors
+:END:
+
+1. **Iterative Fused Traversal Engine (=ir/traversal.py= v2, Horizon 2)**
+   - *Leverage*: One stack-safe, splicing, pruning traversal replaces four duplicate recursive walkers in =ir/transforms.py=.
+   - *Locality*: Centralizes =Table.raw= and =Link.raw= cache invalidation inside node reconstruction.
+
+2. **Retire =ai-integration.el= Monolith (=elisp-mod-06=, Horizon 2)**
+   - *Leverage*: Consolidates turn editing, templates, cache search, and sessions behind the =S4= **Interface**.
+   - *Locality*: Isolates defects inside focused subpackages instead of a single 1,000-line file.
+
+3. **Narrow =BlockElement= Union (=ir/nodes.py=, Horizon 2)**
+   - *Leverage*: Moves =NodeProperty=, =ListItem=, =TableRow=, and =TableCell= into =SubstructuralNode= across every parser and emitter.
+   - *Locality*: Prevents orphaned substructural nodes statically via =mypy= rather than runtime assertions.
+
+* Top 3 Highest-Utility Additions
+:PROPERTIES:
+:ID: top-3-additions
+:END:
+
+1. **Global Minor Mode and Editor Cycling (=elisp-mod-13=, Horizon 1)**
+   - *Utility*: Gives instant =C-c j i= / =o= entry and buffer cycling from any Emacs frame.
+
+2. **Branch-Aware =/rewind= Transcript Parsing (=adt-13=, Horizon 1)**
+   - *Utility*: Prevents stale abandoned branches in =transcript.jsonl= from corrupting =* Last Agent Message=.
+
+3. **Brain and Sent-Response Explorer (=adt-14= + =elisp-mod-14=, Horizon 3)**
+   - *Utility*: Turns local transcripts, turn files, and brain artifacts into a navigable workspace inside Emacs.
+
+* Risk Register
+:PROPERTIES:
+:ID: risk-register
+:END:
+
+| ID | Risk | Horizon | Mitigation |
+|----+------+---------+------------|
+| =R1= | Narrowing =BlockElement= exposes invalid node placement in existing format parsers | H2 | Audit all parsers in Phase 1 before starting Phase 2 traversal |
+| =R2= | Grilling Q/A pairing requires sibling-window matching during =ir/traversal.py= rewrite | H2 | Add container-level sequence splicing and test against live grilling fixtures |
+| =R3= | =ai-integration.el= extraction breaks =org-babel-detangle= or autoload cookies | H2 | Run temp-copy tangle and detangle ERT parity checks on every subpackage |
+| =R4= | Prematurely expanding =S6= or =S9= creates shallow wrapper layers | H1-H4 | Keep =S6= at 2-3 methods and =S9= =on-hold= until a second **Adapter** ships |
+| =R5= | =/rewind= heuristics misclassify non-monotonic =step_index= values across harnesses | H1, H3 | Isolate =step_index= branch resolution inside =harnesses/agy.py= behind =S6= |

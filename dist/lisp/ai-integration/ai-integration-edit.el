@@ -146,6 +146,8 @@ When the active context's `profile' is `artifact-org' or `artifact-md',
 writes the full widened buffer verbatim without `* Input' extraction or
 heading-level reduction.  Otherwise extracts `* Input'."
   (interactive)
+  (when buffer-read-only
+    (user-error "Turn buffer is read-only; commit and abort disabled"))
   (let* ((ctx (ai-integration-core-current-context))
          (profile (and ctx (ai-integration-core-turn-context-profile ctx)))
          (target (or (and ctx (ai-integration-core-turn-context-target-file ctx))
@@ -173,6 +175,8 @@ Deletes the persistent turn file when
 `ai-integration-edit-delete-unmodified-on-abort' is non-nil and `* Input'
 was never modified."
   (interactive)
+  (when buffer-read-only
+    (user-error "Turn buffer is read-only; commit and abort disabled"))
   (let* ((ctx (ai-integration-core-current-context))
          (turn-file (and ctx (ai-integration-core-turn-context-turn-file ctx))))
     (when (and ai-integration-edit-delete-unmodified-on-abort

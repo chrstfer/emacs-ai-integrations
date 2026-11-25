@@ -85,6 +85,7 @@ class TranscriptParseResult:
     blank_lines: int = 0
     malformed_lines: int = 0
     non_dict_lines: int = 0
+    pruned_entries: tuple[TranscriptEntry, ...] = ()
 
 
 __all__ = [

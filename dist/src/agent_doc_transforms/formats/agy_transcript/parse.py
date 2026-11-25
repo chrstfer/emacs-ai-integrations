@@ -2,6 +2,7 @@
 
 import json
 import posixpath
+import re
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -21,6 +22,8 @@ from agent_doc_transforms.ir import NodeProperty, PropertyDrawer
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
+
+_STEP_INDEX_RE = re.compile(r'"step_index"\s*:\s*(\d+)')
 
 
 def _opt_int(value: object) -> int | None:
@@ -132,8 +135,9 @@ def parse_transcript_lines(
     line_iter = lines.splitlines() if isinstance(lines, str) else lines
 
     entries: list[TranscriptEntry] = []
+    pruned_entries: list[TranscriptEntry] = []
     assistant_messages: list[TranscriptAssistantMessage] = []
-    all_tool_paths: list[ToolCallPath] = []
+    max_seen_step: int | None = None
     total_lines = 0
     parsed_entries = 0
     blank_lines = 0
@@ -173,6 +177,22 @@ def parse_transcript_lines(
         )
         visible = is_visible_assistant_entry(raw_obj)
 
+        if step_index is not None:
+            if max_seen_step is not None and step_index <= max_seen_step:
+                kept_entries: list[TranscriptEntry] = []
+                for prior in entries:
+                    if prior.step_index is not None and prior.step_index >= step_index:
+                        pruned_entries.append(prior)
+                    else:
+                        kept_entries.append(prior)
+                entries = kept_entries
+                assistant_messages = [
+                    msg
+                    for msg in assistant_messages
+                    if msg.step_index is None or msg.step_index < step_index
+                ]
+            max_seen_step = step_index
+
         entries.append(
             TranscriptEntry(
                 line_number=line_number,
@@ -190,8 +210,6 @@ def parse_transcript_lines(
                 is_visible_assistant=visible,
             )
         )
-        if tool_paths:
-            all_tool_paths.extend(tool_paths)
         if visible:
             assistant_messages.append(
                 TranscriptAssistantMessage(
@@ -207,17 +225,23 @@ def parse_transcript_lines(
                 )
             )
 
+    all_tool_paths = (
+        tuple(tp for entry in entries for tp in entry.tool_call_paths)
+        if opts.extract_tool_paths
+        else ()
+    )
     last_message = assistant_messages[-1] if assistant_messages else None
     return TranscriptParseResult(
         entries=tuple(entries),
         assistant_messages=tuple(assistant_messages),
         last_assistant_message=last_message,
-        tool_call_paths=tuple(all_tool_paths),
+        tool_call_paths=all_tool_paths,
         total_lines=total_lines,
         parsed_entries=parsed_entries,
         blank_lines=blank_lines,
         malformed_lines=malformed_lines,
         non_dict_lines=non_dict_lines,
+        pruned_entries=tuple(pruned_entries),
     )
 
 
@@ -239,11 +263,60 @@ def extract_last_assistant_message_from_lines(
     conversation_id: str | None = None,
 ) -> TranscriptAssistantMessage | None:
     """Return the latest visible MODEL PLANNER_RESPONSE message from JSONL lines."""
-    options = AgyTranscriptParseOptions(
-        conversation_id=conversation_id,
-        extract_tool_paths=False,
-    )
-    return parse_transcript_lines(lines, options).last_assistant_message
+    line_iter = lines.splitlines() if isinstance(lines, str) else lines
+    assistant_messages: list[TranscriptAssistantMessage] = []
+    max_seen_step: int | None = None
+
+    for raw_line in line_iter:
+        stripped = raw_line.strip()
+        if not stripped:
+            continue
+        if PLANNER_RESPONSE_TYPE not in stripped:
+            match = _STEP_INDEX_RE.search(stripped)
+            if match is not None:
+                regressed_step = int(match.group(1))
+                if max_seen_step is not None and regressed_step <= max_seen_step:
+                    assistant_messages = [
+                        msg
+                        for msg in assistant_messages
+                        if msg.step_index is None or msg.step_index < regressed_step
+                    ]
+                max_seen_step = regressed_step
+            continue
+
+        try:
+            raw_obj = json.loads(stripped)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(raw_obj, dict):
+            continue
+
+        step_index = _opt_int(raw_obj.get("step_index"))
+        if step_index is not None:
+            if max_seen_step is not None and step_index <= max_seen_step:
+                assistant_messages = [
+                    msg
+                    for msg in assistant_messages
+                    if msg.step_index is None or msg.step_index < step_index
+                ]
+            max_seen_step = step_index
+
+        if is_visible_assistant_entry(raw_obj):
+            assistant_messages.append(
+                TranscriptAssistantMessage(
+                    content=str(raw_obj["content"]),
+                    conversation_id=conversation_id,
+                    step_index=step_index,
+                    model=_opt_str(raw_obj.get("model")),
+                    created_at=_opt_str(raw_obj.get("created_at")),
+                    status=_opt_str(raw_obj.get("status")),
+                    input_tokens=_opt_int(raw_obj.get("input_tokens")),
+                    cache_read_tokens=_opt_int(raw_obj.get("cache_read_tokens")),
+                    output_tokens=_opt_int(raw_obj.get("output_tokens")),
+                )
+            )
+
+    return assistant_messages[-1] if assistant_messages else None
 
 
 def extract_conversation_id_from_path(

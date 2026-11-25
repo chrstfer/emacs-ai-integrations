@@ -27,6 +27,7 @@ The companion Python 3.14 package (=agent-org-documents= / =agent-doc-transforms
 | =dist/lisp/ai-integration/ai-integration-ui.el=           | Transient/UI helpers and status display.                                         |
 | =dist/lisp/ai-integration/ai-integration-db.el=           | SQLite turn index and persistence helpers.                                       |
 | =dist/lisp/ai-integration/ai-integration-transforms.el=   | Interactive document transforms (=ai-integration-gfm-to-org=) and minor mode.    |
+| =dist/lisp/ai-integration/ai-integration-global.el=       | Global minor mode (=ai-integration-global-mode=) and active editor cycling.      |
 * General Utilities (=utils/my-general-utilities.el=)
 =utils/= contains some emacs utilities made incidentally to this project. Some tangle to separate files, some are tangled to an omnibus my-general-utilities.el file.
 ** my-utilities.el
@@ -253,6 +254,7 @@ Place the =lexical-binding= cookie on line 1 using =:comments no= so Org does no
 (require 'frame-param-handlers)
 (require 'my-utilities)
 (require 'ai-integration-transforms nil t)
+(require 'ai-integration-db nil t)
 
 (defvar kirigami-fold-list)
 #+END_SRC
@@ -281,6 +283,13 @@ All session metadata variables are buffer-local so other buffers opened inside t
   "agy: C-c C-] / C-x # commit, C-x C-s save edit, C-c C-k abort, C-c C-x j toggle"
   "Header line displayed in `ai-integration-agy-edit-mode' buffers.
 Set to nil to disable the header line."
+  :type '(choice (const :tag "Disabled" nil) string)
+  :group 'ai-integration)
+
+(defcustom ai-integration-agy-archived-header-line
+  "[ARCHIVED (read-only)] Historical turn — editing and commit disabled"
+  "Header line displayed in archived `ai-integration-agy-org-mode' buffers.
+Set to nil to disable the archived header line."
   :type '(choice (const :tag "Disabled" nil) string)
   :group 'ai-integration)
 
@@ -331,6 +340,9 @@ or `ai-integration-agy-template-file'.  Set to nil to start blank."
 
 (defvar-local ai-integration-agy--initialized nil
   "Non-nil after `ai-integration-agy--setup-buffer' completes in this buffer.")
+
+(defvar-local ai-integration-agy--archived-p nil
+  "Non-nil when the current staging buffer is an archived (read-only) turn.")
 
 (defvar-local ai-integration-agy--last-message-pos nil
   "Marker recording the last reading position inside `* Last Agent Message'.")
@@ -922,6 +934,8 @@ When `ai-integration-agy--profile' is `artifact-org' or `artifact-md',
 writes the full widened buffer verbatim without `* Input' extraction or
 heading-level reduction."
   (interactive)
+  (when ai-integration-agy--archived-p
+    (user-error "Turn is archived (read-only); commit and abort disabled"))
   (let ((target (or ai-integration-agy--target-file
                     (ai-integration-agy--read-buffer-keyword "AI_INTEGRATION_TARGET"))))
     (unless target
@@ -941,6 +955,8 @@ heading-level reduction."
 (defun ai-integration-agy-abort ()
   "Abort editing without modifying `agy''s temporary file and close the frame."
   (interactive)
+  (when ai-integration-agy--archived-p
+    (user-error "Turn is archived (read-only); commit and abort disabled"))
   (ai-integration-agy--finish-session))
 
 (defun ai-integration-artifact-commit ()
@@ -1036,15 +1052,68 @@ Normal Org buffers and normal =emacsclient= invocations never run any =ai-integr
         (format "*agy:%s*" project)
       "*agy-prompt*")))
 
+(defun ai-integration-agy--read-turn-id ()
+  "Read the `:TURN_ID:' Org property from the first level-1 heading or top."
+  (save-excursion
+    (save-restriction
+      (widen)
+      (goto-char (point-min))
+      (let ((found nil))
+        (while (and (not found)
+                    (re-search-forward "^\\* " nil t))
+          (goto-char (line-beginning-position))
+          (when (and (not (org-in-src-block-p))
+                     (= (org-outline-level) 1))
+            (setq found (point)))
+          (unless found
+            (forward-line 1)))
+        (let ((val (or (and found (org-entry-get found "TURN_ID" nil))
+                       (org-entry-get (point-min) "TURN_ID" nil))))
+          (when (and val (not (string-empty-p (string-trim val))))
+            (string-trim val)))))))
+
+(defun ai-integration-agy--archived-turn-p (edit-file target)
+  "Return non-nil when EDIT-FILE / TARGET represents an archived turn.
+Checks SQLite `turns.sqlite3' status (`committed' or `aborted') via
+`ai-integration-db' first, then falls back to checking whether EDIT-FILE
+is non-nil and TARGET is missing with no active `server-buffer-clients'."
+  (or
+   (when (and (fboundp 'ai-integration-db-default-path)
+              (fboundp 'ai-integration-db-call-with-db))
+     (let ((db-path (ai-integration-db-default-path)))
+       (when (and (stringp db-path)
+                  (not (equal db-path ":memory:"))
+                  (file-exists-p db-path))
+         (ignore-errors
+           (ai-integration-db-call-with-db
+            (lambda (db)
+              (let* ((turn-id (ai-integration-agy--read-turn-id))
+                     (row (or (and turn-id
+                                   (ai-integration-db-get-turn db turn-id))
+                              (and (stringp edit-file)
+                                   (not (string-empty-p edit-file))
+                                   (ai-integration-db-get-turn-by-file
+                                    db edit-file))))
+                     (status (plist-get row :status)))
+                (member status '("committed" "aborted"))))
+            db-path)))))
+   (and edit-file
+        (or (null target)
+            (string-empty-p target)
+            (and (not (file-exists-p target))
+                 (not (bound-and-true-p server-buffer-clients)))))))
+
 (defun ai-integration-agy--setup-buffer ()
   "Configure the current `ai-integration-agy-org-mode' staging buffer."
   (unless ai-integration-agy--initialized
-    (let ((target (ai-integration-agy--read-buffer-keyword "AI_INTEGRATION_TARGET"))
-          (cwd (ai-integration-agy--read-buffer-keyword "AI_INTEGRATION_CWD"))
-          (edit-file buffer-file-name))
+    (let* ((target (ai-integration-agy--read-buffer-keyword "AI_INTEGRATION_TARGET"))
+           (cwd (ai-integration-agy--read-buffer-keyword "AI_INTEGRATION_CWD"))
+           (edit-file buffer-file-name)
+           (archived (ai-integration-agy--archived-turn-p edit-file target)))
       (setq-local ai-integration-agy--target-file target)
       (setq-local ai-integration-agy--edit-file edit-file)
       (setq-local ai-integration-agy--cwd cwd)
+      (setq-local ai-integration-agy--archived-p (and archived t))
       (setq-local ai-integration-agy--initialized t)
       (setq-local make-backup-files nil)
       (setq-local auto-save-default nil)
@@ -1062,10 +1131,15 @@ Normal Org buffers and normal =emacsclient= invocations never run any =ai-integr
       (when (and cwd (file-directory-p cwd))
         (setq-local default-directory (file-name-as-directory cwd)))
       (ai-integration-agy-edit-mode 1)
-      (ai-integration-agy--maybe-apply-default-template)
+      (unless archived
+        (ai-integration-agy--maybe-apply-default-template))
       (ai-integration-agy--apply-initial-folding)
       (ai-integration-agy--position-cursor-in-input)
-      (set-buffer-modified-p nil))))
+      (set-buffer-modified-p nil)
+      (when archived
+        (when ai-integration-agy-archived-header-line
+          (setq-local header-line-format ai-integration-agy-archived-header-line))
+        (read-only-mode 1)))))
 
 ;;;###autoload
 (defun ai-integration-agy-toggle-visual-wrap ()
@@ -1905,6 +1979,8 @@ When the active context's `profile' is `artifact-org' or `artifact-md',
 writes the full widened buffer verbatim without `* Input' extraction or
 heading-level reduction.  Otherwise extracts `* Input'."
   (interactive)
+  (when buffer-read-only
+    (user-error "Turn buffer is read-only; commit and abort disabled"))
   (let* ((ctx (ai-integration-core-current-context))
          (profile (and ctx (ai-integration-core-turn-context-profile ctx)))
          (target (or (and ctx (ai-integration-core-turn-context-target-file ctx))
@@ -1932,6 +2008,8 @@ Deletes the persistent turn file when
 `ai-integration-edit-delete-unmodified-on-abort' is non-nil and `* Input'
 was never modified."
   (interactive)
+  (when buffer-read-only
+    (user-error "Turn buffer is read-only; commit and abort disabled"))
   (let* ((ctx (ai-integration-core-current-context))
          (turn-file (and ctx (ai-integration-core-turn-context-turn-file ctx))))
     (when (and ai-integration-edit-delete-unmodified-on-abort
@@ -3887,4 +3965,169 @@ Place the =lexical-binding= cookie on line 1 with =:comments no= so Org does not
 #+BEGIN_SRC emacs-lisp
   (provide 'ai-integration-transforms)
   ;;; ai-integration-transforms.el ends here
+#+END_SRC
+
+** ai-integration-global (=dist/lisp/ai-integration/ai-integration-global.el=)
+:PROPERTIES:
+:HEADER-ARGS:emacs-lisp: :tangle dist/lisp/ai-integration/ai-integration-global.el :comments link :padline yes
+:END:
+Global minor mode and active =agy= editor cycling commands.
+*** Topmatter
+Place the =lexical-binding= cookie on line 1 with =:comments no= so Org does not insert a tangle link above it.
+#+BEGIN_SRC emacs-lisp :comments no
+;;; ai-integration-global.el --- Global minor mode and active editor cycling -*- lexical-binding: t; -*-
+#+END_SRC
+
+#+NAME: ai-integration-global-topmatter
+#+BEGIN_SRC emacs-lisp
+;; Author: chrstfer
+;; Version: 0.1.0
+;; Package-Requires: ((emacs "29.1") (org "9.6"))
+;; Keywords: tools, convenience, outlines
+
+;;; Commentary:
+
+;; Provides `ai-integration-global-mode', a global minor mode with a
+;; customizable prefix keymap for cycling between active `agy' editor
+;; buffers and invoking global document transform commands.
+
+;;; Code:
+
+(require 'subr-x)
+(require 'ai-integration-core)
+
+(declare-function ai-integration-gfm-to-org "ai-integration-transforms" (&optional arg))
+(defvar ai-integration-artifact-mode)
+#+END_SRC
+*** Customizations
+#+NAME: ai-integration-global-customizations
+#+BEGIN_SRC emacs-lisp
+(defvar ai-integration-global--bound-prefix-key nil
+  "Prefix key currently bound in `ai-integration-global-mode-map'.")
+
+(defun ai-integration-global--apply-prefix-key (new-key)
+  "Bind NEW-KEY in `ai-integration-global-mode-map' to the command map."
+  (when (and (boundp 'ai-integration-global-mode-map)
+             (boundp 'ai-integration-global-command-map))
+    (when (and (stringp ai-integration-global--bound-prefix-key)
+               (not (string-empty-p ai-integration-global--bound-prefix-key))
+               (not (equal ai-integration-global--bound-prefix-key new-key)))
+      (keymap-unset ai-integration-global-mode-map
+                    ai-integration-global--bound-prefix-key t))
+    (when (and (stringp new-key) (not (string-empty-p new-key)))
+      (keymap-set ai-integration-global-mode-map
+                  new-key ai-integration-global-command-map)
+      (setq ai-integration-global--bound-prefix-key new-key))))
+
+(defun ai-integration-global--set-prefix-key (symbol value)
+  "Custom setter for `ai-integration-global-prefix-key'."
+  (set-default symbol value)
+  (ai-integration-global--apply-prefix-key value))
+
+(defcustom ai-integration-global-prefix-key "C-c A"
+  "Prefix key sequence for `ai-integration-global-mode' commands."
+  :type 'string
+  :set #'ai-integration-global--set-prefix-key
+  :group 'ai-integration)
+#+END_SRC
+*** Public API
+#+NAME: ai-integration-global-public-api
+#+BEGIN_SRC emacs-lisp
+(defun ai-integration-global-active-editor-buffers ()
+  "Return live, writable `agy' editor buffers sorted by buffer name.
+Includes buffers whose major mode derives from `ai-integration-agy-org-mode'
+or which have `ai-integration-artifact-mode' enabled."
+  (let ((matched nil))
+    (dolist (buf (buffer-list))
+      (when (buffer-live-p buf)
+        (with-current-buffer buf
+          (when (and (not buffer-read-only)
+                     (or (derived-mode-p 'ai-integration-agy-org-mode)
+                         (bound-and-true-p ai-integration-artifact-mode)))
+            (push buf matched)))))
+    (sort matched (lambda (a b) (string< (buffer-name a) (buffer-name b))))))
+
+;;;###autoload
+(defun ai-integration-cycle-active-editors (&optional backward)
+  "Cycle through active `agy' editor buffers in the selected window.
+When BACKWARD is non-nil, cycle in reverse buffer-name order."
+  (interactive "P")
+  (let ((buffers (ai-integration-global-active-editor-buffers)))
+    (cond
+     ((null buffers)
+      (message "No active agy editor buffers")
+      nil)
+     ((null (cdr buffers))
+      (let ((only (car buffers)))
+        (unless (eq (current-buffer) only)
+          (switch-to-buffer only))
+        (message "Only one active agy editor buffer: %s" (buffer-name only))
+        only))
+     (t
+      (let* ((count (length buffers))
+             (pos (let ((idx 0)
+                        (found nil)
+                        (cur (current-buffer)))
+                    (while (and (not found) (< idx count))
+                      (if (eq (nth idx buffers) cur)
+                          (setq found idx)
+                        (setq idx (1+ idx))))
+                    found))
+             (target (if pos
+                         (nth (mod (if backward (1- pos) (1+ pos)) count)
+                              buffers)
+                       (if backward
+                           (car (last buffers))
+                         (car buffers)))))
+        (switch-to-buffer target)
+        target)))))
+
+;;;###autoload
+(defun ai-integration-cycle-active-editors-backward ()
+  "Cycle backward through active `agy' editor buffers in the selected window."
+  (interactive)
+  (ai-integration-cycle-active-editors t))
+
+;;;###autoload
+(defun ai-integration-select-active-editor ()
+  "Select and switch to an active `agy' editor buffer via `completing-read'."
+  (interactive)
+  (let ((buffers (ai-integration-global-active-editor-buffers)))
+    (if (null buffers)
+        (progn
+          (message "No active agy editor buffers")
+          nil)
+      (let* ((names (mapcar #'buffer-name buffers))
+             (choice (completing-read "Active agy editor: " names nil t)))
+        (when-let* ((target (get-buffer choice)))
+          (switch-to-buffer target)
+          target)))))
+
+(defvar-keymap ai-integration-global-command-map
+  :doc "Command keymap for `ai-integration-global-mode'."
+  "n" #'ai-integration-cycle-active-editors
+  "p" #'ai-integration-cycle-active-editors-backward
+  "l" #'ai-integration-select-active-editor
+  "g" #'ai-integration-gfm-to-org)
+
+(defvar-keymap ai-integration-global-mode-map
+  :doc "Keymap for `ai-integration-global-mode'.")
+
+(ai-integration-global--apply-prefix-key ai-integration-global-prefix-key)
+
+;;;###autoload
+(define-minor-mode ai-integration-global-mode
+  "Global minor mode for `ai-integration' editor cycling and transforms."
+  :global t
+  :lighter " AIGlobal"
+  :keymap ai-integration-global-mode-map
+  :group 'ai-integration
+  (when ai-integration-global-mode
+    (ai-integration-global--apply-prefix-key ai-integration-global-prefix-key)))
+#+END_SRC
+*** Footmatter
+#+NAME: ai-integration-global-footmatter
+#+BEGIN_SRC emacs-lisp
+(provide 'ai-integration-global)
+;;; ai-integration-global.el ends here
 #+END_SRC

@@ -686,28 +686,40 @@ def iter_children(node: IRNode) -> Iterator[IRNode]:
             assert_never(node)
 
 
-def walk(node: IRNode) -> Iterator[IRNode]:
+def walk(
+    node: IRNode,
+    descend: Callable[[IRNode], bool] | None = None,
+) -> Iterator[IRNode]:
     """Yield ``node`` and all descendants in pre-order depth-first order."""
     stack: list[IRNode] = [node]
     while stack:
         current = stack.pop()
         yield current
+        if descend is not None and not descend(current):
+            continue
         children = list(iter_children(current))
         if children:
             stack.extend(reversed(children))
 
 
-def find_all[T: IRNode](node: IRNode, node_type: type[T]) -> list[T]:
+def find_all[T: IRNode](
+    node: IRNode,
+    node_type: type[T],
+    descend: Callable[[IRNode], bool] | None = None,
+) -> list[T]:
     """Return all nodes matching ``node_type`` in pre-order depth-first order."""
-    return [item for item in walk(node) if isinstance(item, node_type)]
+    return [
+        item for item in walk(node, descend=descend) if isinstance(item, node_type)
+    ]
 
 
 def filter_nodes(
     node: IRNode,
     predicate: Callable[[IRNode], bool],
+    descend: Callable[[IRNode], bool] | None = None,
 ) -> list[IRNode]:
     """Return all nodes satisfying ``predicate`` in pre-order depth-first order."""
-    return [item for item in walk(node) if predicate(item)]
+    return [item for item in walk(node, descend=descend) if predicate(item)]
 
 
 def _expect_node[T: IRNode](
@@ -853,7 +865,7 @@ def _rewrite_children(
             new_rows = _transform_tuple(node.rows, fn, order, TableRow, "Table.rows")
             if new_rows is node.rows:
                 return node
-            return replace(node, rows=new_rows)
+            return replace(node, rows=new_rows, raw="")
         case TableRow():
             new_cells = _transform_tuple(
                 node.cells, fn, order, TableCell, "TableRow.cells"
@@ -898,7 +910,7 @@ def _rewrite_children(
             )
             if new_label is node.label:
                 return node
-            return replace(node, label=new_label)
+            return replace(node, label=new_label, raw="")
         case (
             Text()
             | Code()
@@ -1050,60 +1062,107 @@ def shift_headlines(
     return map_headlines(doc, _shift)
 
 
+type _PlainTextFrame = (
+    tuple[Literal["eval"], IRNode | SecondaryString]
+    | tuple[Literal["join"], Literal["", "\n"], int]
+)
+
+
 def plain_text(node: IRNode | SecondaryString) -> str:
     """Extract concatenated plain text from an inline sequence or IR node."""
-    if isinstance(node, tuple):
-        return "".join(plain_text(item) for item in node)
-    match node:
-        case Text() | Code() | Verbatim():
-            return node.value
-        case LineBreak():
-            return "\n"
-        case FootnoteReference():
-            return f"[fn:{node.label}]"
-        case Link():
-            if isinstance(node.label, str):
-                return node.label
-            if isinstance(node.label, tuple) and node.label:
-                return "".join(plain_text(item) for item in node.label)
-            return node.target
-        case Bold() | Italic() | StrikeThrough() | Paragraph():
-            return "".join(plain_text(item) for item in node.children)
-        case Headline():
-            title_str = "".join(plain_text(item) for item in node.title)
-            parts = [
-                title_str,
-                plain_text(node.properties) if node.properties else "",
-                *(plain_text(child) for child in node.children),
-            ]
-            return "\n".join(part for part in parts if part)
-        case TableCell():
-            return "".join(plain_text(item) for item in node.content)
-        case SrcBlock():
-            return node.body
-        case RawBlock():
-            return node.content
-        case Keyword():
-            return node.value
-        case NodeProperty():
-            return node.value
-        case HorizontalRule():
-            return ""
-        case (
-            Document()
-            | Section()
-            | PropertyDrawer()
-            | QuoteBlock()
-            | PlainList()
-            | ListItem()
-            | Table()
-            | TableRow()
-            | FootnoteDefinition()
-        ):
-            parts = [plain_text(child) for child in iter_children(node)]
-            return "\n".join(part for part in parts if part)
-        case _:
-            assert_never(node)
+    stack: list[_PlainTextFrame] = [("eval", node)]
+    results: list[str] = []
+
+    while stack:
+        frame = stack.pop()
+        if frame[0] == "join":
+            _, sep, count = frame
+            chunk = results[-count:]
+            del results[-count:]
+            if sep == "":
+                results.append("".join(chunk))
+            else:
+                results.append("\n".join(part for part in chunk if part))
+            continue
+
+        item = frame[1]
+        if isinstance(item, tuple):
+            if not item:
+                results.append("")
+            else:
+                stack.append(("join", "", len(item)))
+                for child in reversed(item):
+                    stack.append(("eval", child))
+            continue
+
+        match item:
+            case Text() | Code() | Verbatim():
+                results.append(item.value)
+            case LineBreak():
+                results.append("\n")
+            case FootnoteReference():
+                results.append(f"[fn:{item.label}]")
+            case Link():
+                if isinstance(item.label, str):
+                    results.append(item.label)
+                elif isinstance(item.label, tuple) and item.label:
+                    stack.append(("join", "", len(item.label)))
+                    for child in reversed(item.label):
+                        stack.append(("eval", child))
+                else:
+                    results.append(item.target)
+            case Bold() | Italic() | StrikeThrough() | Paragraph():
+                if not item.children:
+                    results.append("")
+                else:
+                    stack.append(("join", "", len(item.children)))
+                    for child in reversed(item.children):
+                        stack.append(("eval", child))
+            case Headline():
+                parts: list[IRNode | SecondaryString] = [item.title]
+                if item.properties is not None:
+                    parts.append(item.properties)
+                parts.extend(item.children)
+                stack.append(("join", "\n", len(parts)))
+                for part in reversed(parts):
+                    stack.append(("eval", part))
+            case TableCell():
+                if not item.content:
+                    results.append("")
+                else:
+                    stack.append(("join", "", len(item.content)))
+                    for child in reversed(item.content):
+                        stack.append(("eval", child))
+            case SrcBlock():
+                results.append(item.body)
+            case RawBlock():
+                results.append(item.content)
+            case Keyword() | NodeProperty():
+                results.append(item.value)
+            case HorizontalRule():
+                results.append("")
+            case (
+                Document()
+                | Section()
+                | PropertyDrawer()
+                | QuoteBlock()
+                | PlainList()
+                | ListItem()
+                | Table()
+                | TableRow()
+                | FootnoteDefinition()
+            ):
+                children = list(iter_children(item))
+                if not children:
+                    results.append("")
+                else:
+                    stack.append(("join", "\n", len(children)))
+                    for block_child in reversed(children):
+                        stack.append(("eval", block_child))
+            case _:
+                assert_never(item)
+
+    return results[0]
 
 
 __all__ = [
@@ -1163,9 +1222,9 @@ from agent_doc_transforms.ir.nodes import (
 )
 from agent_doc_transforms.ir.traversal import (
     find_all,
+    map_nodes,
     plain_text,
     shift_headlines,
-    transform,
 )
 
 if TYPE_CHECKING:
@@ -1200,6 +1259,11 @@ EMOJI_MAP: tuple[tuple[str, str], ...] = (
     ("🛠", "[TOOL]"),
     ("⚙️", "[TOOL]"),
     ("⚙", "[TOOL]"),
+)
+
+_EMOJI_LOOKUP: dict[str, str] = dict(EMOJI_MAP)
+_EMOJI_RE = re.compile(
+    "|".join(re.escape(k) for k in sorted(_EMOJI_LOOKUP, key=len, reverse=True))
 )
 
 _UNICODE_EMOJI_RE = re.compile(
@@ -1501,10 +1565,7 @@ def replace_emojis_with_idiomatic(
     strip_boundary: bool = False,
 ) -> str:
     """Replace emojis with idiomatic ASCII/Org tokens and optionally strip residuals."""
-    out = text
-    for emoji, replacement in EMOJI_MAP:
-        if emoji in out:
-            out = out.replace(emoji, replacement)
+    out = _EMOJI_RE.sub(lambda m: _EMOJI_LOOKUP[m.group(0)], text)
     if strip_residual:
         out = _UNICODE_EMOJI_RE.sub("", out)
     if out != text:
@@ -1514,22 +1575,30 @@ def replace_emojis_with_idiomatic(
     return out
 
 
-def _coalesce_text_nodes(items: list[InlineObject]) -> list[InlineObject]:
-    """Merge adjacent ``Text`` spans, collapsing double spaces across merged seams."""
+def _coalesce_text_spans(
+    items: Iterable[InlineObject],
+    *,
+    collapse_re: re.Pattern[str] | None = None,
+) -> tuple[list[InlineObject], bool]:
+    """Merge adjacent ``Text`` spans, optionally collapsing whitespace across seams."""
     out: list[InlineObject] = []
+    changed = False
     for item in items:
         if isinstance(item, Text):
             if not item.value:
+                changed = True
                 continue
             if out and isinstance(out[-1], Text):
+                changed = True
                 merged = out[-1].value + item.value
-                merged = _MULTI_HSPACE_RE.sub(" ", merged)
+                if collapse_re is not None:
+                    merged = collapse_re.sub(" ", merged)
                 out[-1] = Text(merged)
             else:
                 out.append(item)
         else:
             out.append(item)
-    return out
+    return out, changed
 
 
 def _normalize_emoji_inline(
@@ -1617,7 +1686,7 @@ def _normalize_emoji_sequence(
     if not changed:
         return inlines, False
 
-    coalesced = _coalesce_text_nodes(rewritten)
+    coalesced, _ = _coalesce_text_spans(rewritten, collapse_re=_MULTI_HSPACE_RE)
 
     if trim_outer and coalesced:
         if first_modified and isinstance(coalesced[0], Text):
@@ -1804,21 +1873,6 @@ def truncate_preview(text: str, max_chars: int) -> str:
     return f"{sliced}..."
 
 
-def _coalesce_plain_text_runs(inlines: SecondaryString) -> tuple[InlineObject, ...]:
-    out: list[InlineObject] = []
-    for item in inlines:
-        if isinstance(item, Text):
-            if not item.value:
-                continue
-            if out and isinstance(out[-1], Text):
-                out[-1] = Text(out[-1].value + item.value)
-            else:
-                out.append(item)
-        else:
-            out.append(item)
-    return tuple(out)
-
-
 def _trim_leading_hspace(inlines: tuple[InlineObject, ...]) -> SecondaryString:
     items = list(inlines)
     while items and isinstance(items[0], Text):
@@ -1833,7 +1887,7 @@ def _trim_leading_hspace(inlines: tuple[InlineObject, ...]) -> SecondaryString:
 def _consume_grilling_separator(
     inlines: tuple[InlineObject, ...],
 ) -> SecondaryString:
-    items = list(_coalesce_plain_text_runs(inlines))
+    items, _ = _coalesce_text_spans(inlines)
     if not items:
         return ()
     if isinstance(items[0], Text):
@@ -1852,7 +1906,7 @@ def _split_grilling_prefix(
     inlines: SecondaryString,
 ) -> tuple[str, SecondaryString] | None:
     """Extract ``(q_id, body_inlines)`` from an inline sequence starting with Q<N>."""
-    coalesced = _coalesce_plain_text_runs(inlines)
+    coalesced = tuple(_coalesce_text_spans(inlines)[0])
     if not coalesced:
         return None
 
@@ -1891,7 +1945,7 @@ def _split_grilling_prefix(
             else _consume_grilling_separator(remaining)
         )
     elif isinstance(head, Bold):
-        bold_inlines = _coalesce_plain_text_runs(head.children)
+        bold_inlines = tuple(_coalesce_text_spans(head.children)[0])
         if not bold_inlines or not isinstance(bold_inlines[0], Text):
             return None
         lead_in_bold = bold_inlines[0].value.lstrip(" \t")
@@ -1950,10 +2004,10 @@ def _split_grilling_list_item(
             return None
         q_id, tag_rest = parsed_tag
         if item.children and isinstance(item.children[0], Paragraph):
-            para_inlines = _coalesce_plain_text_runs(item.children[0].children)
+            para_inlines = tuple(_coalesce_text_spans(item.children[0].children)[0])
             if tag_rest and para_inlines:
-                q_body = _coalesce_plain_text_runs(
-                    (*tag_rest, Text(": "), *para_inlines)
+                q_body = tuple(
+                    _coalesce_text_spans((*tag_rest, Text(": "), *para_inlines))[0]
                 )
             elif tag_rest:
                 q_body = tag_rest
@@ -1987,7 +2041,7 @@ def _split_grilling_list_item(
 
 def _split_grilling_recommendation(para: Paragraph) -> SecondaryString | None:
     """Extract recommendation body inlines if ``para`` starts with ``➡️`` or ``->``."""
-    inlines = _coalesce_plain_text_runs(para.children)
+    inlines = tuple(_coalesce_text_spans(para.children)[0])
     if not inlines or not isinstance(inlines[0], Text):
         return None
     rec_match = _GRILLING_REC_RE.match(inlines[0].value.lstrip(" \t"))
@@ -2290,7 +2344,7 @@ def transform_grilling_questions(
 def _strip_outer_inline_hspace(
     inlines: tuple[InlineObject, ...],
 ) -> SecondaryString:
-    items = list(_coalesce_plain_text_runs(inlines))
+    items, _ = _coalesce_text_spans(inlines)
     while items and isinstance(items[0], Text):
         trimmed = items[0].value.lstrip(" \t")
         if trimmed:
@@ -2332,7 +2386,7 @@ def _rewrite_description_list_item(item: ListItem) -> ListItem:
         return item
 
     para = item.children[0]
-    inlines = _coalesce_plain_text_runs(para.children)
+    inlines = tuple(_coalesce_text_spans(para.children)[0])
     if not inlines:
         return item
 
@@ -2369,7 +2423,7 @@ def _rewrite_description_list_item(item: ListItem) -> ListItem:
                     rest_raw = (
                         (Text(rest_first),) if rest_first else ()
                     ) + after_qmark[2:]
-                    rest_inlines = _coalesce_plain_text_runs(rest_raw)
+                    rest_inlines = tuple(_coalesce_text_spans(rest_raw)[0])
                     new_children = (
                         (Paragraph(children=rest_inlines),) if rest_inlines else ()
                     ) + item.children[1:]
@@ -2383,7 +2437,7 @@ def _rewrite_description_list_item(item: ListItem) -> ListItem:
                     rest_raw = (
                         (Text(rest_first),) if rest_first else ()
                     ) + after_qmark[1:]
-                    rest_inlines = _coalesce_plain_text_runs(rest_raw)
+                    rest_inlines = tuple(_coalesce_text_spans(rest_raw)[0])
                     new_children = (
                         (Paragraph(children=rest_inlines),) if rest_inlines else ()
                     ) + item.children[1:]
@@ -2396,7 +2450,7 @@ def _rewrite_description_list_item(item: ListItem) -> ListItem:
         return item
 
     bold = inlines[0]
-    bold_children = _coalesce_plain_text_runs(bold.children)
+    bold_children = tuple(_coalesce_text_spans(bold.children)[0])
     if not bold_children:
         return item
 
@@ -2408,7 +2462,7 @@ def _rewrite_description_list_item(item: ListItem) -> ListItem:
             if tag_inlines:
                 rest_first = out_match.group(1)
                 rest_raw = ((Text(rest_first),) if rest_first else ()) + inlines[2:]
-                rest_inlines = _coalesce_plain_text_runs(rest_raw)
+                rest_inlines = tuple(_coalesce_text_spans(rest_raw)[0])
                 new_children = (
                     (Paragraph(children=rest_inlines),) if rest_inlines else ()
                 ) + item.children[1:]
@@ -2433,15 +2487,7 @@ def _rewrite_description_list_item(item: ListItem) -> ListItem:
 
 def normalize_description_lists(doc: Document) -> Document:
     """Convert ``**Term**: rest`` / ``**Term:** rest`` list items into tagged items."""
-    result = transform(
-        doc,
-        lambda node: (
-            _rewrite_description_list_item(node) if isinstance(node, ListItem) else node
-        ),
-        order="bottom_up",
-    )
-    assert isinstance(result, Document)
-    return result
+    return map_nodes(doc, ListItem, _rewrite_description_list_item)
 
 
 # ---------------------------------------------------------------------------
@@ -2543,20 +2589,11 @@ def _canonicalize_inline_sequence(
         expanded.extend(pieces)
 
     # Coalesce adjacent Text nodes and collapse merged multi-spaces.
-    coalesced: list[InlineObject] = []
-    for item in expanded:
-        if isinstance(item, Text):
-            if not item.value:
-                changed = True
-                continue
-            if coalesced and isinstance(coalesced[-1], Text):
-                changed = True
-                merged = _ALL_WHITESPACE_RE.sub(" ", coalesced[-1].value + item.value)
-                coalesced[-1] = Text(merged)
-            else:
-                coalesced.append(item)
-        else:
-            coalesced.append(item)
+    coalesced, coalesce_changed = _coalesce_text_spans(
+        expanded, collapse_re=_ALL_WHITESPACE_RE
+    )
+    if coalesce_changed:
+        changed = True
 
     # Trim spaces immediately adjacent to LineBreak.
     lb_trimmed: list[InlineObject] = []
@@ -6636,6 +6673,7 @@ class TranscriptParseResult:
     blank_lines: int = 0
     malformed_lines: int = 0
     non_dict_lines: int = 0
+    pruned_entries: tuple[TranscriptEntry, ...] = ()
 
 
 __all__ = [
@@ -6660,6 +6698,7 @@ __all__ = [
 
 import json
 import posixpath
+import re
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -6679,6 +6718,8 @@ from agent_doc_transforms.ir import NodeProperty, PropertyDrawer
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
+
+_STEP_INDEX_RE = re.compile(r'"step_index"\s*:\s*(\d+)')
 
 
 def _opt_int(value: object) -> int | None:
@@ -6790,8 +6831,9 @@ def parse_transcript_lines(
     line_iter = lines.splitlines() if isinstance(lines, str) else lines
 
     entries: list[TranscriptEntry] = []
+    pruned_entries: list[TranscriptEntry] = []
     assistant_messages: list[TranscriptAssistantMessage] = []
-    all_tool_paths: list[ToolCallPath] = []
+    max_seen_step: int | None = None
     total_lines = 0
     parsed_entries = 0
     blank_lines = 0
@@ -6831,6 +6873,22 @@ def parse_transcript_lines(
         )
         visible = is_visible_assistant_entry(raw_obj)
 
+        if step_index is not None:
+            if max_seen_step is not None and step_index <= max_seen_step:
+                kept_entries: list[TranscriptEntry] = []
+                for prior in entries:
+                    if prior.step_index is not None and prior.step_index >= step_index:
+                        pruned_entries.append(prior)
+                    else:
+                        kept_entries.append(prior)
+                entries = kept_entries
+                assistant_messages = [
+                    msg
+                    for msg in assistant_messages
+                    if msg.step_index is None or msg.step_index < step_index
+                ]
+            max_seen_step = step_index
+
         entries.append(
             TranscriptEntry(
                 line_number=line_number,
@@ -6848,8 +6906,6 @@ def parse_transcript_lines(
                 is_visible_assistant=visible,
             )
         )
-        if tool_paths:
-            all_tool_paths.extend(tool_paths)
         if visible:
             assistant_messages.append(
                 TranscriptAssistantMessage(
@@ -6865,17 +6921,23 @@ def parse_transcript_lines(
                 )
             )
 
+    all_tool_paths = (
+        tuple(tp for entry in entries for tp in entry.tool_call_paths)
+        if opts.extract_tool_paths
+        else ()
+    )
     last_message = assistant_messages[-1] if assistant_messages else None
     return TranscriptParseResult(
         entries=tuple(entries),
         assistant_messages=tuple(assistant_messages),
         last_assistant_message=last_message,
-        tool_call_paths=tuple(all_tool_paths),
+        tool_call_paths=all_tool_paths,
         total_lines=total_lines,
         parsed_entries=parsed_entries,
         blank_lines=blank_lines,
         malformed_lines=malformed_lines,
         non_dict_lines=non_dict_lines,
+        pruned_entries=tuple(pruned_entries),
     )
 
 
@@ -6897,11 +6959,60 @@ def extract_last_assistant_message_from_lines(
     conversation_id: str | None = None,
 ) -> TranscriptAssistantMessage | None:
     """Return the latest visible MODEL PLANNER_RESPONSE message from JSONL lines."""
-    options = AgyTranscriptParseOptions(
-        conversation_id=conversation_id,
-        extract_tool_paths=False,
-    )
-    return parse_transcript_lines(lines, options).last_assistant_message
+    line_iter = lines.splitlines() if isinstance(lines, str) else lines
+    assistant_messages: list[TranscriptAssistantMessage] = []
+    max_seen_step: int | None = None
+
+    for raw_line in line_iter:
+        stripped = raw_line.strip()
+        if not stripped:
+            continue
+        if PLANNER_RESPONSE_TYPE not in stripped:
+            match = _STEP_INDEX_RE.search(stripped)
+            if match is not None:
+                regressed_step = int(match.group(1))
+                if max_seen_step is not None and regressed_step <= max_seen_step:
+                    assistant_messages = [
+                        msg
+                        for msg in assistant_messages
+                        if msg.step_index is None or msg.step_index < regressed_step
+                    ]
+                max_seen_step = regressed_step
+            continue
+
+        try:
+            raw_obj = json.loads(stripped)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(raw_obj, dict):
+            continue
+
+        step_index = _opt_int(raw_obj.get("step_index"))
+        if step_index is not None:
+            if max_seen_step is not None and step_index <= max_seen_step:
+                assistant_messages = [
+                    msg
+                    for msg in assistant_messages
+                    if msg.step_index is None or msg.step_index < step_index
+                ]
+            max_seen_step = step_index
+
+        if is_visible_assistant_entry(raw_obj):
+            assistant_messages.append(
+                TranscriptAssistantMessage(
+                    content=str(raw_obj["content"]),
+                    conversation_id=conversation_id,
+                    step_index=step_index,
+                    model=_opt_str(raw_obj.get("model")),
+                    created_at=_opt_str(raw_obj.get("created_at")),
+                    status=_opt_str(raw_obj.get("status")),
+                    input_tokens=_opt_int(raw_obj.get("input_tokens")),
+                    cache_read_tokens=_opt_int(raw_obj.get("cache_read_tokens")),
+                    output_tokens=_opt_int(raw_obj.get("output_tokens")),
+                )
+            )
+
+    return assistant_messages[-1] if assistant_messages else None
 
 
 def extract_conversation_id_from_path(
@@ -8257,17 +8368,20 @@ __all__ = ["HarnessAdapter"]
 #+BEGIN_SRC python :tangle dist/src/agent_doc_transforms/harnesses/agy.py
 """Antigravity CLI (agy) harness adapter with strict cross-session isolation."""
 
+import json
 import os
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from agent_doc_transforms.formats.agy_transcript import (
+    ToolCallPath,
     TranscriptAssistantMessage,
     extract_conversation_id_from_path,
     extract_last_assistant_message_from_lines,
+    extract_tool_call_paths,
     is_pure_subpath,
     is_user_conversation_transcript,
-    score_transcript_workspace_ownership,
+    score_workspace_ownership,
 )
 from agent_doc_transforms.storage.cache import (
     detect_session_key,
@@ -8333,23 +8447,49 @@ def _has_project_marker(cwd: Path) -> bool:
     return any((cwd / marker).exists() for marker in _PROJECT_MARKERS)
 
 
+def _extract_candidate_tool_paths(candidate: Path) -> tuple[ToolCallPath, ...]:
+    paths: list[ToolCallPath] = []
+    with candidate.open("r", encoding="utf-8", errors="replace") as handle:
+        for line_number, raw_line in enumerate(handle, start=1):
+            if '"tool_calls"' not in raw_line:
+                continue
+            stripped = raw_line.strip()
+            if not stripped:
+                continue
+            try:
+                raw_obj = json.loads(stripped)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(raw_obj, dict):
+                continue
+            extracted = extract_tool_call_paths(raw_obj, line_number=line_number)
+            if extracted:
+                paths.extend(extracted)
+    return tuple(paths)
+
+
 def _first_matching_transcript(
     candidates: list[Path],
     target_str: str,
     is_in_workspace: Callable[[PurePosixPath, PurePosixPath], bool],
+    cached_paths: dict[Path, tuple[ToolCallPath, ...]],
 ) -> tuple[Path, str | None] | None:
     for candidate in candidates:
-        try:
-            with candidate.open("r", encoding="utf-8", errors="replace") as handle:
-                score = score_transcript_workspace_ownership(
-                    handle,
-                    target_str,
-                    is_in_workspace=is_in_workspace,
-                )
-        except OSError:
-            continue
+        paths = cached_paths.get(candidate)
+        if paths is None:
+            try:
+                paths = _extract_candidate_tool_paths(candidate)
+            except OSError:
+                continue
+            cached_paths[candidate] = paths
+        score = score_workspace_ownership(
+            paths,
+            target_str,
+            is_in_workspace=is_in_workspace,
+        )
         if score.owns_workspace:
-            return candidate, extract_conversation_id_from_path(candidate.as_posix())
+            winning = prefer_full_transcript(candidate)
+            return winning, extract_conversation_id_from_path(winning.as_posix())
     return None
 
 
@@ -8382,10 +8522,10 @@ def _discover_from_brain_dir(
         logs_dir = entry / ".system_generated" / "logs"
         full_log = logs_dir / "transcript_full.jsonl"
         compact_log = logs_dir / "transcript.jsonl"
-        if full_log.is_file():
-            candidates.append(full_log)
-        elif compact_log.is_file():
+        if compact_log.is_file():
             candidates.append(compact_log)
+        elif full_log.is_file():
+            candidates.append(full_log)
 
     if not candidates:
         return None
@@ -8408,10 +8548,12 @@ def _discover_from_brain_dir(
 
     resolved_cwd = cwd.resolve()
     target_str = str(resolved_cwd)
+    cached_paths: dict[Path, tuple[ToolCallPath, ...]] = {}
     pass1_match = _first_matching_transcript(
         user_candidates,
         target_str,
         _is_in_git_workspace,
+        cached_paths,
     )
     if pass1_match is not None:
         return pass1_match
@@ -8421,6 +8563,7 @@ def _discover_from_brain_dir(
             user_candidates,
             target_str,
             is_pure_subpath,
+            cached_paths,
         )
 
     return None
@@ -9163,20 +9306,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any
-
-from agent_doc_transforms.formats.agy_transcript import (
-    extract_conversation_id_from_path,
-)
-from agent_doc_transforms.harnesses import AgyHarnessAdapter
-from agent_doc_transforms.pipelines import (
-    PipelineContext,
-    TableFormatKind,
-    markdown_to_org_pipeline,
-    prepare_staging_for_profile,
-)
-from agent_doc_transforms.storage.cache import update_cache_from_payload
-from agent_doc_transforms.storage.db import rebuild_index_from_disk
+from typing import Any, Literal
 
 try:
     import argcomplete  # type: ignore[import-not-found]
@@ -9204,13 +9334,19 @@ def _normalize_max_width(value: int) -> int | None:
     return value
 
 
-def _parse_table_format(raw: str) -> TableFormatKind:
+def _parse_table_format(raw: str) -> Literal["org", "table.el"]:
     if raw == "table.el":
         return "table.el"
     return "org"
 
 
 def _cmd_prepare_staging(args: argparse.Namespace) -> int:
+    from agent_doc_transforms.formats.agy_transcript import (
+        extract_conversation_id_from_path,
+    )
+    from agent_doc_transforms.harnesses import AgyHarnessAdapter
+    from agent_doc_transforms.pipelines import prepare_staging_for_profile
+
     target_file = Path(args.target).resolve()
     cwd = Path(args.cwd).resolve() if args.cwd else Path.cwd().resolve()
     cache_dir = Path(args.cache_dir).expanduser() if args.cache_dir else None
@@ -9274,6 +9410,11 @@ def _cmd_prepare_staging(args: argparse.Namespace) -> int:
 
 
 def _cmd_convert_md(args: argparse.Namespace) -> int:
+    from agent_doc_transforms.pipelines import (
+        PipelineContext,
+        markdown_to_org_pipeline,
+    )
+
     if args.file:
         source = Path(args.file).read_text(encoding="utf-8")
     else:
@@ -9290,6 +9431,8 @@ def _cmd_convert_md(args: argparse.Namespace) -> int:
 
 
 def _cmd_cache_hook(args: argparse.Namespace) -> int:
+    from agent_doc_transforms.storage.cache import update_cache_from_payload
+
     cache_dir = Path(args.cache_dir).expanduser() if args.cache_dir else None
     payload = _read_stdin_json()
     if payload is not None:
@@ -9305,6 +9448,8 @@ def _cmd_cache_hook(args: argparse.Namespace) -> int:
 
 
 def _cmd_cache_statusline(args: argparse.Namespace) -> int:
+    from agent_doc_transforms.storage.cache import update_cache_from_payload
+
     cache_dir = Path(args.cache_dir).expanduser() if args.cache_dir else None
     payload = _read_stdin_json()
     if payload is not None:
@@ -9319,6 +9464,8 @@ def _cmd_cache_statusline(args: argparse.Namespace) -> int:
 
 
 def _cmd_rebuild_index(args: argparse.Namespace) -> int:
+    from agent_doc_transforms.storage.db import rebuild_index_from_disk
+
     cache_dir = Path(args.cache_dir).expanduser() if args.cache_dir else None
     count = rebuild_index_from_disk(
         cache_dir=cache_dir,

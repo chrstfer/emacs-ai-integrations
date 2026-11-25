@@ -37,9 +37,9 @@ from agent_doc_transforms.ir.nodes import (
 )
 from agent_doc_transforms.ir.traversal import (
     find_all,
+    map_nodes,
     plain_text,
     shift_headlines,
-    transform,
 )
 
 if TYPE_CHECKING:
@@ -74,6 +74,11 @@ EMOJI_MAP: tuple[tuple[str, str], ...] = (
     ("🛠", "[TOOL]"),
     ("⚙️", "[TOOL]"),
     ("⚙", "[TOOL]"),
+)
+
+_EMOJI_LOOKUP: dict[str, str] = dict(EMOJI_MAP)
+_EMOJI_RE = re.compile(
+    "|".join(re.escape(k) for k in sorted(_EMOJI_LOOKUP, key=len, reverse=True))
 )
 
 _UNICODE_EMOJI_RE = re.compile(
@@ -375,10 +380,7 @@ def replace_emojis_with_idiomatic(
     strip_boundary: bool = False,
 ) -> str:
     """Replace emojis with idiomatic ASCII/Org tokens and optionally strip residuals."""
-    out = text
-    for emoji, replacement in EMOJI_MAP:
-        if emoji in out:
-            out = out.replace(emoji, replacement)
+    out = _EMOJI_RE.sub(lambda m: _EMOJI_LOOKUP[m.group(0)], text)
     if strip_residual:
         out = _UNICODE_EMOJI_RE.sub("", out)
     if out != text:
@@ -388,22 +390,30 @@ def replace_emojis_with_idiomatic(
     return out
 
 
-def _coalesce_text_nodes(items: list[InlineObject]) -> list[InlineObject]:
-    """Merge adjacent ``Text`` spans, collapsing double spaces across merged seams."""
+def _coalesce_text_spans(
+    items: Iterable[InlineObject],
+    *,
+    collapse_re: re.Pattern[str] | None = None,
+) -> tuple[list[InlineObject], bool]:
+    """Merge adjacent ``Text`` spans, optionally collapsing whitespace across seams."""
     out: list[InlineObject] = []
+    changed = False
     for item in items:
         if isinstance(item, Text):
             if not item.value:
+                changed = True
                 continue
             if out and isinstance(out[-1], Text):
+                changed = True
                 merged = out[-1].value + item.value
-                merged = _MULTI_HSPACE_RE.sub(" ", merged)
+                if collapse_re is not None:
+                    merged = collapse_re.sub(" ", merged)
                 out[-1] = Text(merged)
             else:
                 out.append(item)
         else:
             out.append(item)
-    return out
+    return out, changed
 
 
 def _normalize_emoji_inline(
@@ -491,7 +501,7 @@ def _normalize_emoji_sequence(
     if not changed:
         return inlines, False
 
-    coalesced = _coalesce_text_nodes(rewritten)
+    coalesced, _ = _coalesce_text_spans(rewritten, collapse_re=_MULTI_HSPACE_RE)
 
     if trim_outer and coalesced:
         if first_modified and isinstance(coalesced[0], Text):
@@ -678,21 +688,6 @@ def truncate_preview(text: str, max_chars: int) -> str:
     return f"{sliced}..."
 
 
-def _coalesce_plain_text_runs(inlines: SecondaryString) -> tuple[InlineObject, ...]:
-    out: list[InlineObject] = []
-    for item in inlines:
-        if isinstance(item, Text):
-            if not item.value:
-                continue
-            if out and isinstance(out[-1], Text):
-                out[-1] = Text(out[-1].value + item.value)
-            else:
-                out.append(item)
-        else:
-            out.append(item)
-    return tuple(out)
-
-
 def _trim_leading_hspace(inlines: tuple[InlineObject, ...]) -> SecondaryString:
     items = list(inlines)
     while items and isinstance(items[0], Text):
@@ -707,7 +702,7 @@ def _trim_leading_hspace(inlines: tuple[InlineObject, ...]) -> SecondaryString:
 def _consume_grilling_separator(
     inlines: tuple[InlineObject, ...],
 ) -> SecondaryString:
-    items = list(_coalesce_plain_text_runs(inlines))
+    items, _ = _coalesce_text_spans(inlines)
     if not items:
         return ()
     if isinstance(items[0], Text):
@@ -726,7 +721,7 @@ def _split_grilling_prefix(
     inlines: SecondaryString,
 ) -> tuple[str, SecondaryString] | None:
     """Extract ``(q_id, body_inlines)`` from an inline sequence starting with Q<N>."""
-    coalesced = _coalesce_plain_text_runs(inlines)
+    coalesced = tuple(_coalesce_text_spans(inlines)[0])
     if not coalesced:
         return None
 
@@ -765,7 +760,7 @@ def _split_grilling_prefix(
             else _consume_grilling_separator(remaining)
         )
     elif isinstance(head, Bold):
-        bold_inlines = _coalesce_plain_text_runs(head.children)
+        bold_inlines = tuple(_coalesce_text_spans(head.children)[0])
         if not bold_inlines or not isinstance(bold_inlines[0], Text):
             return None
         lead_in_bold = bold_inlines[0].value.lstrip(" \t")
@@ -824,10 +819,10 @@ def _split_grilling_list_item(
             return None
         q_id, tag_rest = parsed_tag
         if item.children and isinstance(item.children[0], Paragraph):
-            para_inlines = _coalesce_plain_text_runs(item.children[0].children)
+            para_inlines = tuple(_coalesce_text_spans(item.children[0].children)[0])
             if tag_rest and para_inlines:
-                q_body = _coalesce_plain_text_runs(
-                    (*tag_rest, Text(": "), *para_inlines)
+                q_body = tuple(
+                    _coalesce_text_spans((*tag_rest, Text(": "), *para_inlines))[0]
                 )
             elif tag_rest:
                 q_body = tag_rest
@@ -861,7 +856,7 @@ def _split_grilling_list_item(
 
 def _split_grilling_recommendation(para: Paragraph) -> SecondaryString | None:
     """Extract recommendation body inlines if ``para`` starts with ``➡️`` or ``->``."""
-    inlines = _coalesce_plain_text_runs(para.children)
+    inlines = tuple(_coalesce_text_spans(para.children)[0])
     if not inlines or not isinstance(inlines[0], Text):
         return None
     rec_match = _GRILLING_REC_RE.match(inlines[0].value.lstrip(" \t"))
@@ -1164,7 +1159,7 @@ def transform_grilling_questions(
 def _strip_outer_inline_hspace(
     inlines: tuple[InlineObject, ...],
 ) -> SecondaryString:
-    items = list(_coalesce_plain_text_runs(inlines))
+    items, _ = _coalesce_text_spans(inlines)
     while items and isinstance(items[0], Text):
         trimmed = items[0].value.lstrip(" \t")
         if trimmed:
@@ -1206,7 +1201,7 @@ def _rewrite_description_list_item(item: ListItem) -> ListItem:
         return item
 
     para = item.children[0]
-    inlines = _coalesce_plain_text_runs(para.children)
+    inlines = tuple(_coalesce_text_spans(para.children)[0])
     if not inlines:
         return item
 
@@ -1243,7 +1238,7 @@ def _rewrite_description_list_item(item: ListItem) -> ListItem:
                     rest_raw = (
                         (Text(rest_first),) if rest_first else ()
                     ) + after_qmark[2:]
-                    rest_inlines = _coalesce_plain_text_runs(rest_raw)
+                    rest_inlines = tuple(_coalesce_text_spans(rest_raw)[0])
                     new_children = (
                         (Paragraph(children=rest_inlines),) if rest_inlines else ()
                     ) + item.children[1:]
@@ -1257,7 +1252,7 @@ def _rewrite_description_list_item(item: ListItem) -> ListItem:
                     rest_raw = (
                         (Text(rest_first),) if rest_first else ()
                     ) + after_qmark[1:]
-                    rest_inlines = _coalesce_plain_text_runs(rest_raw)
+                    rest_inlines = tuple(_coalesce_text_spans(rest_raw)[0])
                     new_children = (
                         (Paragraph(children=rest_inlines),) if rest_inlines else ()
                     ) + item.children[1:]
@@ -1270,7 +1265,7 @@ def _rewrite_description_list_item(item: ListItem) -> ListItem:
         return item
 
     bold = inlines[0]
-    bold_children = _coalesce_plain_text_runs(bold.children)
+    bold_children = tuple(_coalesce_text_spans(bold.children)[0])
     if not bold_children:
         return item
 
@@ -1282,7 +1277,7 @@ def _rewrite_description_list_item(item: ListItem) -> ListItem:
             if tag_inlines:
                 rest_first = out_match.group(1)
                 rest_raw = ((Text(rest_first),) if rest_first else ()) + inlines[2:]
-                rest_inlines = _coalesce_plain_text_runs(rest_raw)
+                rest_inlines = tuple(_coalesce_text_spans(rest_raw)[0])
                 new_children = (
                     (Paragraph(children=rest_inlines),) if rest_inlines else ()
                 ) + item.children[1:]
@@ -1307,15 +1302,7 @@ def _rewrite_description_list_item(item: ListItem) -> ListItem:
 
 def normalize_description_lists(doc: Document) -> Document:
     """Convert ``**Term**: rest`` / ``**Term:** rest`` list items into tagged items."""
-    result = transform(
-        doc,
-        lambda node: (
-            _rewrite_description_list_item(node) if isinstance(node, ListItem) else node
-        ),
-        order="bottom_up",
-    )
-    assert isinstance(result, Document)
-    return result
+    return map_nodes(doc, ListItem, _rewrite_description_list_item)
 
 
 # ---------------------------------------------------------------------------
@@ -1417,20 +1404,11 @@ def _canonicalize_inline_sequence(
         expanded.extend(pieces)
 
     # Coalesce adjacent Text nodes and collapse merged multi-spaces.
-    coalesced: list[InlineObject] = []
-    for item in expanded:
-        if isinstance(item, Text):
-            if not item.value:
-                changed = True
-                continue
-            if coalesced and isinstance(coalesced[-1], Text):
-                changed = True
-                merged = _ALL_WHITESPACE_RE.sub(" ", coalesced[-1].value + item.value)
-                coalesced[-1] = Text(merged)
-            else:
-                coalesced.append(item)
-        else:
-            coalesced.append(item)
+    coalesced, coalesce_changed = _coalesce_text_spans(
+        expanded, collapse_re=_ALL_WHITESPACE_RE
+    )
+    if coalesce_changed:
+        changed = True
 
     # Trim spaces immediately adjacent to LineBreak.
     lb_trimmed: list[InlineObject] = []

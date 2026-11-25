@@ -376,5 +376,37 @@
                                content))))
         (delete-directory tmp-dir t)))))
 
+(ert-deftest test-ai-edit-readonly-guards-commit-and-abort ()
+  "Commit and abort raise `user-error' when the turn buffer is read-only."
+  (let* ((tmp-dir (make-temp-file "ai-edit-ro-" t))
+         (target (expand-file-name "target.txt" tmp-dir))
+         (turn-file (expand-file-name "turn-ro.org" tmp-dir)))
+    (unwind-protect
+        (progn
+          (write-region "untouched" nil target nil 'silent)
+          (write-region (test-ai-edit--make-turn-org target tmp-dir "Archived\n")
+                        nil turn-file nil 'silent)
+          (let ((buf (find-file-noselect turn-file)))
+            (unwind-protect
+                (with-current-buffer buf
+                  (org-mode)
+                  (ai-integration-core-setup-turn-buffer
+                   (make-ai-integration-core-turn-context
+                    :harness "agy"
+                    :turn-file turn-file
+                    :target-file target))
+                  (ai-integration-edit-mode 1)
+                  (read-only-mode 1)
+                  (should-error (ai-integration-edit-commit) :type 'user-error)
+                  (should-error (ai-integration-edit-abort) :type 'user-error)
+                  (should (string= (with-temp-buffer
+                                     (insert-file-contents target)
+                                     (buffer-string))
+                                   "untouched")))
+              (when (buffer-live-p buf)
+                (with-current-buffer buf (set-buffer-modified-p nil))
+                (kill-buffer buf)))))
+      (delete-directory tmp-dir t))))
+
 (provide 'test_ai_integration_edit)
 ;;; test_ai_integration_edit.el ends here
