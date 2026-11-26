@@ -7,7 +7,7 @@
 :TYPE: task
 :STATUS: done
 :BLOCKED_BY: #11, emacs-package-submodules#08
-:ADR: [[file:../../../../docs/adr/0007-turn-storage-sqlite-index-and-builtin-ui.org][ADR-0007]]
+:ADR: [[file:../../../../docs/adr/storage/0007-turn-storage-sqlite-index-and-builtin-ui.org][ADR-0007]]
 :WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration.el, dist/lisp/ai-integration/ai-integration-core.el, dist/lisp/ai-integration/ai-integration-edit.el, tests/
 :END:
 

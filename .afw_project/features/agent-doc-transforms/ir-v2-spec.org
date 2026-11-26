@@ -5,7 +5,7 @@
 :ID: adt-ir-v2-spec
 :FEATURE_SLUG: agent-doc-transforms
 :STATUS: draft
-:ADR: [[file:../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
+:ADR: [[file:../../../docs/adr/architecture/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
 :ARCHITECTURE_DIAGRAM: [[file:../../../docs/diagrams/ir-traversal-v2-architecture.svg][IR v2 Architecture Diagram]]
 :PLAN: [[file:ir-v2-plan.org][IR v2 Implementation Plan]]
 :SKILL_NOTES: [[file:../../../docs/notes-immutable-ast-ir-skill.org][Immutable AST IR Skill Notes]]

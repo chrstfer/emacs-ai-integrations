@@ -7,7 +7,7 @@
 :TYPE: task
 :STATUS: done
 :BLOCKED_BY: #03, #04, #05, #06, #07, #10
-:ADR: [[file:../../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
+:ADR: [[file:../../../../docs/adr/architecture/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
 :WRITABLE_PATHS: dist/src/agent_doc_transforms/pipelines.py, dist/src/agent_doc_transforms/cli.py, dist/src/agent_doc_transforms/__main__.py, dist/src/agent_doc_transforms/_agents/, tests/doc_transforms/test_pipelines_cli.py
 :END:
 

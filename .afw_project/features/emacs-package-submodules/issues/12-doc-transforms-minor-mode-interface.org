@@ -7,7 +7,7 @@
 :TYPE: task
 :STATUS: on-hold
 :BLOCKED_BY: #06, agent-doc-transforms#12
-:ADR: [[file:../../../../docs/adr/0009-deep-module-vocabulary-and-seam-discipline.org][ADR-0009]]
+:ADR: [[file:../../../../docs/adr/architecture/0009-deep-module-vocabulary-and-seam-discipline.org][ADR-0009]]
 :WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-transforms.el, tests/test_ai_integration_transforms.el
 :END:
 

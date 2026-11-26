@@ -7,7 +7,7 @@
 :TYPE: task
 :STATUS: open
 :BLOCKED_BY: #11, emacs-package-submodules#02, emacs-package-submodules#09
-:ADR: [[file:../../../../docs/adr/0005-ai-integration-subpackage-abstraction-and-session-edits.org][ADR-0005]], [[file:../../../../docs/adr/0007-turn-storage-sqlite-index-and-builtin-ui.org][ADR-0007]]
+:ADR: [[file:../../../../docs/adr/emacs/0005-ai-integration-subpackage-abstraction-and-session-edits.org][ADR-0005]], [[file:../../../../docs/adr/storage/0007-turn-storage-sqlite-index-and-builtin-ui.org][ADR-0007]]
 :WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-edit.el, dist/lisp/ai-integration/ai-integration-cache.el, tests/test_ai_integration.el
 :END:
 

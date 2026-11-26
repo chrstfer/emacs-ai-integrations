@@ -48,8 +48,12 @@
 - *Imperative Shell* :: Stateful I/O **Modules** (=storage/=, =harnesses/=, =ai/=, =pipelines.py=, =cli.py=) isolating disk, SQLite, and process calls from pure =ir/= and =formats/*=.
 - *Literate Org Notebook* :: Authoritative =.org= file (=ai-integration.org=, =agy-integration-setup.org=, or =agent-doc-transforms.org=) tangling to =dist/= with =:comments link= and syncing back via =org-babel-detangle=.
 - *=ai-integration=* :: Modular GNU Emacs 31 Lisp package suite under =dist/lisp/ai-integration/= and facade =dist/lisp/ai-integration.el=.
-- *=agent-doc-transforms=* :: Parallel vertical-slice Canonical-IR Python 3.14 package (=dist/src/agent_doc_transforms/=) replacing =agent-org-documents= at parity cutover.
-- *=agent-org-documents=* :: Live zero-dependency Python 3.14 package (=dist/src/agent_org_documents/=) handling staging, transcript resolution, and Markdown-to-Org transforms until cutover.
+- *=agent-doc-transforms=* :: Live zero-dependency Canonical-IR Python 3.14 package (=dist/src/agent_doc_transforms/=) handling document transforms, staging, transcript resolution, and SQLite turn storage.
+- *Document Profile* :: Classification (=chat-turn=, =artifact-org=, =artifact-md=, =passthrough=) governing staging layout and verbatim versus extracted commit behavior.
+- *Archived Turn* :: Historical **Turn** whose SQLite status is =committed= or =aborted=, or whose live target and =server-buffer-clients= are absent, opened in =read-only-mode=.
+- *Active Branch* :: Canonical timeline of an append-only JSONL transcript after pruning superseded entries on =/rewind= =step_index= regressions.
+- *Substructural Node* :: Container-owned IR node types (=NodeProperty=, =ListItem=, =TableRow=, =TableCell=) separated statically from =BlockElement=.
+- *Brain Explorer* :: Read-only inspector over Antigravity brain logs, subagent trees, artifacts, and =turns.sqlite3= sent user responses.
 - *=frame-param-handlers=* :: Standalone Elisp **Module** (=dist/lisp/frame-param-handlers.el=) dispatching frame parameters to handler functions.
 - *=my-utilities=* :: Standalone Elisp utility **Module** (=dist/lisp/my-utilities.el=) providing window-relative =fill-column= sizing.
-- *Inference Provider Contract* (=on-hold=, [[file:docs/adr/0006-cross-language-inference-provider-contract.org][ADR-0006]]) :: Cross-language sync/async inference **Interface** shared by Python protocols and =ai-integration-inference-provider.el=.
+- *Inference Provider Contract* (=on-hold=, [[file:docs/adr/transforms/0006-cross-language-inference-provider-contract.org][ADR-0006]]) :: Cross-language sync/async inference **Interface** shared by Python protocols and =ai-integration-inference-provider.el=.

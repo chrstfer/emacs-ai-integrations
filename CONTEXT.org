@@ -13,7 +13,7 @@ This workspace develops the =ai-integration= Emacs package suite (=dist/lisp/ai-
 Canonical architecture vocabulary, entities, lifecycles, and persistence authority rules live in [[file:PROJECT_ONTOLOGY.org][PROJECT_ONTOLOGY.org]].
 Canonical seams, dependency categories, and test surfaces live in [[file:docs/SEAMS.org][docs/SEAMS.org]].
 Both the Emacs suite and the Python packages are maintained in three literate Org-mode notebooks (=ai-integration.org= for Emacs Lisp, =agy-integration-setup.org= for setup, hooks, shell scripts, and appendices, and =agent-doc-transforms.org= for Python) that tangle into =dist/= and support =org-babel-detangle=.
-The workspace runs a Git repository on branch =main= (with worktree =emacs-ai-integrations-kit= untouched at =3bc2379=).
+The workspace runs a Git repository on branch =main= (with =docs/examples/bot-context.el= preserved after removing the obsolete =emacs-ai-integrations-kit= worktree).
 Host PATH =afw= is broken, so read-only graph checks run via =/home/chrstfer/devel/agent-tools/afw-toolkit/afw-plugin/.venv/bin/afw= while ticket edits use native Org files.
 
 * Project Tracking Conventions
@@ -56,7 +56,7 @@ Host PATH =afw= is broken, so read-only graph checks run via =/home/chrstfer/dev
 - Verified in Emacs 31.1: =table.el= (=table--probe-cell=) rejects =+===+= header borders and rejects ragged raw-character rows. Every row must use =+---+= borders and identical raw character column widths.
 - Verified in Emacs 31.1: native SQLite support (=(sqlite-available-p)=) is =t= and =transient= is built in, enabling =ai-integration-db.el= and =ai-integration-ui.el= with zero external Emacs dependencies.
 - Resolved in Wave 1 (=a809e95=, =agy-ed-07=): =C-c '= (=org-edit-special=) now saves cleanly inside dissociated staging buffers via buffer-local =write-contents-functions=.
-- Architectural Decision Records live under [[file:docs/adr/][docs/adr/]] (=0001= through =0009=).
+- Architectural Decision Records live under [[file:docs/adr/][docs/adr/]] categorized into =architecture/=, =emacs/=, =storage/=, and =transforms/= (=0001= through =0010=).
 - Accepted SQLite turn schema DDL lives at [[file:docs/schema/turns.sql][docs/schema/turns.sql]] (=v1=) with Graphviz ER and dual-writer flow diagrams under [[file:docs/diagrams/][docs/diagrams/]].
 
 * Antigravity CLI (=agy=) & Wave 1-3 Runtime Facts

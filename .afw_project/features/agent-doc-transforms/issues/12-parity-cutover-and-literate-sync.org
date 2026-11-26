@@ -7,7 +7,7 @@
 :TYPE: task
 :STATUS: done
 :BLOCKED_BY: #11, gfm-table-el-conversion#05, agy-external-editor#11
-:ADR: [[file:../../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
+:ADR: [[file:../../../../docs/adr/architecture/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
 :WRITABLE_PATHS: dist/src/agent_doc_transforms/, dist/src/agent_org_documents/, dist/bin/, agent-doc-transforms.org, pyproject.toml, tests/
 :END:
 

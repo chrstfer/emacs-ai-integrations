@@ -7,7 +7,7 @@
 :TYPE: task
 :STATUS: done
 :BLOCKED_BY: #01, #05, agy-external-editor#13
-:ADR: [[file:../../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
+:ADR: [[file:../../../../docs/adr/architecture/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
 :WRITABLE_PATHS: dist/src/agent_doc_transforms/storage/__init__.py, dist/src/agent_doc_transforms/storage/paths.py, dist/src/agent_doc_transforms/storage/cache.py, dist/src/agent_doc_transforms/storage/db.py, dist/src/agent_doc_transforms/storage/turn_files.py, tests/doc_transforms/test_storage.py
 :END:
 

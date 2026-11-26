@@ -9,7 +9,7 @@
 
 * Context
 The initial =agent-doc-transforms= specification grouped modules horizontally (=org_ast/=, =org_parser/=, =org_emitter.py=, =markdown/=).
-Per [[file:../../.afw_project/features/agent-doc-transforms/spec-addendum.org][spec-addendum.org]], horizontal layering scatters format cohesion across directories, couples format-to-format conversions, and risks mixing pure parsing with impure network or disk I/O.
+Per [[file:../../../.afw_project/features/agent-doc-transforms/spec-addendum.org][spec-addendum.org]], horizontal layering scatters format cohesion across directories, couples format-to-format conversions, and risks mixing pure parsing with impure network or disk I/O.
 Grilling Round 1 / 3 settled the vertical-slice boundaries and imperative-shell layout.
 
 * Decision

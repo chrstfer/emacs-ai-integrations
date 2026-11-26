@@ -7,7 +7,7 @@
 :TYPE: task
 :STATUS: done
 :BLOCKED_BY: #02
-:ADR: [[file:../../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
+:ADR: [[file:../../../../docs/adr/architecture/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
 :WRITABLE_PATHS: dist/src/agent_doc_transforms/formats/user_input/__init__.py, dist/src/agent_doc_transforms/formats/user_input/schema.py, dist/src/agent_doc_transforms/formats/user_input/parse.py, tests/doc_transforms/test_formats_user_input.py
 :END:
 

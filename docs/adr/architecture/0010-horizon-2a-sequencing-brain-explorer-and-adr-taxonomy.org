@@ -1,0 +1,23 @@
+#+TITLE: 0010: Horizon 2A Sequencing, Read-Only Brain Explorer, and Early ADR Taxonomy
+#+AUTHOR: chrstfer
+#+DATE: 2026-11-26
+#+PROPERTY: TYPE adr
+#+PROPERTY: STATUS accepted
+#+PROPERTY: CATEGORY architecture
+#+PROPERTY: SUBCATEGORY roadmap
+#+OPTIONS: toc:nil num:nil
+
+* Context
+Horizon 1 stabilized daily editing ergonomics (=C-c j i= / =o=, =C-c A= global mode cycling, =/rewind= branch pruning, archived turn read-only guards, startup latency reduction, and IR quick wins).
+Two candidate tracks competed for Horizon 2 while =docs/adr/= reached nine records near the subdirectory categorization threshold.
+
+* Decision
+1. *Split Horizon 2 into Horizon 2A and Horizon 2B*: Deliver immediate daily utility first in Horizon 2A (=adt-14= Brain Explorer, =elisp-mod-05= =templates.el= with =dist/templates/default-templates.org=, =elisp-mod-09= =cache.el=, and live SQLite =committed= / =aborted= transitions in =ai-integration.el=). Execute structural deepening (=ir= v2 and monolith retirement) second in Horizon 2B.
+2. *Keep Brain Explorer Read-Only (=adt-14=)*: Expose =agent-doc-transforms brain list|show|tree= in JSON and Org formats over =~/.gemini/antigravity-cli/brain/= without mutating harness state, joining sent user responses from =turns.sqlite3= by =session_id == conversation_id= and timestamp with transcript =USER_INPUT= fallback.
+3. *Defer Org-Mode Linting*: Postpone building an Org-mode style linter until a declarative rule library is chosen.
+4. *Categorize ADRs Early*: Reorganize =docs/adr/= into four durable subdirectories (=architecture/=, =emacs/=, =storage/=, =transforms/=) with zero symlink shims and update all workspace backlinks directly.
+
+* Consequences
+- Users gain conversation observability, prompt templates, and live SQLite archived status tracking before the invasive =ir= v2 and monolith refactors.
+- Live =ai-integration-agy-commit= and =ai-integration-agy-abort= record turn outcomes immediately in =turns.sqlite3=, improving =agy-ed-16= and =adt-14= accuracy.
+- =docs/adr/= remains organized across clear domain categories without backward-compatibility link shims.

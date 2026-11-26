@@ -10,7 +10,7 @@
 :CONTEXT: [[file:CONTEXT.org][Project Context]]
 :GLOSSARY: [[file:GLOSSARY.org][Domain Glossary]]
 :SEAMS: [[file:docs/SEAMS.org][Seam Catalog]]
-:ADR: [[file:docs/adr/0009-deep-module-vocabulary-and-seam-discipline.org][ADR-0009]]
+:ADR: [[file:docs/adr/architecture/0009-deep-module-vocabulary-and-seam-discipline.org][ADR-0009]]
 :END:
 
 This document defines the canonical architecture vocabulary, core domain entities, lifecycle states, and persistence authority rules of this project.
@@ -47,7 +47,7 @@ Avoid overloaded architecture words in specifications, ADRs, and docstrings.
 
 * Core Domain Entities and Lifecycles
 
-- *Turn* :: One external-editor interaction cycle pairing an optional previous assistant message with the user's composed prompt draft. Each **Turn** carries a time-sortable =turn_id= (=<YYYYMMDD-HHMMSS>-<6-hex>=) and moves through =open -> saved -> committed | aborted=. Untouched =aborted= turns delete on abort per [[file:docs/adr/0005-ai-integration-subpackage-abstraction-and-session-edits.org][ADR-0005]].
+- *Turn* :: One external-editor interaction cycle pairing an optional previous assistant message with the user's composed prompt draft. Each **Turn** carries a time-sortable =turn_id= (=<YYYYMMDD-HHMMSS>-<6-hex>=) and moves through =open -> saved -> committed | aborted=. Untouched =aborted= turns delete on abort per [[file:docs/adr/emacs/0005-ai-integration-subpackage-abstraction-and-session-edits.org][ADR-0005]].
 - *Session* :: An ordered or branching DAG of related **Turn** records belonging to one agent conversation (=session_id=), with optional branching origin (=parent_session_id=, =branch_turn_id=).
 - *Harness* :: An external AI runtime or CLI (starting with Antigravity CLI =agy=) that owns transcript state, invokes the editor for a **Turn**, and consumes the committed target file.
 - *Turn Lineage* :: Four provenance fields (=turn_id=, =session_id=, =parent_turn_id=, =turn_seq=) stored in both each **Turn File** =:PROPERTIES:= drawer and the **Turn Index**.
@@ -55,7 +55,7 @@ Avoid overloaded architecture words in specifications, ADRs, and docstrings.
 - *Turn Object Stack* :: A buffer-local LIFO stack inside an active **Turn** buffer supporting cut, copy, pop, LIFO/=C-u= FIFO pop-all, and interactive sorting or reordering.
 - *Input Template* :: A reusable prompt skeleton loaded from template directories or Org headings and expanded via pure ={{token}}= substitution (=project=, =cwd=, =date=, =model=, =conversation_id=).
 - *Canonical Document (=Canonical IR=)* :: A pure, immutable, frozen-slotted AST (=Document=, =Headline=, =Section=, =Paragraph=, =Table=, =SrcBlock=, =Link=, =FootnoteDefinition=) decoupling N input formats from M output targets in O(N + M).
-- *Inference Provider* (=on-hold=, [[file:docs/adr/0006-cross-language-inference-provider-contract.org][ADR-0006]]) :: A pluggable backend **Adapter** satisfying the cross-language synchronous and asynchronous inference **Interface**.
+- *Inference Provider* (=on-hold=, [[file:docs/adr/transforms/0006-cross-language-inference-provider-contract.org][ADR-0006]]) :: A pluggable backend **Adapter** satisfying the cross-language synchronous and asynchronous inference **Interface**.
 
 * Persistence Authority Dualism
 

@@ -7,53 +7,58 @@ digraph long_term_roadmap {
     edge [fontname="Helvetica", fontsize=9, color="#475569"];
 
     subgraph cluster_h1 {
-        label="Horizon 1: Stabilization and Low-Hanging Fruit";
+        label="Horizon 1: Stabilization and Low-Hanging Fruit (Done)";
         style="rounded,filled";
-        fillcolor="#f0fdf4";
+        fillcolor="#dcfce7";
         color="#16a34a";
 
-        H1_mode [label="elisp-mod-13\nGlobal Minor Mode (C-c j i/o)"];
+        H1_mode [label="elisp-mod-13 + C-c j i/o\nGlobal Mode + Nav Jumps (S4)"];
         H1_rewind [label="adt-13\n/rewind Branch Parsing (S6)"];
         H1_ro [label="agy-ed-16\nArchived Turn Read-Only (S4)"];
         H1_speed [label="agy-ed-17\nStartup Latency Speedup (S5)"];
         H1_ir [label="adt-ir-quick\nIR Quick Wins (S1)"];
-        H1_clean [label="repo-hygiene\n__pycache__ Cleanup (S8)"];
     }
 
-    subgraph cluster_h2 {
-        label="Horizon 2: Structural Deepening";
-        style="rounded,filled";
-        fillcolor="#eef2ff";
-        color="#4f46e5";
-
-        H2_ir1 [label="IR v2 Phase 1\nNarrow BlockElement + raw Reset (S1)"];
-        H2_ir2 [label="IR v2 Phase 2\nIterative Stack + Splice + Prune (S1)"];
-        H2_ir3 [label="IR v2 Phase 3\nTransformContext + TypeDispatch (S1)"];
-        H2_ir4 [label="IR v2 Phase 4\nConsolidate Transforms + Sync (S1, S8)"];
-        H2_stack [label="elisp-mod-03\nTurn Object Stack (S4)"];
-        H2_tmpl [label="elisp-mod-05\nTemplates + {{token}} + Org Lib (S4)"];
-        H2_cache [label="elisp-mod-09\nCache + ai-turn-search (S2, S3)"];
-        H2_sess [label="elisp-mod-10\nSession Discovery (S2, S4)"];
-        H2_abort [label="agy-ed-12\nAbort Pruning (S2, S7)"];
-        H2_facade [label="elisp-mod-06\nRetire Monolith + Facade (S4, S8)"];
-
-        H2_ir1 -> H2_ir2 -> H2_ir3 -> H2_ir4;
-        H2_stack -> H2_facade;
-        H2_tmpl -> H2_facade;
-        H2_cache -> H2_sess -> H2_facade;
-        H2_abort -> H2_facade;
-    }
-
-    subgraph cluster_h3 {
-        label="Horizon 3: Brain and Conversation Observability";
+    subgraph cluster_h2a {
+        label="Horizon 2A: Daily Utility and Observability";
         style="rounded,filled";
         fillcolor="#fefce8";
         color="#ca8a04";
 
-        H3_brain [label="adt-14\nPython Brain & Transcript Explorer (S1, S6)"];
-        H3_ui [label="elisp-mod-14\nEmacs Conversation & Brain Explorer (S2, S3, S4)"];
+        H2A_brain [label="adt-14\nRead-Only Python Brain Explorer (S1, S6)"];
+        H2A_status [label="agy-ed-status\nLive SQLite commit/abort Status (S2, S4)"];
+        H2A_tmpl [label="elisp-mod-05\nTemplates + default-templates.org (S4)"];
+        H2A_cache [label="elisp-mod-09\nCache + ai-turn-search (S2, S3)"];
+    }
 
-        H3_brain -> H3_ui;
+    subgraph cluster_h2b {
+        label="Horizon 2B: Structural Deepening";
+        style="rounded,filled";
+        fillcolor="#eef2ff";
+        color="#4f46e5";
+
+        H2B_ir1 [label="IR v2 Phase 1\nNarrow BlockElement (S1)"];
+        H2B_ir2 [label="IR v2 Phase 2\nIterative Stack + Splice + Prune (S1)"];
+        H2B_ir3 [label="IR v2 Phase 3\nTransformContext + TypeDispatch (S1)"];
+        H2B_ir4 [label="IR v2 Phase 4\nConsolidate Transforms + Sync (S1, S8)"];
+        H2B_stack [label="elisp-mod-03\nTurn Object Stack (S4)"];
+        H2B_sess [label="elisp-mod-10\nSession Discovery (S2, S4)"];
+        H2B_abort [label="agy-ed-12\nAbort Pruning (S2, S7)"];
+        H2B_facade [label="elisp-mod-06\nRetire Monolith + Facade (S4, S8)"];
+
+        H2B_ir1 -> H2B_ir2 -> H2B_ir3 -> H2B_ir4;
+        H2B_stack -> H2B_facade;
+        H2B_sess -> H2B_facade;
+        H2B_abort -> H2B_facade;
+    }
+
+    subgraph cluster_h3 {
+        label="Horizon 3: Emacs Conversation Explorer";
+        style="rounded,filled";
+        fillcolor="#fff7ed";
+        color="#ea580c";
+
+        H3_ui [label="elisp-mod-14\nEmacs Conversation & Brain UI (S2, S3, S4)"];
     }
 
     subgraph cluster_h4 {
@@ -67,18 +72,24 @@ digraph long_term_roadmap {
         H4_ai [label="elisp-mod-11 + ai/\nInference Seam (S9, on-hold)"];
         H4_eco [label="ui-eco-01\nCorfu/Vertico/Consult Adapters (S4)"];
         H4_skills [label="skill-extract\nseam-cataloging + immutable-ast-ir-design"];
+        H4_lint [label="org-lint-defer\nDeclarative Org Linter (deferred)"];
     }
 
-    H1_ir -> H2_ir1;
-    H1_clean -> H2_ir4;
-    H1_mode -> H2_facade;
-    H1_ro -> H2_abort;
-    H1_rewind -> H3_brain;
-    H2_ir4 -> H3_brain;
-    H2_facade -> H3_ui;
-    H3_brain -> H4_harness;
-    H2_ir4 -> H4_mode;
+    H1_rewind -> H2A_brain;
+    H1_ro -> H2A_status;
+    H1_mode -> H2A_tmpl;
+    H1_ir -> H2B_ir1;
+    H2A_status -> H2A_brain;
+    H2A_tmpl -> H2B_facade;
+    H2A_cache -> H2B_sess;
+    H2A_cache -> H3_ui;
+    H2A_brain -> H3_ui;
+    H2A_status -> H2B_abort;
+    H2B_facade -> H3_ui;
+    H2A_brain -> H4_harness;
+    H2B_ir4 -> H4_mode;
     H3_ui -> H4_eco;
     H3_ui -> H4_ai [style=dashed];
-    H2_ir4 -> H4_skills;
+    H2B_ir4 -> H4_skills;
+    H2B_ir4 -> H4_lint [style=dashed];
 }

@@ -7,7 +7,7 @@
 :TYPE: task
 :STATUS: done
 :BLOCKED_BY: #08, #09
-:ADR: [[file:../../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
+:ADR: [[file:../../../../docs/adr/architecture/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
 :WRITABLE_PATHS: dist/src/agent_doc_transforms/harnesses/__init__.py, dist/src/agent_doc_transforms/harnesses/protocol.py, dist/src/agent_doc_transforms/harnesses/agy.py, tests/doc_transforms/test_harnesses_agy.py
 :END:
 

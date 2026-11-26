@@ -11,7 +11,7 @@
 :PUBLIC_REEXPORT: dist/src/agent_org_documents/utils/cloud/ai/
 :EMACS_SUBPACKAGE: dist/lisp/ai-integration/ai-integration-inference-provider.el
 :BUDGET: $10 Google Cloud credit + $10 Google AI Studio credit
-:ADR: [[file:../../../../docs/adr/0006-cross-language-inference-provider-contract.org][ADR-0006]]
+:ADR: [[file:../../../../docs/adr/transforms/0006-cross-language-inference-provider-contract.org][ADR-0006]]
 :CREATED: 2026-11-23
 :UPDATED: 2026-11-23
 :END:

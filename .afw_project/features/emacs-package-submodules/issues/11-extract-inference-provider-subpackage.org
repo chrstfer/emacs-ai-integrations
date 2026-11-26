@@ -7,7 +7,7 @@
 :TYPE: task
 :STATUS: on-hold
 :BLOCKED_BY: #01, #07
-:ADR: [[file:../../../../docs/adr/0006-cross-language-inference-provider-contract.org][ADR-0006]]
+:ADR: [[file:../../../../docs/adr/transforms/0006-cross-language-inference-provider-contract.org][ADR-0006]]
 :WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-inference-provider.el, tests/test_ai_integration.el
 :END:
 

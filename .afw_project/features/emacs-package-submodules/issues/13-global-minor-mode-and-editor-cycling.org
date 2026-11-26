@@ -7,7 +7,7 @@
 :TYPE: task
 :STATUS: done
 :BLOCKED_BY: #01, #04
-:ADR: [[file:../../../../docs/adr/0009-deep-module-vocabulary-and-seam-discipline.org][ADR-0009]]
+:ADR: [[file:../../../../docs/adr/architecture/0009-deep-module-vocabulary-and-seam-discipline.org][ADR-0009]]
 :WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-global.el, dist/lisp/ai-integration.el, tests/
 :END:
 

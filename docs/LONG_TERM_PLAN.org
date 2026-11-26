@@ -12,6 +12,7 @@
 :SEAMS: [[file:SEAMS.org][Seam Catalog]]
 :CONTEXT: [[file:../CONTEXT.org][Project Context]]
 :GOALS: [[file:../.afw_project/goals/goals.org][Project Goals]]
+:ADR: [[file:adr/architecture/0010-horizon-2a-sequencing-brain-explorer-and-adr-taxonomy.org][ADR-0010]]
 :DIAGRAM: [[file:diagrams/long-term-roadmap.svg][Long-Term Roadmap Dependency Graph]]
 :END:
 
@@ -46,49 +47,69 @@ The target system separates pure AST transformation, imperative storage and harn
 
 * Four Execution Horizons
 
-** Horizon 1: Stabilization and Low-Hanging Fruit
+** Horizon 1: Stabilization and Low-Hanging Fruit (=done=)
 :PROPERTIES:
 :ID: horizon-1
-:STATUS: active
+:STATUS: done
 :FOCUS: daily-ergonomics-and-hygiene
 :END:
 
-Horizon 1 delivers immediate daily editing ergonomics, branch-safe transcript parsing, archived turn safety, and repository hygiene.
+Horizon 1 delivered immediate daily editing ergonomics, branch-safe transcript parsing, archived turn safety, and repository hygiene.
 
 | Feature Slug | Ticket ID | Deliverable | Seam / Module |
 |--------------+-----------+-------------+---------------|
-| =emacs-package-submodules= | =elisp-mod-13= | Add global minor mode with =C-c j i= / =o= and editor cycling | =S4= / =ai-integration-core.el= |
-| =agent-doc-transforms= | =adt-13= | Support =/rewind= branch-aware transcript parsing via =step_index= | =S6= / =harnesses/agy.py= |
-| =agy-external-editor= | =agy-ed-16= | Enable read-only detection for archived or closed turn files | =S4= / =ai-integration-edit.el= |
-| =agy-external-editor= | =agy-ed-17= | Reduce Python CLI and Emacs startup latency on =Ctrl+g= open | =S5= / =agy-emacs-editor= |
-| =agent-doc-transforms= | =adt-ir-quick= | Apply low-risk IR quick wins before v2 traversal refactor | =S1= / =ir/transforms.py= |
-| =agent-doc-transforms= | =repo-hygiene= | Remove tracked =__pycache__= artifacts and enforce ignore rules | =S8= / =.gitignore= |
+| =emacs-package-submodules= | =elisp-mod-13= | Added =C-c j i= / =o= nav jumps, =ai-integration-global-mode= (=C-c A=), and editor cycling | =S4= / =ai-integration-global.el=, =nav.el= |
+| =agent-doc-transforms= | =adt-13= | Supported =/rewind= branch-aware transcript parsing via =step_index= | =S6= / =harnesses/agy.py= |
+| =agy-external-editor= | =agy-ed-16= | Enabled read-only detection for archived or closed turn files | =S4= / =ai-integration-edit.el= |
+| =agy-external-editor= | =agy-ed-17= | Reduced Python CLI and Emacs startup latency on =Ctrl+g= open | =S5= / =agy-emacs-editor=, =cli.py= |
+| =agent-doc-transforms= | =adt-ir-quick= | Applied low-risk IR quick wins (=descend=, iterative =plain_text=, =EMOJI_RE=) | =S1= / =ir/transforms.py=, =traversal.py= |
+| =agent-doc-transforms= | =repo-hygiene= | Normalized =__pycache__= permissions to =0755= and preserved =bot-context.el= | =S8= / =docs/examples/= |
 
 *** Exit Criteria
-- Global =C-c j i= and =C-c j o= bindings cycle active turn buffers without raising GUI frames.
-- Rewound Antigravity transcripts parse only the active branch in =tests/doc_transforms/=.
-- Archived turn buffers open read-only and refuse accidental commit edits.
-- All =ruff=, =mypy=, =pytest=, and ERT checks pass with zero tracked =__pycache__= files.
+- [X] =C-c j i= / =o= jump inside turn buffers and =C-c A n= / =p= cycle active turn buffers without raising GUI frames.
+- [X] Rewound Antigravity transcripts parse only the active branch in =tests/doc_transforms/=.
+- [X] Archived turn buffers open read-only and refuse accidental commit edits.
+- [X] All =ruff=, =mypy=, =pytest=, and ERT checks pass with clean =__pycache__= modes.
 
-** Horizon 2: Structural Deepening
+** Horizon 2A: Daily Utility and Observability Foundation
 :PROPERTIES:
-:ID: horizon-2
-:STATUS: planned
+:ID: horizon-2a
+:STATUS: active
 :DEPENDS: horizon-1
+:ADR: [[file:adr/architecture/0010-horizon-2a-sequencing-brain-explorer-and-adr-taxonomy.org][ADR-0010]]
+:END:
+
+Horizon 2A delivers immediate conversation observability, prompt templates, cache search, and live SQLite status tracking before invasive structural refactors.
+
+| Feature Slug | Ticket ID | Deliverable | Seam / Module |
+|--------------+-----------+-------------+---------------|
+| =agent-doc-transforms= | =adt-14= | Build read-only Python brain explorer (=brain list/show/tree=, JSON/Org, =turns.sqlite3= + =USER_INPUT= join) | =S1=, =S6= / =harnesses/agy_brain.py= |
+| =agy-external-editor= | =agy-ed-status= | Wire live SQLite =committed= / =aborted= transitions into =ai-integration-agy-commit= and =abort= | =S2=, =S4= / =ai-integration.el= |
+| =emacs-package-submodules= | =elisp-mod-05= | Extract =ai-integration-templates.el= with ={{token}}= and =dist/templates/default-templates.org= | =S4= / =ai-integration-templates.el= |
+| =emacs-package-submodules= | =elisp-mod-09= | Extract =ai-integration-cache.el= integrating DB and =ai-turn-search= | =S2=, =S3= / =ai-integration-cache.el= |
+
+*** Exit Criteria
+- Python =cli.py brain= emits read-only JSON and Org summaries joining transcripts with =turns.sqlite3= sent responses.
+- Live =ai-integration-agy-commit= and =abort= record =committed= and =aborted= statuses in =turns.sqlite3=.
+- =dist/templates/default-templates.org= ships five starter ={{token}}= templates for =elisp-mod-05=.
+
+** Horizon 2B: Structural Deepening
+:PROPERTIES:
+:ID: horizon-2b
+:STATUS: planned
+:DEPENDS: horizon-2a
 :PLAN: [[file:../.afw_project/features/agent-doc-transforms/ir-v2-plan.org][IR v2 Implementation Plan]]
 :END:
 
-Horizon 2 executes two high-**Leverage** refactors: the full =ir= v2 traversal engine and retirement of the =ai-integration.el= monolith.
+Horizon 2B executes two high-**Leverage** refactors: the full =ir= v2 traversal engine and retirement of the =ai-integration.el= monolith.
 
 | Feature Slug | Ticket ID | Deliverable | Seam / Module |
 |--------------+-----------+-------------+---------------|
-| =agent-doc-transforms= | =adt-ir-v2-p1= | Narrow =BlockElement= union and centralize =Table.raw= / =Link.raw= invalidation | =S1= / =ir/nodes.py= |
+| =agent-doc-transforms= | =adt-ir-v2-p1= | Narrow =BlockElement= union (=SubstructuralNode=) with zero legacy aliases | =S1= / =ir/nodes.py= |
 | =agent-doc-transforms= | =adt-ir-v2-p2= | Implement iterative stack-safe splicing and =Prune= in =traversal.py= | =S1= / =ir/traversal.py= |
 | =agent-doc-transforms= | =adt-ir-v2-p3= | Add =TransformContext= and =TypeDispatch= single-pass fusion | =S1= / =ir/traversal.py= |
 | =agent-doc-transforms= | =adt-ir-v2-p4= | Consolidate =ir/transforms.py= passes and sync =agent-doc-transforms.org= | =S1=, =S8= / =ir/transforms.py= |
 | =emacs-package-submodules= | =elisp-mod-03= | Add turn object cut, copy, pop, and sort stack in =edit.el= | =S4= / =ai-integration-edit.el= |
-| =emacs-package-submodules= | =elisp-mod-05= | Extract =ai-integration-templates.el= with ={{token}}= and starter Org library | =S4= / =ai-integration-templates.el= |
-| =emacs-package-submodules= | =elisp-mod-09= | Extract =ai-integration-cache.el= integrating DB and =ai-turn-search= | =S2=, =S3= / =ai-integration-cache.el= |
 | =emacs-package-submodules= | =elisp-mod-10= | Extract =ai-integration-sessions.el= for multi-session discovery | =S2=, =S4= / =ai-integration-sessions.el= |
 | =agy-external-editor= | =agy-ed-12= | Prune untouched aborted turn files and stale turn rows | =S2=, =S7= / =edit.el=, =db.el= |
 | =emacs-package-submodules= | =elisp-mod-06= | Retire legacy =ai-integration.el= monolith behind =agy= adapter and facade | =S4=, =S8= / =ai-integration.el= |
@@ -96,34 +117,33 @@ Horizon 2 executes two high-**Leverage** refactors: the full =ir= v2 traversal e
 *** Exit Criteria
 - Iterative traversal passes depth >= 2500 tests without =RecursionError= and eliminates duplicate recursive walkers in =ir/transforms.py=.
 - Legacy monolithic functions in =ai-integration.el= move completely into cohesive subpackages behind =S4=.
-- Template library, cache search (=S3=), session browser, and abort pruning operate end-to-end across =ai-integration.org= tangle parity.
+- Turn object stack, session browser, and abort pruning operate end-to-end across =ai-integration.org= tangle parity.
 
-** Horizon 3: Conversation and Brain Observability
+** Horizon 3: Emacs Conversation and Brain Observability
 :PROPERTIES:
 :ID: horizon-3
 :STATUS: planned
-:DEPENDS: horizon-2
+:DEPENDS: horizon-2a
 :END:
 
-Horizon 3 surfaces Antigravity brain directories, artifacts, transcripts, and sent-response histories inside Python and Emacs 31.1.
+Horizon 3 surfaces Antigravity brain directories, artifacts, transcripts, and sent-response histories inside Emacs 31.1.
 
 | Feature Slug | Ticket ID | Deliverable | Seam / Module |
 |--------------+-----------+-------------+---------------|
-| =agent-doc-transforms= | =adt-14= | Build Python brain and transcript explorer submodule with JSON/Org output | =S1=, =S6= / =brain/= |
 | =emacs-package-submodules= | =elisp-mod-14= | Build Emacs conversation, brain artifact, and sent-response explorer UI | =S2=, =S3=, =S4= / =ai-integration-explorer.el= |
 
 *** Exit Criteria
 - Users inspect any conversation transcript, brain artifact, and sent prompt timeline from Emacs without leaving the editor.
-- Python explorer reads =transcript_full.jsonl= and brain files read-only through =S1= and =S6= without mutating harness state.
 
 ** Horizon 4: Multi-Harness Ecosystem, Interactive Workbench, and Skill Extraction
 :PROPERTIES:
 :ID: horizon-4
 :STATUS: planned
-:DEPENDS: horizon-3
+:DEPENDS: horizon-2b, horizon-3
 :END:
 
 Horizon 4 expands harness coverage, unlocks interactive document transforms in Emacs, activates inference providers, and extracts reusable skills.
+Org-mode linting remains deferred until a declarative rule library is chosen.
 
 | Feature Slug | Ticket ID | Deliverable | Seam / Module |
 |--------------+-----------+-------------+---------------|
@@ -133,6 +153,7 @@ Horizon 4 expands harness coverage, unlocks interactive document transforms in E
 | =agent-doc-transforms= | =adt-ai-layer= | Implement =ai/= protocols and pure prompt **Module** (=on-hold= until needed) | =S9= / =ai/= |
 | =emacs-ui-ecosystem-integrations= | =ui-eco-01= | Add optional =corfu=, =vertico=, =consult=, and =embark= adapters over =ui.el= | =S4= / =ai-integration-ui.el= |
 | =agent-doc-transforms= | =skill-extract= | Merge =seam-cataloging= skill and publish =immutable-ast-ir-design= skill | =S1=, =S8= / =docs/notes-immutable-ast-ir-skill.org= |
+| =agent-doc-transforms= | =org-lint-defer= | Evaluate declarative rule engine before authoring any Org-mode linter | =S1= / =formats/org/= |
 
 *** Exit Criteria
 - At least two production harness **Adapters** satisfy =S6= =HarnessProtocol= with isolated transcript tests.

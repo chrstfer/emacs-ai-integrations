@@ -7,7 +7,7 @@
 :TYPE: task
 :STATUS: done
 :BLOCKED_BY: #02
-:ADR: [[file:../../../../docs/adr/0007-turn-storage-sqlite-index-and-builtin-ui.org][ADR-0007]]
+:ADR: [[file:../../../../docs/adr/storage/0007-turn-storage-sqlite-index-and-builtin-ui.org][ADR-0007]]
 :WRITABLE_PATHS: docs/schema/turns.sql, pyproject.toml, dist/src/agent_org_documents/, ai-integration.org, tests/
 :END:
 

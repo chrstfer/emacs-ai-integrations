@@ -10,7 +10,7 @@
 :ONTOLOGY: [[file:../PROJECT_ONTOLOGY.org][Project Ontology]]
 :GLOSSARY: [[file:../GLOSSARY.org][Domain Glossary]]
 :CONTEXT: [[file:../CONTEXT.org][Project Context]]
-:ADR: [[file:adr/0009-deep-module-vocabulary-and-seam-discipline.org][ADR-0009]]
+:ADR: [[file:adr/architecture/0009-deep-module-vocabulary-and-seam-discipline.org][ADR-0009]]
 :END:
 
 This catalog inventories every architectural **Seam** and deep **Module** across Python, Emacs Lisp, Bash, and literate Org notebooks.
@@ -30,7 +30,7 @@ Use this document to check **Interface** contracts, **Dependency Categories**, *
 | S1 | Canonical IR Seam | =dist/src/agent_doc_transforms/ir/= | External | In-process | 4 format slices (`org`, `gfm`, `user_input`, `agy_transcript`) |
 | S2 | Dual-Writer Turn Index Seam | =docs/schema/turns.sql= | External | Local-substitutable | 2 runtimes (Python `sqlite3`, Emacs `ai-integration-db.el`) |
 | S3 | Turn Body Search Seam | =dist/bin/ai-turn-search= | External | Local-substitutable | `rg` pipeline + ERT stub + planned FTS5 |
-| S4 | Turn Editor Lifecycle Seam | =dist/lisp/ai-integration/ai-integration-core.el= | External | Local-substitutable | 8 subpackages (`edit`, `nav`, `ui`, `db`, `templates`, `cache`, `sessions`, `agy`) |
+| S4 | Turn Editor Lifecycle Seam | =dist/lisp/ai-integration/ai-integration-core.el= | External | Local-substitutable | 10 subpackages (`edit`, `nav`, `ui`, `db`, `transforms`, `global`, `templates`, `cache`, `sessions`, `agy`) |
 | S5 | Layout Width Seam | =dist/bin/agy-emacs-editor= / =--max-table-width= | External | In-process / Local | TTY wrapper + standalone CLI + tests |
 | S6 | Harness Transcript Adapter Seam | =harnesses/protocol.py= / =ai-integration-agy.el= | External | Local-substitutable | 1 prod (`agy`) + test fake (keep minimal) |
 | S7 | Storage and Turn Staging Module | =dist/src/agent_doc_transforms/storage/= | Internal only | Local-substitutable | Deep module tested via `tmp_path` and `:memory:` |
@@ -95,7 +95,7 @@ Use this document to check **Interface** contracts, **Dependency Categories**, *
 
 - *Interface* :: Harness-agnostic =ai-integration-core-turn-context= struct, keyword and property readers, dissociated buffer setup with =write-contents-functions= =C-c '= save bridge, cursor placement, folding, and focus-safe =finish-turn=.
 - *Hidden Implementation* :: Buffer-local state tracking, =server-raise-frame= nil-binding teardown, =frame-param-handlers= registration, and =kirigami= mode setup.
-- *Adapters* :: Consumed by =edit=, =nav=, =ui=, =db=, =templates=, =cache=, =sessions=, and =agy= harness **Modules** without exposing double-hyphen internals.
+- *Adapters* :: Consumed by =edit=, =nav=, =ui=, =db=, =transforms=, =global=, =templates=, =cache=, =sessions=, and =agy= harness **Modules** without exposing double-hyphen internals.
 - *Test Surface* :: ERT tests in =tests/test_ai_integration_core.el= using temp directories and dissociated Org buffers.
 
 ** S5: Layout Width Seam (=dist/bin/agy-emacs-editor= / =--max-table-width=)
@@ -105,7 +105,7 @@ Use this document to check **Interface** contracts, **Dependency Categories**, *
 :SCOPE: external
 :DEP_CATEGORY: In-process / Local-substitutable
 :ADAPTER_COUNT: 2
-:STATUS: planned-wave-5
+:STATUS: active
 :END:
 
 - *Interface* :: Integer column budget computed as =min(tput cols - 4, fill_column)= (fallback =100=) passed to =--max-table-width= and Emacs =ai-integration-fill-column=.
@@ -120,11 +120,11 @@ Use this document to check **Interface** contracts, **Dependency Categories**, *
 :SCOPE: external
 :DEP_CATEGORY: Local-substitutable
 :ADAPTER_COUNT: 1
-:STATUS: planned-wave-5
+:STATUS: active
 :END:
 
 - *Interface* :: Minimal =HarnessAdapter= protocol (harness name, session resolution, raw transcript extraction into =Canonical IR=).
-- *Hidden Implementation* :: =ANTIGRAVITY_CONVERSATION_ID= -> =by-session= SHA-256 lookup -> conflict-guarded =by-cwd= lookup -> majority tool-call brain fallback in =harnesses/agy.py=, plus Emacs derived mode setup in =ai-integration-agy.el=.
+- *Hidden Implementation* :: =ANTIGRAVITY_CONVERSATION_ID= -> =by-session= SHA-256 lookup -> conflict-guarded =by-cwd= lookup -> compact-log majority tool-call brain fallback with =/rewind= active-branch pruning in =harnesses/agy.py=, plus Emacs derived mode setup in =ai-integration-agy.el=.
 - *Adapters* :: One production adapter (=agy=) plus test fakes. Keep this **Interface** minimal (two to three methods) until a second AI CLI harness joins.
 - *Test Surface* :: Cross-session isolation regression suite with fake transcript directories and session conflict scenarios.
 
@@ -135,7 +135,7 @@ Use this document to check **Interface** contracts, **Dependency Categories**, *
 :SCOPE: internal-only
 :DEP_CATEGORY: Local-substitutable
 :ADAPTER_COUNT: 0
-:STATUS: planned-wave-4
+:STATUS: active
 :END:
 
 - *Interface* :: Deep imperative shell exposing =resolve_cache_paths=, =open_turns_db=, =prepare_turn=, and =rebuild_index_from_disk= without an external repository port.

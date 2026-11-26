@@ -7,7 +7,7 @@
 :TYPE: task
 :STATUS: open
 :BLOCKED_BY: agent-doc-transforms#14, #07, #08, #09, agy-external-editor#16
-:ADR: [[file:../../../../docs/adr/0007-turn-storage-sqlite-index-and-builtin-ui.org][ADR-0007]]
+:ADR: [[file:../../../../docs/adr/storage/0007-turn-storage-sqlite-index-and-builtin-ui.org][ADR-0007]]
 :WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-explorer.el, tests/
 :END:
 

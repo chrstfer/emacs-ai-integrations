@@ -10,7 +10,7 @@
 * Context
 =ai-integration= is growing beyond a single =agy= external editor file into shared UI primitives, turn editing stacks, navigation, templates, multi-session management, cache search, SQLite turn metadata storage, and in-editor inference hooks.
 Storing all persistent turn files flat under =~/.cache/ai-integration/agy/edits/= mixes files from unrelated conversations and leaves untouched aborted turns on disk.
-Per [[file:../../PROJECT_ONTOLOGY.org][PROJECT_ONTOLOGY.org]], each external-editor cycle is canonically a =turn=.
+Per [[file:../../../PROJECT_ONTOLOGY.org][PROJECT_ONTOLOGY.org]], each external-editor cycle is canonically a =turn=.
 
 * Decision
 1. Abstract a generic turn-editor core from harness-specific adapters (=agy= as the first adapter) and unify new docs, comments, schemas, and symbols around =turn=.

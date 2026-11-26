@@ -8,7 +8,7 @@
 :FEATURE_SLUG: agent-doc-transforms
 :PACKAGE: agent-doc-transforms
 :REWRITE_STAGING_PKG: agent_doc_transforms
-:ADR: [[file:../../../docs/adr/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
+:ADR: [[file:../../../docs/adr/architecture/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
 :ADDENDUM: [[file:spec-addendum.org][Vertical-Slice IR Addendum]]
 :PYTHON: >=3.14
 :RUNTIME_DEPS: none
