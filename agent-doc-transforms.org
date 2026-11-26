@@ -122,10 +122,8 @@ if __name__ == "__main__":
 :PROPERTIES:
 :CATEGORY: ir
 :END:
-
 The =ir= package defines the pure, immutable canonical AST and functional tree transforms.
 All format parsers target =Document= and all emitters consume =Document=.
-
 ** =ir/__init__.py=
 
 #+NAME: ir-init
