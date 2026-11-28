@@ -7,7 +7,7 @@
 :TYPE: task
 :STATUS: open
 :BLOCKED_BY: #16
-:ADR: [[file:../../../../docs/adr/storage/0001-persistent-edits-cache-and-dissociated-buffer.org][ADR-0001]]
+:ADR: [[file:../../../../docs/adr/storage/0001-persistent-edits-cache-and-dissociated-buffer.org][ADR-0001]], [[file:../../../../docs/adr/emacs/0011-single-instance-dissociated-turn-deduplication-and-trace-inspection.org][ADR-0011]]
 :WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration.el, dist/lisp/ai-integration/ai-integration-core.el, tests/
 :END:
 
@@ -17,7 +17,8 @@ Reopening the same turn =.org= file via a cache file or a second =emacsclient= c
 ** Deliverables
 - Lookup existing live turn buffers by canonical =(file-truename turn-file)= in =ai-integration-core.el= and =ai-integration.el=.
 - Reuse the existing buffer without overwriting unsaved in-memory edits, handing off any new =server-buffer-clients= and updated =AI_INTEGRATION_TARGET= path before switching the window and killing the duplicate file buffer.
-- Synchronize =ai-integration.org= and add ERT coverage for both cache reopen and second =emacsclient= handoff.
+- Seed an inactive mark =(unless (mark t) (push-mark (point) t nil))= in =ai-integration-core-position-cursor-in-input= and =ai-integration-agy--position-cursor-in-input= on initial open.
+- Synchronize =ai-integration.org= and add ERT coverage for cache reopen, second =emacsclient= handoff, and non-nil inactive mark without activating the region.
 
 ** Acceptance Criteria
 - [ ] Reopening an already-open turn file switches to the existing dissociated buffer without creating a duplicate buffer or losing unsaved edits.

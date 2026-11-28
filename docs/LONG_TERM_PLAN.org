@@ -12,7 +12,7 @@
 :SEAMS: [[file:SEAMS.org][Seam Catalog]]
 :CONTEXT: [[file:../CONTEXT.org][Project Context]]
 :GOALS: [[file:../.afw_project/goals/goals.org][Project Goals]]
-:ADR: [[file:adr/architecture/0010-horizon-2a-sequencing-brain-explorer-and-adr-taxonomy.org][ADR-0010]]
+:ADR: [[file:adr/architecture/0010-horizon-2a-sequencing-brain-explorer-and-adr-taxonomy.org][ADR-0010]], [[file:adr/emacs/0011-single-instance-dissociated-turn-deduplication-and-trace-inspection.org][ADR-0011]]
 :DIAGRAM: [[file:diagrams/long-term-roadmap.svg][Long-Term Roadmap Dependency Graph]]
 :END:
 
@@ -85,7 +85,7 @@ Horizon 2A delivers immediate conversation observability, prompt templates, cach
 |--------------+-----------+-------------+---------------|
 | =agent-doc-transforms= | =adt-14= | Build read-only Python brain explorer (=brain list/show/tree=, JSON/Org, =turns.sqlite3= join, plus =thinking=/=tool_calls=/=MCP= traces) | =S1=, =S6= / =harnesses/agy_brain.py= |
 | =agy-external-editor= | =agy-ed-status= | Wire live SQLite =committed= / =aborted= transitions into =ai-integration-agy-commit= and =abort= | =S2=, =S4= / =ai-integration.el= |
-| =agy-external-editor= | =agy-ed-17= | Deduplicate already-open dissociated turn buffers on reopen or second =emacsclient= | =S4= / =ai-integration-core.el=, =ai-integration.el= |
+| =agy-external-editor= | =agy-ed-17= | Deduplicate already-open dissociated turn buffers and seed inactive mark on =* Input= (=ADR-0011=) | =S4= / =ai-integration-core.el=, =ai-integration.el= |
 | =emacs-package-submodules= | =elisp-mod-05= | Extract =ai-integration-templates.el= with ={{token}}= and =dist/templates/default-templates.org= | =S4= / =ai-integration-templates.el= |
 | =emacs-package-submodules= | =elisp-mod-09= | Extract =ai-integration-cache.el= integrating DB and =ai-turn-search= | =S2=, =S3= / =ai-integration-cache.el= |
 
@@ -131,7 +131,7 @@ Horizon 3 surfaces Antigravity brain directories, artifacts, transcripts, and se
 
 | Feature Slug | Ticket ID | Deliverable | Seam / Module |
 |--------------+-----------+-------------+---------------|
-| =emacs-package-submodules= | =elisp-mod-14= | Build Emacs conversation explorer UI (paired timeline, =?= menu, and =thinking=/=tool_calls=/=MCP= trace buffers) | =S2=, =S3=, =S4= / =ai-integration-explorer.el= |
+| =emacs-package-submodules= | =elisp-mod-14= | Build Emacs conversation explorer UI (paired timeline, =?= menu, and foldable =[Trace: ...]= buttons per =ADR-0011=) | =S2=, =S3=, =S4= / =ai-integration-explorer.el= |
 
 *** Exit Criteria
 - Users inspect any conversation transcript, brain artifact, and sent prompt timeline from Emacs without leaving the editor.

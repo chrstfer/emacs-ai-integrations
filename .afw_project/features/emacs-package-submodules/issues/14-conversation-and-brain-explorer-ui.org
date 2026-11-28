@@ -7,7 +7,7 @@
 :TYPE: task
 :STATUS: open
 :BLOCKED_BY: agent-doc-transforms#14, #07, #08, #09, agy-external-editor#16
-:ADR: [[file:../../../../docs/adr/storage/0007-turn-storage-sqlite-index-and-builtin-ui.org][ADR-0007]]
+:ADR: [[file:../../../../docs/adr/storage/0007-turn-storage-sqlite-index-and-builtin-ui.org][ADR-0007]], [[file:../../../../docs/adr/emacs/0011-single-instance-dissociated-turn-deduplication-and-trace-inspection.org][ADR-0011]]
 :WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-explorer.el, tests/
 :END:
 
@@ -16,7 +16,7 @@ Interactive Emacs inspection of Antigravity conversations, subagent trees, and s
 ** Deliverables
 - Build =dist/lisp/ai-integration/ai-integration-explorer.el= with a =tabulated-list-mode= conversation index (sorted by mtime) opening a read-only paired Org timeline plus a =?= =transient= menu using =ai-integration-ui.el=.
 - Query =agent-doc-transforms brain= JSON output and =ai-integration-db= to list conversations, timestamps, token counts, subagent hierarchies, and branch counts.
-- Render turn timelines pairing assistant replies with sent user responses and provide clickable Org links or buttons between turns to open dedicated read-only buffers inspecting =thinking=, =tool_calls= (with outputs), and =MCP= calls, while opening archived turn =.org= files read-only.
+- Render turn timelines pairing assistant replies with sent user responses and collapse inter-turn traces into a compact foldable =[Trace: N thoughts, M tools, K MCP]= summary with clickable buttons opening dedicated read-only Org or JSON buffers (pretty-printing =afw_seq/think= thoughts as readable Org prose), while opening archived turn =.org= files read-only.
 - Synchronize =ai-integration.org= and add ERT tests with mocked CLI JSON payloads.
 
 ** Acceptance Criteria

@@ -27,6 +27,7 @@ digraph long_term_roadmap {
 
         H2A_brain [label="adt-14\nRead-Only Python Brain Explorer (S1, S6)"];
         H2A_status [label="agy-ed-status\nLive SQLite commit/abort Status (S2, S4)"];
+        H2A_dedup [label="agy-ed-17\nDeduplicate Open Turns + Seed Mark (S4)"];
         H2A_tmpl [label="elisp-mod-05\nTemplates + default-templates.org (S4)"];
         H2A_cache [label="elisp-mod-09\nCache + ai-turn-search (S2, S3)"];
     }
@@ -77,9 +78,11 @@ digraph long_term_roadmap {
 
     H1_rewind -> H2A_brain;
     H1_ro -> H2A_status;
+    H1_ro -> H2A_dedup;
     H1_mode -> H2A_tmpl;
     H1_ir -> H2B_ir1;
     H2A_status -> H2A_brain;
+    H2A_dedup -> H3_ui;
     H2A_tmpl -> H2B_facade;
     H2A_cache -> H2B_sess;
     H2A_cache -> H3_ui;

@@ -1,0 +1,23 @@
+#+TITLE: 0011: Single-Instance Dissociated Turn Deduplication, Mark Seeding, and Trace Inspection
+#+AUTHOR: chrstfer
+#+DATE: 2026-11-27
+#+PROPERTY: TYPE adr
+#+PROPERTY: STATUS accepted
+#+PROPERTY: CATEGORY architecture
+#+PROPERTY: SUBCATEGORY emacs
+#+OPTIONS: toc:nil num:nil
+
+* Context
+Dissociated staging buffers clear =buffer-file-name= per [[file:../storage/0001-persistent-edits-cache-and-dissociated-buffer.org][ADR-0001]], hiding open turns from =get-file-buffer= and letting duplicate buffers fork unsaved edits.
+Separately, newly opened turn buffers leave =(mark t)= as =nil=, breaking user commands using =(interactive "r")=, while full inter-turn transcript logs contain verbose =thinking=, =tool_calls=, and =MCP= JSON lines.
+
+* Decision
+1. *Single-Instance Dissociated Turn Reuse (=agy-ed-17=)*: Resolve live turn buffers by canonical =(file-truename turn-file)=. Reopening an active turn reuses the live buffer, preserves unsaved in-memory edits, attaches incoming =server-buffer-clients= and =AI_INTEGRATION_TARGET=, and kills the duplicate buffer immediately.
+2. *Session-Scoped Turn Object Stack (=elisp-mod-03=)*: Maintain the cut/copy/pop Org element stack per Emacs session rather than per buffer so captured objects persist across turn frames.
+3. *Defensive Inactive Mark Seeding*: Seed an inactive mark =(unless (mark t) (push-mark (point) t nil))= when positioning the cursor inside =* Input=.
+4. *Foldable Turn Trace Inspection (=elisp-mod-14=)*: Collapse inter-turn traces in the Conversation Timeline into a compact foldable =[Trace: N thoughts, M tools, K MCP]= summary with clickable buttons opening dedicated read-only Org or JSON buffers that pretty-print =afw_seq/think= thoughts as readable Org prose.
+
+* Consequences
+- Prevents split-brain edits on reopened turns and protects =(interactive "r")= commands on initial open.
+- Enables cross-turn Org element reuse via the session-scoped stack.
+- Keeps conversation timelines fast and scannable while preserving full trace depth.
