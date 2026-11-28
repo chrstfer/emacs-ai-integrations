@@ -52,7 +52,7 @@ Avoid overloaded architecture words in specifications, ADRs, and docstrings.
 - *Harness* :: An external AI runtime or CLI (starting with Antigravity CLI =agy=) that owns transcript state, invokes the editor for a **Turn**, and consumes the committed target file.
 - *Turn Lineage* :: Four provenance fields (=turn_id=, =session_id=, =parent_turn_id=, =turn_seq=) stored in both each **Turn File** =:PROPERTIES:= drawer and the **Turn Index**.
 - *Turn Object* :: One complete Org element (headline subtree, list item with nested items, block, or paragraph) captured from a **Turn** buffer.
-- *Turn Object Stack* :: A buffer-local LIFO stack inside an active **Turn** buffer supporting cut, copy, pop, LIFO/=C-u= FIFO pop-all, and interactive sorting or reordering.
+- *Turn Object Stack* :: A session-scoped in-memory LIFO stack persisting across **Turn** buffers in an Emacs process, supporting cut, copy, pop, LIFO/=C-u= FIFO pop-all, and interactive sorting or reordering.
 - *Input Template* :: A reusable prompt skeleton loaded from template directories or Org headings and expanded via pure ={{token}}= substitution (=project=, =cwd=, =date=, =model=, =conversation_id=).
 - *Canonical Document (=Canonical IR=)* :: A pure, immutable, frozen-slotted AST (=Document=, =Headline=, =Section=, =Paragraph=, =Table=, =SrcBlock=, =Link=, =FootnoteDefinition=) decoupling N input formats from M output targets in O(N + M).
 - *Inference Provider* (=on-hold=, [[file:docs/adr/transforms/0006-cross-language-inference-provider-contract.org][ADR-0006]]) :: A pluggable backend **Adapter** satisfying the cross-language synchronous and asynchronous inference **Interface**.

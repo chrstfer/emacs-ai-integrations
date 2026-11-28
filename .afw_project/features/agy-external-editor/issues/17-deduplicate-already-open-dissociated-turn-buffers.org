@@ -1,0 +1,24 @@
+#+TITLE: Issue 17: Deduplicate Already-Open Dissociated Turn Buffers
+
+* Reuse Already-Open Dissociated Turn Buffers on Reopen or New emacsclient
+:PROPERTIES:
+:ID: agy-ed-17
+:FEATURE_SLUG: agy-external-editor
+:TYPE: task
+:STATUS: open
+:BLOCKED_BY: #16
+:ADR: [[file:../../../../docs/adr/storage/0001-persistent-edits-cache-and-dissociated-buffer.org][ADR-0001]]
+:WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration.el, dist/lisp/ai-integration/ai-integration-core.el, tests/
+:END:
+
+Setting =buffer-file-name= to =nil= during dissociation hides live turn buffers from Emacs =get-file-buffer=.
+Reopening the same turn =.org= file via a cache file or a second =emacsclient= call currently creates a duplicate staging buffer.
+
+** Deliverables
+- Lookup existing live turn buffers by canonical =(file-truename turn-file)= in =ai-integration-core.el= and =ai-integration.el=.
+- Reuse the existing buffer without overwriting unsaved in-memory edits, handing off any new =server-buffer-clients= and updated =AI_INTEGRATION_TARGET= path before switching the window and killing the duplicate file buffer.
+- Synchronize =ai-integration.org= and add ERT coverage for both cache reopen and second =emacsclient= handoff.
+
+** Acceptance Criteria
+- [ ] Reopening an already-open turn file switches to the existing dissociated buffer without creating a duplicate buffer or losing unsaved edits.
+- [ ] Batch byte-compilation with =byte-compile-error-on-warn t= and ERT tests pass.

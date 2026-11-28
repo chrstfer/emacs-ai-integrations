@@ -14,10 +14,11 @@
 Emacs UI exploration of conversations and sent user responses requires a structured Python query submodule over brain directories and SQLite turn records.
 
 ** Deliverables
-- Add =dist/src/agent_doc_transforms/harnesses/agy_brain.py= to enumerate conversations, parent/subagent hierarchies, artifacts, and token metrics.
+- Add =dist/src/agent_doc_transforms/harnesses/agy_brain.py= to enumerate conversations, parent/subagent hierarchies, artifacts, and token metrics cleanly read-only.
 - Expose active and pruned =/rewind= branches per conversation by building on =agy_transcript= branch parsing.
-- Join transcript =USER_INPUT= steps against =turns.sqlite3= records to surface exact sent user responses and staged turn file paths.
-- Expose JSON and Org subcommands under =cli.py brain= and add unit tests in =tests/doc_transforms/=.
+- Extract structured inter-turn *Turn Trace* records (=thinking= blocks, =tool_calls= paired with =MODEL= =GENERIC= outputs, and =call_mcp_tool= invocations with =ServerName=, =ToolName=, and parsed =Arguments=) from =transcript_full.jsonl=.
+- Join transcript =USER_INPUT= steps against =turns.sqlite3= by =session_id == conversation_id= and timestamp (with =USER_INPUT= fallback) to surface exact sent user responses and staged turn file paths.
+- Expose JSON and Org subcommands under =cli.py brain= (=list=, =show=, =tree=) and add unit tests in =tests/doc_transforms/=.
 
 ** Acceptance Criteria
 - [ ] =cli.py brain list= and =cli.py brain show <id>= emit deterministic JSON and Org summaries joining transcripts and =turns.sqlite3=.

@@ -7,10 +7,11 @@
 :TYPE: task
 :STATUS: open
 :BLOCKED_BY: #02, #07
+:ADR: [[file:../../../../docs/adr/emacs/0005-ai-integration-subpackage-abstraction-and-session-edits.org][ADR-0005]]
 :WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-edit.el, tests/test_ai_integration.el
 :END:
 
-Implement a buffer-local per-turn Org element stack in =dist/lisp/ai-integration/ai-integration-edit.el= supporting cut-to-stack, copy-to-stack, pop, LIFO/=C-u= FIFO pop-all, and interactive stack sorting/reordering via =ai-integration-ui.el=.
+Implement a session-scoped in-memory Org element stack in =dist/lisp/ai-integration/ai-integration-edit.el= persisting across turn buffers within the Emacs process so cut objects survive across turn frames, supporting cut-to-stack, copy-to-stack, pop, LIFO/=C-u= FIFO pop-all, and interactive stack sorting/reordering via =ai-integration-ui.el=.
 
 ** Deliverables
 - Push complete Org elements at point (entire subtree on a headline, list item with nested sub-items, block, paragraph) via both cut-to-stack and copy-to-stack commands.

@@ -61,7 +61,7 @@ Horizon 1 delivered immediate daily editing ergonomics, branch-safe transcript p
 | =emacs-package-submodules= | =elisp-mod-13= | Added =C-c j i= / =o= nav jumps, =ai-integration-global-mode= (=C-c A=), and editor cycling | =S4= / =ai-integration-global.el=, =nav.el= |
 | =agent-doc-transforms= | =adt-13= | Supported =/rewind= branch-aware transcript parsing via =step_index= | =S6= / =harnesses/agy.py= |
 | =agy-external-editor= | =agy-ed-16= | Enabled read-only detection for archived or closed turn files | =S4= / =ai-integration-edit.el= |
-| =agy-external-editor= | =agy-ed-17= | Reduced Python CLI and Emacs startup latency on =Ctrl+g= open | =S5= / =agy-emacs-editor=, =cli.py= |
+| =agy-external-editor= | =latency-opt= | Reduced Python CLI and Emacs startup latency on =Ctrl+g= open | =S5= / =agy-emacs-editor=, =cli.py= |
 | =agent-doc-transforms= | =adt-ir-quick= | Applied low-risk IR quick wins (=descend=, iterative =plain_text=, =EMOJI_RE=) | =S1= / =ir/transforms.py=, =traversal.py= |
 | =agent-doc-transforms= | =repo-hygiene= | Normalized =__pycache__= permissions to =0755= and preserved =bot-context.el= | =S8= / =docs/examples/= |
 
@@ -83,8 +83,9 @@ Horizon 2A delivers immediate conversation observability, prompt templates, cach
 
 | Feature Slug | Ticket ID | Deliverable | Seam / Module |
 |--------------+-----------+-------------+---------------|
-| =agent-doc-transforms= | =adt-14= | Build read-only Python brain explorer (=brain list/show/tree=, JSON/Org, =turns.sqlite3= + =USER_INPUT= join) | =S1=, =S6= / =harnesses/agy_brain.py= |
+| =agent-doc-transforms= | =adt-14= | Build read-only Python brain explorer (=brain list/show/tree=, JSON/Org, =turns.sqlite3= join, plus =thinking=/=tool_calls=/=MCP= traces) | =S1=, =S6= / =harnesses/agy_brain.py= |
 | =agy-external-editor= | =agy-ed-status= | Wire live SQLite =committed= / =aborted= transitions into =ai-integration-agy-commit= and =abort= | =S2=, =S4= / =ai-integration.el= |
+| =agy-external-editor= | =agy-ed-17= | Deduplicate already-open dissociated turn buffers on reopen or second =emacsclient= | =S4= / =ai-integration-core.el=, =ai-integration.el= |
 | =emacs-package-submodules= | =elisp-mod-05= | Extract =ai-integration-templates.el= with ={{token}}= and =dist/templates/default-templates.org= | =S4= / =ai-integration-templates.el= |
 | =emacs-package-submodules= | =elisp-mod-09= | Extract =ai-integration-cache.el= integrating DB and =ai-turn-search= | =S2=, =S3= / =ai-integration-cache.el= |
 
@@ -105,11 +106,11 @@ Horizon 2B executes two high-**Leverage** refactors: the full =ir= v2 traversal 
 
 | Feature Slug | Ticket ID | Deliverable | Seam / Module |
 |--------------+-----------+-------------+---------------|
-| =agent-doc-transforms= | =adt-ir-v2-p1= | Narrow =BlockElement= union (=SubstructuralNode=) with zero legacy aliases | =S1= / =ir/nodes.py= |
+| =agent-doc-transforms= | =adt-ir-v2-p1= | Narrow =BlockElement= union (=SubstructuralNode=) atomically with zero legacy aliases | =S1= / =ir/nodes.py= |
 | =agent-doc-transforms= | =adt-ir-v2-p2= | Implement iterative stack-safe splicing and =Prune= in =traversal.py= | =S1= / =ir/traversal.py= |
 | =agent-doc-transforms= | =adt-ir-v2-p3= | Add =TransformContext= and =TypeDispatch= single-pass fusion | =S1= / =ir/traversal.py= |
-| =agent-doc-transforms= | =adt-ir-v2-p4= | Consolidate =ir/transforms.py= passes and sync =agent-doc-transforms.org= | =S1=, =S8= / =ir/transforms.py= |
-| =emacs-package-submodules= | =elisp-mod-03= | Add turn object cut, copy, pop, and sort stack in =edit.el= | =S4= / =ai-integration-edit.el= |
+| =agent-doc-transforms= | =adt-ir-v2-p4= | Consolidate =ir/transforms.py= passes, sync =agent-doc-transforms.org=, extract =immutable-ast-ir-design= skill | =S1=, =S8= / =ir/transforms.py= |
+| =emacs-package-submodules= | =elisp-mod-03= | Add session-scoped turn object stack across buffers (cut, copy, pop, sort) | =S4= / =ai-integration-edit.el= |
 | =emacs-package-submodules= | =elisp-mod-10= | Extract =ai-integration-sessions.el= for multi-session discovery | =S2=, =S4= / =ai-integration-sessions.el= |
 | =agy-external-editor= | =agy-ed-12= | Prune untouched aborted turn files and stale turn rows | =S2=, =S7= / =edit.el=, =db.el= |
 | =emacs-package-submodules= | =elisp-mod-06= | Retire legacy =ai-integration.el= monolith behind =agy= adapter and facade | =S4=, =S8= / =ai-integration.el= |
@@ -130,7 +131,7 @@ Horizon 3 surfaces Antigravity brain directories, artifacts, transcripts, and se
 
 | Feature Slug | Ticket ID | Deliverable | Seam / Module |
 |--------------+-----------+-------------+---------------|
-| =emacs-package-submodules= | =elisp-mod-14= | Build Emacs conversation, brain artifact, and sent-response explorer UI | =S2=, =S3=, =S4= / =ai-integration-explorer.el= |
+| =emacs-package-submodules= | =elisp-mod-14= | Build Emacs conversation explorer UI (paired timeline, =?= menu, and =thinking=/=tool_calls=/=MCP= trace buffers) | =S2=, =S3=, =S4= / =ai-integration-explorer.el= |
 
 *** Exit Criteria
 - Users inspect any conversation transcript, brain artifact, and sent prompt timeline from Emacs without leaving the editor.
@@ -147,12 +148,12 @@ Org-mode linting remains deferred until a declarative rule library is chosen.
 
 | Feature Slug | Ticket ID | Deliverable | Seam / Module |
 |--------------+-----------+-------------+---------------|
-| =agent-doc-transforms= | =adt-harness-2= | Add second CLI harness **Adapter** validating =S6= =HarnessProtocol= | =S6= / =harnesses/= |
+| =agent-doc-transforms= | =adt-harness-2= | Add Claude Code CLI as second =S6= =HarnessProtocol= **Adapter** | =S6= / =harnesses/= |
 | =emacs-package-submodules= | =elisp-mod-12= | Deliver =ai-integration-doc-transforms-mode= minor mode over =S1= CLI | =S1=, =S4= / =doc-transforms.el= |
 | =emacs-package-submodules= | =elisp-mod-11= | Implement =ai-integration-inference-provider.el= (=on-hold= until needed) | =S9= / =inference-provider.el= |
 | =agent-doc-transforms= | =adt-ai-layer= | Implement =ai/= protocols and pure prompt **Module** (=on-hold= until needed) | =S9= / =ai/= |
 | =emacs-ui-ecosystem-integrations= | =ui-eco-01= | Add optional =corfu=, =vertico=, =consult=, and =embark= adapters over =ui.el= | =S4= / =ai-integration-ui.el= |
-| =agent-doc-transforms= | =skill-extract= | Merge =seam-cataloging= skill and publish =immutable-ast-ir-design= skill | =S1=, =S8= / =docs/notes-immutable-ast-ir-skill.org= |
+| =agent-doc-transforms= | =skill-extract= | Merge =seam-cataloging= skill after Horizon 2B extracts =immutable-ast-ir-design= | =S1=, =S8= / =docs/notes-immutable-ast-ir-skill.org= |
 | =agent-doc-transforms= | =org-lint-defer= | Evaluate declarative rule engine before authoring any Org-mode linter | =S1= / =formats/org/= |
 
 *** Exit Criteria

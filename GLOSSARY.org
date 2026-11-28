@@ -36,7 +36,8 @@
 - *Dual-Writer Contract* :: Shared idempotent DDL, pragmas (=WAL=, =NORMAL=, =foreign_keys=ON=, =busy_timeout=3000=, =user_version=1=), and =BEGIN IMMEDIATE= transaction rules shared by Python and Emacs.
 - *Turn Search Seam* :: Opaque CLI contract exposed by =dist/bin/ai-turn-search= returning JSON or TSV matches without leaking =rg= flags to callers.
 - *Layout Width Seam* :: Cross-process contract passing =min(tput cols - 4, fill_column)= (fallback =100=) from =dist/bin/agy-emacs-editor= to =--max-table-width= and =ai-integration-fill-column=.
-- *Turn Object Stack* :: Buffer-local LIFO stack in =ai-integration-edit.el= supporting cut, copy, pop, LIFO/=C-u= FIFO pop-all, and five UI sort presets.
+- *Turn Object Stack* :: Session-scoped in-memory LIFO stack persisting across turn buffers in an Emacs process, supporting cut, copy, pop, LIFO/=C-u= FIFO pop-all, and five UI sort presets.
+- *Turn Trace* :: Intermediate =thinking=, =tool_calls= (paired with =GENERIC= tool outputs), and =call_mcp_tool= invocations recorded between a user prompt and final assistant reply.
 - *Input Template* :: Reusable prompt skeleton loaded from template directories or Org headings and expanded with pure ={{token}}= placeholders.
 - *Staging Buffer* :: Dissociated Org-mode buffer (=*agy:<project>*=, running =ai-integration-agy-org-mode=) displaying =* Last Agent Message= and editable =* Input=.
 - *Target Temp File* :: Temporary =.txt= file owned by =agy= whose contents populate the CLI prompt box on commit.
