@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::pipelines][pipelines]]
 """Composable middleware IR AST engine and Primary Document Templates."""
 
 import re
@@ -611,3 +612,4 @@ __all__ = [
     "render_chat_turn",
     "split_yaml_frontmatter",
 ]
+# pipelines ends here

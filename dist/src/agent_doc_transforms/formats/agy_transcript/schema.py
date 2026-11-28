@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::agy-tr-schema][agy-tr-schema]]
 """Typed schema definitions for pure Antigravity JSONL transcript parsing."""
 
 from dataclasses import dataclass
@@ -100,3 +101,4 @@ __all__ = [
     "TranscriptParseResult",
     "WorkspaceOwnershipScore",
 ]
+# agy-tr-schema ends here

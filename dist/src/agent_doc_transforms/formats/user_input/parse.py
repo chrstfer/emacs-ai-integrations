@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::user-input-parse][user-input-parse]]
 """Fault-tolerant parser for unstructured user drafts and Org-mode drafts."""
 
 import re
@@ -279,3 +280,4 @@ __all__ = [
     "parse_user_input_result",
     "shift_user_input",
 ]
+# user-input-parse ends here

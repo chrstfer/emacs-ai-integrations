@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::ir-init][ir-init]]
 """Pure canonical IR AST models and functional tree utilities (ADR-0008)."""
 
 from agent_doc_transforms.ir.nodes import (
@@ -95,3 +96,4 @@ __all__ = [
     "transform",
     "walk",
 ]
+# ir-init ends here

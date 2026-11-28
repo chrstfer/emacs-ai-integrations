@@ -56,7 +56,6 @@ This configuration registers zero global =org-mode-hook= or =server-visit-hook= 
     (ai-integration-agy-reduce-input-headings t)
     ;; Optional template sources (set either or both):
     ;; (ai-integration-agy-template-directory "~/org/edit_templates/ai_integrations/")
-    ;; TODO: write a template file to disk if none exists
     (ai-integration-agy-template-file "~/org/edit_templates/ai_integrations.org")
     ;; (ai-integration-agy-default-template "default")
     :config

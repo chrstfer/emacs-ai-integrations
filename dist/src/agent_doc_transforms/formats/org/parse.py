@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::org-parse][org-parse]]
 """Org-mode vertical-slice parser targeting canonical IR AST nodes."""
 
 import re
@@ -1055,3 +1056,4 @@ def parse_org(
 
 
 __all__ = ["parse_org", "parse_org_inline"]
+# org-parse ends here

@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::harnesses-init][harnesses-init]]
 """Harness adapters for AI CLI session discovery and transcript reading."""
 
 from agent_doc_transforms.harnesses.agy import (
@@ -43,3 +44,4 @@ __all__ = [
     "prefer_full_transcript",
     "to_dict",
 ]
+# harnesses-init ends here

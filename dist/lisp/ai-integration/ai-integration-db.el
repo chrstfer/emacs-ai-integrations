@@ -1,6 +1,6 @@
 ;;; ai-integration-db.el --- Native SQLite turn metadata index -*- lexical-binding: t; -*-
 
-;; [[file:../../../ai-integration.org::ai-integration-db-topmatter][ai-integration-db-topmatter]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-db-topmatter][ai-integration-db-topmatter]]
 ;; Author: chrstfer
 ;; Version: 0.3.0
 ;; Package-Requires: ((emacs "31.1"))
@@ -24,7 +24,7 @@
 (require 'ai-integration-core)
 ;; ai-integration-db-topmatter ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-db-customizations][ai-integration-db-customizations]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-db-customizations][ai-integration-db-customizations]]
 (defconst ai-integration-db-schema-version 1
   "Minimum `PRAGMA user_version' required for `turns.sqlite3'.")
 
@@ -116,7 +116,7 @@ When nil, `ai-integration-db-default-path' uses `turns.sqlite3' inside
   :group 'ai-integration)
 ;; ai-integration-db-customizations ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-db-public-api][ai-integration-db-public-api]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-db-public-api][ai-integration-db-public-api]]
 (defun ai-integration-db-default-path ()
   "Return the default path to `turns.sqlite3'."
   (cond
@@ -541,7 +541,7 @@ Ordered by `turn_seq ASC'."
    (list parent-turn-id)))
 ;; ai-integration-db-public-api ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-db-internal-helpers][ai-integration-db-internal-helpers]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-db-internal-helpers][ai-integration-db-internal-helpers]]
 (defun ai-integration-db--require-non-empty (value label)
   "Signal an error unless VALUE is a non-empty string for LABEL."
   (unless (and (stringp value) (not (string-empty-p value)))
@@ -613,7 +613,7 @@ Ordered by `turn_seq ASC'."
             rows)))
 ;; ai-integration-db-internal-helpers ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-db-footmatter][ai-integration-db-footmatter]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-db-footmatter][ai-integration-db-footmatter]]
 (provide 'ai-integration-db)
 ;;; ai-integration-db.el ends here
 ;; ai-integration-db-footmatter ends here

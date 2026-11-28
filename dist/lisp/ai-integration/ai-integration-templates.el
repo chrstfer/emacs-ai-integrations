@@ -1,6 +1,6 @@
 ;;; ai-integration-templates.el --- Prompt template discovery and expansion -*- lexical-binding: t; -*-
 
-;; [[file:../../../ai-integration.org::ai-integration-templates-topmatter][ai-integration-templates-topmatter]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-templates-topmatter][ai-integration-templates-topmatter]]
 ;; Author: chrstfer
 ;; Version: 0.3.0
 ;; Package-Requires: ((emacs "29.1") (org "9.6"))
@@ -21,7 +21,7 @@
 (require 'ai-integration-ui)
 ;; ai-integration-templates-topmatter ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-templates-customizations][ai-integration-templates-customizations]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-templates-customizations][ai-integration-templates-customizations]]
 (defun ai-integration-templates--locate-default-org-file ()
   "Return the path to `dist/templates/default-templates.org' when found."
   (when-let* ((source (or load-file-name
@@ -54,7 +54,7 @@
   "List of placeholder token names expanded by `ai-integration-templates-expand'.")
 ;; ai-integration-templates-customizations ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-templates-public-api][ai-integration-templates-public-api]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-templates-public-api][ai-integration-templates-public-api]]
 (defun ai-integration-templates-context-alist ()
   "Return an alist of session metadata for template placeholder expansion.
 Reads `AI_INTEGRATION_CWD', `:MODEL:', `:CONVERSATION_ID:', active
@@ -224,7 +224,7 @@ When NAME is nil, prompts via `ai-integration-ui-pick' with previews."
   (ai-integration-templates-insert ai-integration-templates-default))
 ;; ai-integration-templates-public-api ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-templates-internal-functions][ai-integration-templates-internal-functions]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-templates-internal-functions][ai-integration-templates-internal-functions]]
 (defun ai-integration-templates--pick (prompt)
   "Prompt for a template using `ai-integration-ui-pick' with PROMPT."
   (let ((templates (ai-integration-templates-list)))
@@ -331,7 +331,7 @@ When NAME is nil, prompts via `ai-integration-ui-pick' with previews."
     (cons (min body-start subtree-end) subtree-end)))
 ;; ai-integration-templates-internal-functions ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-templates-footmatter][ai-integration-templates-footmatter]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-templates-footmatter][ai-integration-templates-footmatter]]
 (provide 'ai-integration-templates)
 ;;; ai-integration-templates.el ends here
 ;; ai-integration-templates-footmatter ends here

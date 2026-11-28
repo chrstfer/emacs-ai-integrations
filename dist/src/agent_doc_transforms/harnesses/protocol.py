@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::harnesses-protocol][harnesses-protocol]]
 """Runtime-checkable protocol for AI coding harness session adapters."""
 
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
@@ -38,3 +39,4 @@ class HarnessAdapter(Protocol):
 
 
 __all__ = ["HarnessAdapter"]
+# harnesses-protocol ends here

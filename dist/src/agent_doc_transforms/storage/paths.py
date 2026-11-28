@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::storage-paths][storage-paths]]
 """Filesystem paths, XDG cache resolution, and turn ID helpers."""
 
 import os
@@ -118,3 +119,4 @@ def create_turn_file_path(
         candidate = turns_session_dir / f"{base_name}-{suffix}.org"
         suffix += 1
     return candidate
+# storage-paths ends here

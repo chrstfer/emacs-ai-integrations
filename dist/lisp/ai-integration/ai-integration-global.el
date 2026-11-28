@@ -1,6 +1,6 @@
 ;;; ai-integration-global.el --- Global minor mode and active editor cycling -*- lexical-binding: t; -*-
 
-;; [[file:../../../ai-integration.org::ai-integration-global-topmatter][ai-integration-global-topmatter]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-global-topmatter][ai-integration-global-topmatter]]
 ;; Author: chrstfer
 ;; Version: 0.1.0
 ;; Package-Requires: ((emacs "29.1") (org "9.6"))
@@ -21,7 +21,7 @@
 (defvar ai-integration-artifact-mode)
 ;; ai-integration-global-topmatter ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-global-customizations][ai-integration-global-customizations]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-global-customizations][ai-integration-global-customizations]]
 (defvar ai-integration-global--bound-prefix-key nil
   "Prefix key currently bound in `ai-integration-global-mode-map'.")
 
@@ -51,7 +51,7 @@
   :group 'ai-integration)
 ;; ai-integration-global-customizations ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-global-public-api][ai-integration-global-public-api]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-global-public-api][ai-integration-global-public-api]]
 (defun ai-integration-global-active-editor-buffers ()
   "Return live, writable `agy' editor buffers sorted by buffer name.
 Includes buffers whose major mode derives from `ai-integration-agy-org-mode'
@@ -145,7 +145,7 @@ When BACKWARD is non-nil, cycle in reverse buffer-name order."
     (ai-integration-global--apply-prefix-key ai-integration-global-prefix-key)))
 ;; ai-integration-global-public-api ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-global-footmatter][ai-integration-global-footmatter]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-global-footmatter][ai-integration-global-footmatter]]
 (provide 'ai-integration-global)
 ;;; ai-integration-global.el ends here
 ;; ai-integration-global-footmatter ends here

@@ -1,6 +1,6 @@
 ;;; ai-integration-ui.el --- Shared UI toolkit for AI integrations -*- lexical-binding: t; -*-
 
-;; [[file:../../../ai-integration.org::ai-integration-ui-topmatter][ai-integration-ui-topmatter]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-ui-topmatter][ai-integration-ui-topmatter]]
 ;; Author: chrstfer
 ;; Version: 0.3.0
 ;; Package-Requires: ((emacs "31.1"))
@@ -39,7 +39,7 @@
 (defvar ai-integration-ui--next-id)
 ;; ai-integration-ui-topmatter ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-ui-customizations][ai-integration-ui-customizations]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-ui-customizations][ai-integration-ui-customizations]]
 (defcustom ai-integration-ui-default-sort-preset 'push-order
   "Default ADR-0007 sort preset used by `ai-integration-ui-sort-items'."
   :type '(choice (const :tag "Push Order (oldest first)" push-order)
@@ -58,7 +58,7 @@
   "Alist mapping ADR-0007 sort preset symbols to human-readable labels.")
 ;; ai-integration-ui-customizations ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-ui-public-api][ai-integration-ui-public-api]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-ui-public-api][ai-integration-ui-public-api]]
 (cl-defun ai-integration-ui-pick
     (prompt candidates &key format-fn annotate-fn (require-match t)
             default initial-input history)
@@ -368,7 +368,7 @@ When called interactively, prompts for PRESET using
    :setup-children ai-integration-ui--build-menu-children])
 ;; ai-integration-ui-public-api ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-ui-internal-variables][ai-integration-ui-internal-variables]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-ui-internal-variables][ai-integration-ui-internal-variables]]
 (defvar ai-integration-ui--menu-actions nil
   "Registered dynamic actions for `ai-integration-ui-menu'.
 Each entry is a plist with `:group', `:key', `:description', `:command',
@@ -402,7 +402,7 @@ and optional `:predicate'.")
   "Monotonic buffer-local counter for generating unique row IDs.")
 ;; ai-integration-ui-internal-variables ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-ui-internal-functions][ai-integration-ui-internal-functions]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-ui-internal-functions][ai-integration-ui-internal-functions]]
 (defun ai-integration-ui--alist-lookup (alist key)
   "Look up KEY in ALIST, matching keyword or stripped symbol keys."
   (let ((alt-key (if (keywordp key)
@@ -673,7 +673,7 @@ When TARGET-ID is non-nil, move point onto that row after rendering."
       (transient-parse-suffixes 'ai-integration-ui-menu specs))))
 ;; ai-integration-ui-internal-functions ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-ui-footmatter][ai-integration-ui-footmatter]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-ui-footmatter][ai-integration-ui-footmatter]]
 (provide 'ai-integration-ui)
 ;;; ai-integration-ui.el ends here
 ;; ai-integration-ui-footmatter ends here

@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::gfm-table-el][gfm-table-el]]
 """Width-aware table.el ASCII grid renderer and [fn:tbl-N] link extractor."""
 
 import re
@@ -539,3 +540,4 @@ __all__ = [
     "render_table_el",
     "wrap_table_el_cell",
 ]
+# gfm-table-el ends here

@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::storage-db][storage-db]]
 """SQLite WAL turns index, lineage tracking, and disk rebuild."""
 
 import importlib.resources
@@ -512,3 +513,4 @@ def rebuild_index_from_disk(
         conn.close()
 
     return len(scanned)
+# storage-db ends here

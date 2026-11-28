@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::harnesses-agy][harnesses-agy]]
 """Antigravity CLI (agy) harness adapter with strict cross-session isolation."""
 
 import json
@@ -299,3 +300,4 @@ __all__ = [
     "default_brain_dir",
     "prefer_full_transcript",
 ]
+# harnesses-agy ends here

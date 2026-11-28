@@ -1,6 +1,6 @@
 ;;; ai-integration-cache.el --- Cache management and turn search -*- lexical-binding: t; -*-
 
-;; [[file:../../../ai-integration.org::ai-integration-cache-topmatter][ai-integration-cache-topmatter]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-cache-topmatter][ai-integration-cache-topmatter]]
 ;; Author: chrstfer
 ;; Version: 0.3.0
 ;; Package-Requires: ((emacs "31.1"))
@@ -24,7 +24,7 @@
 (require 'ai-integration-ui)
 ;; ai-integration-cache-topmatter ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-cache-customizations][ai-integration-cache-customizations]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-cache-customizations][ai-integration-cache-customizations]]
 (defun ai-integration-cache-locate-search-command (&optional start-dir)
   "Locate the `ai-turn-search' executable across seam S3.
 Checks `../../bin/ai-turn-search' relative to START-DIR (or the directory
@@ -77,7 +77,7 @@ custom or fake executable path for testing."
   :group 'ai-integration)
 ;; ai-integration-cache-customizations ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-cache-public-api][ai-integration-cache-public-api]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-cache-public-api][ai-integration-cache-public-api]]
 (cl-defun ai-integration-cache-search
     (query &key harness project session limit cache-dir)
   "Search turn Org files for QUERY via `ai-integration-cache-search-command'.
@@ -392,7 +392,7 @@ and `:db-path'."
  "Cache & Search" "i" "Cache status summary" #'ai-integration-cache-status)
 ;; ai-integration-cache-public-api ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-cache-internal-helpers][ai-integration-cache-internal-helpers]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-cache-internal-helpers][ai-integration-cache-internal-helpers]]
 (defun ai-integration-cache--normalize-search-match (raw)
   "Normalize raw JSON match plist RAW into canonical `:turn-id' plist."
   (list :turn-id (or (plist-get raw :turn-id) (plist-get raw :turn_id))
@@ -572,7 +572,7 @@ and `:db-path'."
     (string-to-number (string-trim str))))
 ;; ai-integration-cache-internal-helpers ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-cache-footmatter][ai-integration-cache-footmatter]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-cache-footmatter][ai-integration-cache-footmatter]]
 (provide 'ai-integration-cache)
 ;;; ai-integration-cache.el ends here
 ;; ai-integration-cache-footmatter ends here

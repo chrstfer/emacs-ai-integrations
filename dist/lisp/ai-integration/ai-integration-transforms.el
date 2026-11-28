@@ -1,6 +1,6 @@
 ;;; ai-integration-transforms.el --- Interactive document transforms -*- lexical-binding: t; -*-
 
-;; [[file:../../../ai-integration.org::ai-integration-transforms-topmatter][ai-integration-transforms-topmatter]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-transforms-topmatter][ai-integration-transforms-topmatter]]
 ;; Author: chrstfer
 ;; Version: 0.1.0
 ;; Package-Requires: ((emacs "29.1") (org "9.6"))
@@ -19,7 +19,7 @@
 (require 'subr-x)
 ;; ai-integration-transforms-topmatter ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-transforms-customizations][ai-integration-transforms-customizations]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-transforms-customizations][ai-integration-transforms-customizations]]
 (defgroup ai-integration-transforms nil
   "Interactive document transforms backed by `agent_doc_transforms'."
   :group 'ai-integration
@@ -48,7 +48,7 @@ When a list of strings, specifies the command prefix before `-m'."
   :group 'ai-integration-transforms)
 ;; ai-integration-transforms-customizations ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-transforms-public-api][ai-integration-transforms-public-api]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-transforms-public-api][ai-integration-transforms-public-api]]
 (defvar-keymap ai-integration-doc-transforms-mode-map
   :doc "Keymap for `ai-integration-doc-transforms-mode'.
 Reserves the `C-c C-t' prefix for future middleware, profile, and AST commands."
@@ -67,7 +67,7 @@ profile selection, and document AST inspection commands."
   :group 'ai-integration-transforms)
 ;; ai-integration-transforms-public-api ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-transforms-interactive-commands][ai-integration-transforms-interactive-commands]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-transforms-interactive-commands][ai-integration-transforms-interactive-commands]]
 ;;;###autoload
 (defun ai-integration-gfm-to-org (&optional arg)
   "Convert GitHub-Flavored Markdown to Org-mode using `agent_doc_transforms'.
@@ -105,7 +105,7 @@ writes the converted Org output into `*ai-integration-gfm-to-org*' in
         (org-mode)))))
 ;; ai-integration-transforms-interactive-commands ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-transforms-helpers][ai-integration-transforms-helpers]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-transforms-helpers][ai-integration-transforms-helpers]]
 (defun ai-integration-transforms--repo-root ()
   "Return the repository root containing `dist/src' or `pyproject.toml', or nil."
   (or (locate-dominating-file default-directory "pyproject.toml")
@@ -193,7 +193,7 @@ Returns the converted string or signals a `user-error' on failure."
         (delete-file stderr-file)))))
 ;; ai-integration-transforms-helpers ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-transforms-footmatter][ai-integration-transforms-footmatter]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-transforms-footmatter][ai-integration-transforms-footmatter]]
 (provide 'ai-integration-transforms)
 ;;; ai-integration-transforms.el ends here
 ;; ai-integration-transforms-footmatter ends here

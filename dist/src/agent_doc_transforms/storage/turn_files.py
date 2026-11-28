@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::storage-turn-files][storage-turn-files]]
 """Atomic turn Org file I/O (0600) and metadata extraction."""
 
 import os
@@ -140,3 +141,4 @@ def parse_turn_file_metadata(path: Path) -> TurnFileMetadata:
         transcript_path=transcript_path,
         input_preview=input_preview,
     )
+# storage-turn-files ends here

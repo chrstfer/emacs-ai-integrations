@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::gfm-parse][gfm-parse]]
 """Pure zero-I/O GitHub Flavored Markdown parser producing canonical IR nodes."""
 
 import re
@@ -750,3 +751,4 @@ __all__ = [
     "parse_gfm",
     "parse_gfm_inline",
 ]
+# gfm-parse ends here

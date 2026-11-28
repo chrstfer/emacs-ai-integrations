@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::agy-tr-init][agy-tr-init]]
 """Pure zero-I/O Antigravity JSONL transcript schema and parser slice."""
 
 from agent_doc_transforms.formats.agy_transcript.parse import (
@@ -49,3 +50,4 @@ __all__ = [
     "score_transcript_workspace_ownership",
     "score_workspace_ownership",
 ]
+# agy-tr-init ends here

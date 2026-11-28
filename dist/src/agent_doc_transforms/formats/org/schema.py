@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::org-schema][org-schema]]
 """Org-mode format options, syntax constants, and block-escaping helpers."""
 
 import re
@@ -84,3 +85,4 @@ __all__ = [
     "format_org_link",
     "unescape_org_block_line",
 ]
+# org-schema ends here

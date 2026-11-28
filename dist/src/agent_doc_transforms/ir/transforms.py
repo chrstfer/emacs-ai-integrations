@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::ir-transforms][ir-transforms]]
 """Pure functional IR-to-IR document transformations."""
 
 import re
@@ -1606,3 +1607,4 @@ __all__ = [
     "transform_grilling_questions",
     "truncate_preview",
 ]
+# ir-transforms ends here

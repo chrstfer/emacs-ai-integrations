@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::harnesses-agy-brain][harnesses-agy-brain]]
 """Read-only Antigravity brain, transcript, Turn Trace, and SQLite turn explorer."""
 
 import json
@@ -1002,3 +1003,4 @@ __all__ = [
     "load_conversation_detail",
     "to_dict",
 ]
+# harnesses-agy-brain ends here

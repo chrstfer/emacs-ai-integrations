@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::agy-tr-parse][agy-tr-parse]]
 """Pure zero-I/O JSONL parser and metadata extractor for Antigravity transcripts."""
 
 import json
@@ -485,3 +486,4 @@ __all__ = [
     "score_transcript_workspace_ownership",
     "score_workspace_ownership",
 ]
+# agy-tr-parse ends here

@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::gfm-init][gfm-init]]
 """GitHub Flavored Markdown parser and table.el layout vertical slice."""
 
 from agent_doc_transforms.formats.gfm.parse import parse_gfm, parse_gfm_inline
@@ -24,3 +25,4 @@ __all__ = [
     "render_table_el",
     "wrap_table_el_cell",
 ]
+# gfm-init ends here

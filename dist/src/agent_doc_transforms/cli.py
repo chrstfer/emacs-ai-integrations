@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::cli][cli]]
 """CLI entry points for agent_doc_transforms."""
 
 import argparse
@@ -479,3 +480,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 __all__ = ["build_parser", "main"]
+# cli ends here

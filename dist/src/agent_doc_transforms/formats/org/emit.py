@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::org-emit][org-emit]]
 """Org-mode vertical-slice layout emitter for canonical IR AST nodes."""
 
 import re
@@ -717,3 +718,4 @@ def emit_org(
 
 
 __all__ = ["emit_org", "emit_org_block", "emit_org_inline"]
+# org-emit ends here

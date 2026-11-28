@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::ir-traversal][ir-traversal]]
 """Pure functional tree traversal and immutable rewrite helpers for IR nodes."""
 
 from dataclasses import replace
@@ -588,3 +589,4 @@ __all__ = [
     "transform",
     "walk",
 ]
+# ir-traversal ends here

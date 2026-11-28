@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::org-init][org-init]]
 """Org-mode vertical slice: schema, parser, and layout emitter."""
 
 from agent_doc_transforms.formats.org.emit import (
@@ -38,3 +39,4 @@ __all__ = [
     "parse_org_inline",
     "unescape_org_block_line",
 ]
+# org-init ends here

@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::storage-cache][storage-cache]]
 """Session-scoped and workspace-keyed transcript pointer cache."""
 
 import hashlib
@@ -229,3 +230,4 @@ def read_cwd_cache(
     target_cache = harness_cache_dir(cache_dir, harness=harness)
     cwd_file = target_cache / "by-cwd" / f"{_cwd_cache_key(cwd)}.json"
     return load_cache_record(cwd_file)
+# storage-cache ends here

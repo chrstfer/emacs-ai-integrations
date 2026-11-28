@@ -1,3 +1,4 @@
+#+INCLUDE: ~/org/includes/org-include.org
 #+TITLE: Project Seam Catalog and Deep-Module Contracts
 #+AUTHOR: chrstfer
 #+DATE: 2026-11-24

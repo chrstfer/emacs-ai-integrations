@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::gfm-schema][gfm-schema]]
 """Configuration options and result types for the GFM parser and table.el renderer."""
 
 from dataclasses import dataclass
@@ -74,3 +75,4 @@ __all__ = [
     "TableElOptions",
     "TableElRenderResult",
 ]
+# gfm-schema ends here

@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::ir-nodes][ir-nodes]]
 """Pure immutable canonical IR AST node definitions modeled after org-element-ast.el."""
 
 from dataclasses import dataclass
@@ -346,3 +347,4 @@ __all__ = [
     "Text",
     "Verbatim",
 ]
+# ir-nodes ends here

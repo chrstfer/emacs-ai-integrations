@@ -1,6 +1,6 @@
 ;;; ai-integration-edit.el --- Turn editing, commit, abort, and save bridge -*- lexical-binding: t; -*-
 
-;; [[file:../../../ai-integration.org::ai-integration-edit-topmatter][ai-integration-edit-topmatter]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-edit-topmatter][ai-integration-edit-topmatter]]
 ;; Author: chrstfer
 ;; Version: 0.3.0
 ;; Package-Requires: ((emacs "29.1") (org "9.6"))
@@ -23,7 +23,7 @@
 (require 'ai-integration-core)
 ;; ai-integration-edit-topmatter ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-edit-customizations][ai-integration-edit-customizations]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-edit-customizations][ai-integration-edit-customizations]]
 (defcustom ai-integration-edit-reduce-input-headings t
   "When non-nil, reduce heading levels inside `* Input' by 1 on commit.
 Because the top-level `* Input' heading is not returned to the harness,
@@ -46,7 +46,7 @@ Set to nil to leave `header-line-format' untouched for harness adapters."
   :group 'ai-integration)
 ;; ai-integration-edit-customizations ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-edit-public-api][ai-integration-edit-public-api]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-edit-public-api][ai-integration-edit-public-api]]
 (defun ai-integration-edit-reduce-heading-levels (text)
   "Reduce every Org heading level in TEXT by 1 star outside verbatim blocks.
 Lines starting with two or more asterisks followed by whitespace outside
@@ -275,7 +275,7 @@ Set to nil to disable the header line."
                  #'ai-integration-edit-write-contents t)))
 ;; ai-integration-edit-public-api ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-edit-internal-helpers][ai-integration-edit-internal-helpers]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-edit-internal-helpers][ai-integration-edit-internal-helpers]]
 (defun ai-integration-edit--verbatim-delimiter-kind (line)
   "Return `(begin . TYPE)' or `(end . TYPE)' when LINE is a verbatim fence.
 Recognizes `#+begin_src', `#+begin_example', `#+begin_verbatim' and their
@@ -288,7 +288,7 @@ corresponding `#+end_*' delimiters case-insensitively, or returns nil."
             (downcase (match-string 2 line))))))
 ;; ai-integration-edit-internal-helpers ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-edit-footmatter][ai-integration-edit-footmatter]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-edit-footmatter][ai-integration-edit-footmatter]]
 (provide 'ai-integration-edit)
 ;;; ai-integration-edit.el ends here
 ;; ai-integration-edit-footmatter ends here

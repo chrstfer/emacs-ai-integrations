@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::user-input-schema][user-input-schema]]
 """Schema types and options for fault-tolerant user-draft parsing."""
 
 from dataclasses import dataclass
@@ -43,3 +44,4 @@ __all__ = [
     "UserInputOptions",
     "VerbatimBlockKind",
 ]
+# user-input-schema ends here

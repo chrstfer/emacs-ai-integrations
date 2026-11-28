@@ -1,6 +1,6 @@
 ;;; ai-integration.el --- Emacs Org-mode integrations for AI CLI tools -*- lexical-binding: t; -*-
 
-;; [[file:../../ai-integration.org::*Package Header and Dependencies][Package Header and Dependencies:2]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Package Header and Dependencies][Package Header and Dependencies:2]]
 ;; Author: chrstfer
 ;; Version: 0.2.0
 ;; Package-Requires: ((emacs "29.1") (org "9.6"))
@@ -32,7 +32,7 @@
                   "ai-integration-core" (existing-buf dup-buf &optional new-target))
 ;; Package Header and Dependencies:2 ends here
 
-;; [[file:../../ai-integration.org::*Customization Group and Session Variables][Customization Group and Session Variables:1]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Customization Group and Session Variables][Customization Group and Session Variables:1]]
 (defgroup ai-integration nil
   "Integrations between GNU Emacs and external AI tools."
   :group 'tools
@@ -120,7 +120,7 @@ or `ai-integration-agy-template-file'.  Set to nil to start blank."
   "Marker recording the user's last editing position inside `* Input'.")
 ;; Customization Group and Session Variables:1 ends here
 
-;; [[file:../../ai-integration.org::*Frame Parameter Handler Integration][Frame Parameter Handler Integration:1]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Frame Parameter Handler Integration][Frame Parameter Handler Integration:1]]
 (defun ai-integration-agy--parse-profile (value)
   "Parse frame or buffer profile VALUE into a canonical symbol.
 Recognizes `artifact-org', `artifact-md', `passthrough', and `chat-turn'."
@@ -221,7 +221,7 @@ Stores the target file path on FRAME and buffer-locally when active."
    #'ai-integration-agy--handle-target-param))
 ;; Frame Parameter Handler Integration:1 ends here
 
-;; [[file:../../ai-integration.org::*Buffer-Scoped Metadata Readers][Buffer-Scoped Metadata Readers:1]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Buffer-Scoped Metadata Readers][Buffer-Scoped Metadata Readers:1]]
 (defun ai-integration-agy--read-buffer-keyword (keyword)
   "Read Org buffer KEYWORD from the first 2048 characters of the buffer."
   (save-excursion
@@ -243,7 +243,7 @@ Stores the target file path on FRAME and buffer-locally when active."
      (t ai-integration-agy-default-fill-column))))
 ;; Buffer-Scoped Metadata Readers:1 ends here
 
-;; [[file:../../ai-integration.org::*Heading Navigation, Folding, and Extraction][Heading Navigation, Folding, and Extraction:1]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Heading Navigation, Folding, and Extraction][Heading Navigation, Folding, and Extraction:1]]
 (defun ai-integration-agy--goto-level1-heading (title)
   "Move point to the first level-1 Org heading titled TITLE outside code blocks.
 Returns non-nil if found, or nil otherwise."
@@ -488,7 +488,7 @@ nested Org heading levels inside the extracted text by 1."
                  ai-integration-agy-last-message-heading)))))
 ;; Heading Navigation, Folding, and Extraction:1 ends here
 
-;; [[file:../../ai-integration.org::*Prompt Template Management][Prompt Template Management:1]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Prompt Template Management][Prompt Template Management:1]]
 (defun ai-integration-agy--read-templates-from-directory (dir)
   "Return an alist of (NAME . CONTENT) templates from files in DIR."
   (when (and dir (file-directory-p dir))
@@ -601,7 +601,7 @@ nested Org heading levels inside the extracted text by 1."
       (ai-integration-agy-replace-input-with-template (car entry)))))
 ;; Prompt Template Management:1 ends here
 
-;; [[file:../../ai-integration.org::*Focus-Safe Server Teardown, Commit, and Abort][Focus-Safe Server Teardown, Commit, and Abort:1]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Focus-Safe Server Teardown, Commit, and Abort][Focus-Safe Server Teardown, Commit, and Abort:1]]
 (defun ai-integration-agy--finish-session ()
   "Close the staging buffer and TTY client frame without raising other frames."
   (let ((buf (current-buffer))
@@ -796,7 +796,7 @@ heading-level reduction."
     (kill-local-variable 'header-line-format)))
 ;; Focus-Safe Server Teardown, Commit, and Abort:1 ends here
 
-;; [[file:../../ai-integration.org::*Minor Mode, Derived Major Mode, and Zero-Global-Hook Activation][Minor Mode, Derived Major Mode, and Zero-Global-Hook Activation:1]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::*Minor Mode, Derived Major Mode, and Zero-Global-Hook Activation][Minor Mode, Derived Major Mode, and Zero-Global-Hook Activation:1]]
 (defvar-keymap ai-integration-agy-edit-mode-map
   :doc "Keymap active in `ai-integration-agy-edit-mode' buffers."
   "C-c C-]" #'ai-integration-agy-commit

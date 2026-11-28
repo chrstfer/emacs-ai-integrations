@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- 2026-11-28 Sat 04:33 -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project Seam Catalog and Deep-Module Contracts</title>
+<meta name="generator" content="Org Mode">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" type="text/css" href="/home/chrstfer/org/includes/simple.css" />
+<link rel="stylesheet" type="text/css" href="/home/chrstfer/org/includes/table-improvements.css" />
+<style> body { grid-template-columns: 1fr min(1600px, 95%) 1fr; } h4 { font-size: 1rem; } h5 { font-size: 0.8rem; } h6 { font-size: 0.5rem; } </style>
+</head>
+<body>
+<div id="content" class="content">
+<h1 class="title">Project Seam Catalog and Deep-Module Contracts</h1>
+<div id="table-of-contents" role="doc-toc">
+<h2>Table of Contents</h2>
+<div id="text-table-of-contents" role="doc-toc">
+<ul>
+<li><a href="#org6cdced1">Overview</a></li>
+<li><a href="#org5c8789b">Seam Discipline Rules</a></li>
+<li><a href="#orgca11f22">Master Seam Matrix</a></li>
+<li><a href="#org04104d7">Detailed Seam Specifications</a>
+<ul>
+<li><a href="#orgf47442f">S1: Canonical IR Seam (<code>dist/src/agent_doc_transforms/ir/</code>)</a></li>
+<li><a href="#orgd2ed0ae">S2: Dual-Writer Turn Index Seam (<code>docs/schema/turns.sql</code>)</a></li>
+<li><a href="#orgaded866">S3: Turn Body Search Seam (<code>dist/bin/ai-turn-search</code>)</a></li>
+<li><a href="#orga4511b8">S4: Turn Editor Lifecycle Seam (<code>dist/lisp/ai-integration/ai-integration-core.el</code>)</a></li>
+<li><a href="#orgbfe22d2">S5: Layout Width Seam (<code>dist/bin/agy-emacs-editor</code> / <code>--max-table-width</code>)</a></li>
+<li><a href="#org97c593b">S6: Harness Transcript Adapter Seam (<code>harnesses/protocol.py</code> / <code>ai-integration-agy.el</code>)</a></li>
+<li><a href="#org6b2e674">S7: Storage and Turn Staging Module (<code>dist/src/agent_doc_transforms/storage/</code>)</a></li>
+<li><a href="#org5551967">S8: Literate Tangle and Detangle Seam (<code>ai-integration.org</code>, <code>agy-integration-setup.org</code>, <code>agent-doc-transforms.org</code>)</a></li>
+<li><a href="#orgd34e4ec">S9: Inference Provider Seam (<code>on-hold</code>, <code>ADR-0006</code>)</a></li>
+</ul>
+</li>
+<li><a href="#orgc5c3178">Wave 4-7 Deepening Guidance</a></li>
+</ul>
+</div>
+</div>
+<div id="outline-container-org6cdced1" class="outline-2">
+<h2 id="org6cdced1">Overview</h2>
+<div class="outline-text-2" id="text-org6cdced1">
+<p>
+This catalog inventories every architectural <b><b>Seam</b></b> and deep <b><b>Module</b></b> across Python, Emacs Lisp, Bash, and literate Org notebooks.
+</p>
+
+<p>
+Use this document to check <b><b>Interface</b></b> contracts, <b><b>Dependency Categories</b></b>, <b><b>Adapter</b></b> counts, and test surfaces during Waves 4 through 7.
+</p>
+</div>
+</div>
+<div id="outline-container-org5c8789b" class="outline-2">
+<h2 id="org5c8789b">Seam Discipline Rules</h2>
+<div class="outline-text-2" id="text-org5c8789b">
+<ol class="org-ol">
+<li>Classify every <b><b>Seam</b></b>'s dependencies as <b>In-process</b>, <b>Local-substitutable</b>, <b>Remote-but-owned</b>, or <b>True external</b>.</li>
+<li>Require two justified <b><b>Adapters</b></b> before introducing an external port. One production <b><b>Adapter</b></b> signals a hypothetical <b><b>Seam</b></b> that must stay minimal.</li>
+<li>Keep <b><b>Internal Seams</b></b> private to a <b><b>Module</b></b>'s <b><b>Implementation</b></b> rather than exposing them on the external <b><b>Interface</b></b>.</li>
+<li>Test across the external <b><b>Interface</b></b> directly. Replace shallow-module tests when deepening rather than layering redundant mocks.</li>
+</ol>
+</div>
+</div>
+<div id="outline-container-orgca11f22" class="outline-2">
+<h2 id="orgca11f22">Master Seam Matrix</h2>
+<div class="outline-text-2" id="text-orgca11f22">
+<table>
+
+
+<colgroup>
+<col  class="org-left">
+
+<col  class="org-left">
+
+<col  class="org-left">
+
+<col  class="org-left">
+
+<col  class="org-left">
+
+<col  class="org-left">
+</colgroup>
+<thead>
+<tr>
+<th scope="col" class="org-left">ID</th>
+<th scope="col" class="org-left">Seam</th>
+<th scope="col" class="org-left">Location</th>
+<th scope="col" class="org-left">Scope</th>
+<th scope="col" class="org-left">Dependency Category</th>
+<th scope="col" class="org-left">Adapters</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="org-left">S1</td>
+<td class="org-left">Canonical IR Seam</td>
+<td class="org-left"><code>dist/src/agent_doc_transforms/ir/</code></td>
+<td class="org-left">External</td>
+<td class="org-left">In-process</td>
+<td class="org-left">4 format slices (`org`, `gfm`, `user_input`, `agy_transcript`)</td>
+</tr>
+
+<tr>
+<td class="org-left">S2</td>
+<td class="org-left">Dual-Writer Turn Index Seam</td>
+<td class="org-left"><code>docs/schema/turns.sql</code></td>
+<td class="org-left">External</td>
+<td class="org-left">Local-substitutable</td>
+<td class="org-left">2 runtimes (Python `sqlite3`, Emacs `ai-integration-db.el`)</td>
+</tr>
+
+<tr>
+<td class="org-left">S3</td>
+<td class="org-left">Turn Body Search Seam</td>
+<td class="org-left"><code>dist/bin/ai-turn-search</code></td>
+<td class="org-left">External</td>
+<td class="org-left">Local-substitutable</td>
+<td class="org-left">`rg` pipeline + ERT stub + planned FTS5</td>
+</tr>
+
+<tr>
+<td class="org-left">S4</td>
+<td class="org-left">Turn Editor Lifecycle Seam</td>
+<td class="org-left"><code>dist/lisp/ai-integration/ai-integration-core.el</code></td>
+<td class="org-left">External</td>
+<td class="org-left">Local-substitutable</td>
+<td class="org-left">10 subpackages (`edit`, `nav`, `ui`, `db`, `transforms`, `global`, `templates`, `cache`, `sessions`, `agy`)</td>
+</tr>
+
+<tr>
+<td class="org-left">S5</td>
+<td class="org-left">Layout Width Seam</td>
+<td class="org-left"><code>dist/bin/agy-emacs-editor</code> / <code>--max-table-width</code></td>
+<td class="org-left">External</td>
+<td class="org-left">In-process / Local</td>
+<td class="org-left">TTY wrapper + standalone CLI + tests</td>
+</tr>
+
+<tr>
+<td class="org-left">S6</td>
+<td class="org-left">Harness Transcript Adapter Seam</td>
+<td class="org-left"><code>harnesses/protocol.py</code> / <code>ai-integration-agy.el</code></td>
+<td class="org-left">External</td>
+<td class="org-left">Local-substitutable</td>
+<td class="org-left">1 prod (`agy`) + test fake (keep minimal)</td>
+</tr>
+
+<tr>
+<td class="org-left">S7</td>
+<td class="org-left">Storage and Turn Staging Module</td>
+<td class="org-left"><code>dist/src/agent_doc_transforms/storage/</code></td>
+<td class="org-left">Internal only</td>
+<td class="org-left">Local-substitutable</td>
+<td class="org-left">Deep module tested via `tmp_path` and `:memory:`</td>
+</tr>
+
+<tr>
+<td class="org-left">S8</td>
+<td class="org-left">Literate Tangle and Detangle Seam</td>
+<td class="org-left"><code>ai-integration.org</code>, <code>agy-integration-setup.org</code>, <code>agent-doc-transforms.org</code></td>
+<td class="org-left">Build</td>
+<td class="org-left">Local-substitutable</td>
+<td class="org-left">3 notebooks -&gt; Elisp + Setup/Bash + Python</td>
+</tr>
+
+<tr>
+<td class="org-left">S9</td>
+<td class="org-left">Inference Provider Seam (<code>on-hold</code>)</td>
+<td class="org-left"><code>ai/protocols.py</code>, <code>ai-integration-inference-provider.el</code></td>
+<td class="org-left">External</td>
+<td class="org-left">True external</td>
+<td class="org-left">Deferred CLI/cloud providers + fake</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div id="outline-container-org04104d7" class="outline-2">
+<h2 id="org04104d7">Detailed Seam Specifications</h2>
+<div class="outline-text-2" id="text-org04104d7">
+</div>
+<div id="outline-container-orgf47442f" class="outline-3">
+<h3 id="orgf47442f">S1: Canonical IR Seam (<code>dist/src/agent_doc_transforms/ir/</code>)</h3>
+<div class="outline-text-3" id="text-orgf47442f">
+<dl class="org-dl">
+<dt><strong><b>Interface</b></strong></dt><dd>Frozen slotted IR nodes (<code>nodes.py</code>), pure tree traversal (<code>traversal.py</code>), and immutable IR-to-IR transforms (<code>transforms.py</code>). Raises <code>ValueError</code> on invalid headline levels (&lt; 1).</dd>
+<dt><strong><b>Hidden Implementation</b></strong></dt><dd>Bottom-up and top-down identity-preserving tree rewrites, plain-text extraction, grilling Q/A normalization, and emoji normalization.</dd>
+<dt><strong><b>Adapters</b></strong></dt><dd>Four vertical format <b><b>Modules</b></b> (<code>formats/org</code>, <code>formats/gfm</code>, <code>formats/user_input</code>, <code>formats/agy_transcript</code>) import <code>ir/</code> without importing sibling formats or I/O.</dd>
+<dt><strong><b>Test Surface</b></strong></dt><dd>Direct in-memory unit tests in <code>tests/doc_transforms/test_ir_*.py</code> plus AST import-boundary assertions in <code>test_scaffold.py</code>.</dd>
+</dl>
+</div>
+</div>
+<div id="outline-container-orgd2ed0ae" class="outline-3">
+<h3 id="orgd2ed0ae">S2: Dual-Writer Turn Index Seam (<code>docs/schema/turns.sql</code>)</h3>
+<div class="outline-text-3" id="text-orgd2ed0ae">
+<dl class="org-dl">
+<dt><strong><b>Interface</b></strong></dt><dd>Single accepted v1 SQLite DDL defining <code>sessions</code> and <code>turns</code> <code>STRICT</code> tables, bootstrap pragmas (<code>WAL</code>, <code>NORMAL</code>, <code>foreign_keys=ON</code>, <code>busy_timeout=3000</code>, <code>user_version=1</code>), and <code>BEGIN IMMEDIATE</code> write transactions with busy retry.</dd>
+<dt><strong><b>Hidden Implementation</b></strong></dt><dd>Python <code>schema.py</code> / <code>storage/db.py</code> and Emacs <code>ai-integration-db.el</code> schema discovery, connection lifecycle, and SQL parameterization.</dd>
+<dt><strong><b>Adapters</b></strong></dt><dd>Two production runtimes (Python <code>sqlite3</code> and GNU Emacs 31 built-in <code>sqlite</code>) share one cross-harness index at <code>&lt;cache-root&gt;/turns.sqlite3</code>.</dd>
+<dt><strong><b>Test Surface</b></strong></dt><dd>Cross-runtime WAL and schema parity tests in <code>tests/test_schema_contract.py</code> and <code>tests/test_ai_integration_db.el</code> using temp files and <code>:memory:</code> (<code>nil</code> in Emacs).</dd>
+</dl>
+</div>
+</div>
+<div id="outline-container-orgaded866" class="outline-3">
+<h3 id="orgaded866">S3: Turn Body Search Seam (<code>dist/bin/ai-turn-search</code>)</h3>
+<div class="outline-text-3" id="text-orgaded866">
+<dl class="org-dl">
+<dt><strong><b>Interface</b></strong></dt><dd>Executable CLI accepting <code>--query</code>, <code>--harness</code>, <code>--project</code>, <code>--session</code>, <code>--limit</code>, and <code>--format json|tsv</code>, emitting structured records (<code>turn_id</code>, <code>session_id</code>, <code>file_path</code>, <code>line</code>, <code>snippet</code>).</dd>
+<dt><strong><b>Hidden Implementation</b></strong></dt><dd>Initial <code>rg</code> plus Unix pipeline search over <code>${AI_INTEGRATION_CACHE_DIR:-~/.cache/emacs/ai-integrations}/&lt;harness&gt;/turns/</code> with zero <code>rg</code> flags exposed to callers.</dd>
+<dt><strong><b>Adapters</b></strong></dt><dd>Production <code>rg</code> script backend, injectable test command variable in <code>ai-integration-cache.el</code>, and future SQLite FTS5 replacement.</dd>
+<dt><strong><b>Test Surface</b></strong></dt><dd>End-to-end CLI tests in <code>tests/test_ai_turn_search.py</code> over temp turn trees plus Elisp mock command injection in <code>ai-integration-cache</code> ERT tests.</dd>
+</dl>
+</div>
+</div>
+<div id="outline-container-orga4511b8" class="outline-3">
+<h3 id="orga4511b8">S4: Turn Editor Lifecycle Seam (<code>dist/lisp/ai-integration/ai-integration-core.el</code>)</h3>
+<div class="outline-text-3" id="text-orga4511b8">
+<dl class="org-dl">
+<dt><strong><b>Interface</b></strong></dt><dd>Harness-agnostic <code>ai-integration-core-turn-context</code> struct, keyword and property readers, dissociated buffer setup with <code>write-contents-functions</code> <code>C-c '</code> save bridge, cursor placement, folding, and focus-safe <code>finish-turn</code>.</dd>
+<dt><strong><b>Hidden Implementation</b></strong></dt><dd>Buffer-local state tracking, <code>server-raise-frame</code> nil-binding teardown, <code>frame-param-handlers</code> registration, and <code>kirigami</code> mode setup.</dd>
+<dt><strong><b>Adapters</b></strong></dt><dd>Consumed by <code>edit</code>, <code>nav</code>, <code>ui</code>, <code>db</code>, <code>transforms</code>, <code>global</code>, <code>templates</code>, <code>cache</code>, <code>sessions</code>, and <code>agy</code> harness <b><b>Modules</b></b> without exposing double-hyphen internals.</dd>
+<dt><strong><b>Test Surface</b></strong></dt><dd>ERT tests in <code>tests/test_ai_integration_core.el</code> using temp directories and dissociated Org buffers.</dd>
+</dl>
+</div>
+</div>
+<div id="outline-container-orgbfe22d2" class="outline-3">
+<h3 id="orgbfe22d2">S5: Layout Width Seam (<code>dist/bin/agy-emacs-editor</code> / <code>--max-table-width</code>)</h3>
+<div class="outline-text-3" id="text-orgbfe22d2">
+<dl class="org-dl">
+<dt><strong><b>Interface</b></strong></dt><dd>Integer column budget computed as <code>min(tput cols - 4, fill_column)</code> (fallback <code>100</code>) passed to <code>--max-table-width</code> and Emacs <code>ai-integration-fill-column</code>.</dd>
+<dt><strong><b>Hidden Implementation</b></strong></dt><dd>Proportional column width allocation, token-aware multi-line cell wrapping, and <code>[fn:tbl-N]</code> link footnote extraction in <code>formats/gfm/table_el.py</code> and <code>markdown_to_org.py</code>.</dd>
+<dt><strong><b>Adapters</b></strong></dt><dd>Terminal wrapper invocation (<code>agy-emacs-editor</code>) and standalone CLI/library callers (<code>convert-md</code>, <code>prepare-staging</code>).</dd>
+<dt><strong><b>Test Surface</b></strong></dt><dd>Width-budget unit tests, Emacs <code>table--probe-cell</code> verification, and CLI wrapper tests with simulated TTY columns.</dd>
+</dl>
+</div>
+</div>
+<div id="outline-container-org97c593b" class="outline-3">
+<h3 id="org97c593b">S6: Harness Transcript Adapter Seam (<code>harnesses/protocol.py</code> / <code>ai-integration-agy.el</code>)</h3>
+<div class="outline-text-3" id="text-org97c593b">
+<dl class="org-dl">
+<dt><strong><b>Interface</b></strong></dt><dd>Minimal <code>HarnessAdapter</code> protocol (harness name, session resolution, raw transcript extraction into <code>Canonical IR</code>).</dd>
+<dt><strong><b>Hidden Implementation</b></strong></dt><dd><code>ANTIGRAVITY_CONVERSATION_ID</code> -&gt; <code>by-session</code> SHA-256 lookup -&gt; conflict-guarded <code>by-cwd</code> lookup -&gt; compact-log majority tool-call brain fallback with <code>/rewind</code> active-branch pruning in <code>harnesses/agy.py</code>, plus Emacs derived mode setup in <code>ai-integration-agy.el</code>.</dd>
+<dt><strong><b>Adapters</b></strong></dt><dd>One production adapter (<code>agy</code>) plus test fakes. Keep this <b><b>Interface</b></b> minimal (two to three methods) until a second AI CLI harness joins.</dd>
+<dt><strong><b>Test Surface</b></strong></dt><dd>Cross-session isolation regression suite with fake transcript directories and session conflict scenarios.</dd>
+</dl>
+</div>
+</div>
+<div id="outline-container-org6b2e674" class="outline-3">
+<h3 id="org6b2e674">S7: Storage and Turn Staging Module (<code>dist/src/agent_doc_transforms/storage/</code>)</h3>
+<div class="outline-text-3" id="text-org6b2e674">
+<dl class="org-dl">
+<dt><strong><b>Interface</b></strong></dt><dd>Deep imperative shell exposing <code>resolve_cache_paths</code>, <code>open_turns_db</code>, <code>prepare_turn</code>, and <code>rebuild_index_from_disk</code> without an external repository port.</dd>
+<dt><strong><b>Hidden Implementation</b></strong></dt><dd>Mode-<code>0600</code> atomic turn file writes, session directory sanitization, <code>generate_turn_id</code>, sequential <code>parent_turn_id</code> linking, and SQLite upserts.</dd>
+<dt><strong><b>Adapters</b></strong></dt><dd>Zero external ports per Category-2 deepening discipline. Submodules (<code>paths.py</code>, <code>cache.py</code>, <code>db.py</code>, <code>turn_files.py</code>) remain <b><b>Internal Seams</b></b>.</dd>
+<dt><strong><b>Test Surface</b></strong></dt><dd>Direct tests across the <code>storage/</code> <b><b>Interface</b></b> using pytest <code>tmp_path</code> directories and temp WAL SQLite files.</dd>
+</dl>
+</div>
+</div>
+<div id="outline-container-org5551967" class="outline-3">
+<h3 id="org5551967">S8: Literate Tangle and Detangle Seam (<code>ai-integration.org</code>, <code>agy-integration-setup.org</code>, <code>agent-doc-transforms.org</code>)</h3>
+<div class="outline-text-3" id="text-org5551967">
+<dl class="org-dl">
+<dt><strong><b>Interface</b></strong></dt><dd>Org Babel tangle (<code>umask 0022</code>) and <code>org-babel-detangle</code> contract: <code>:comments no</code> on line-1 cookies and shebangs, unique <code>#+NAME:</code> plus <code>:comments link</code> on functional blocks, zero raw literal double-bracket links in Python sources.</dd>
+<dt><strong><b>Hidden Implementation</b></strong></dt><dd>Subtree organization, header-arg inheritance, and executable permissions (<code>0755</code>) on <code>dist/bin/*</code>.</dd>
+<dt><strong><b>Adapters</b></strong></dt><dd>Three notebooks (<code>ai-integration.org</code> for Elisp, <code>agy-integration-setup.org</code> for hooks, shell scripts, and appendices, and <code>agent-doc-transforms.org</code> for Python).</dd>
+<dt><strong><b>Test Surface</b></strong></dt><dd>Temp-copy tangle and <code>org-babel-detangle</code> round-trip ERT checks plus Python source literal checks.</dd>
+</dl>
+</div>
+</div>
+<div id="outline-container-orgd34e4ec" class="outline-3">
+<h3 id="orgd34e4ec">S9: Inference Provider Seam (<code>on-hold</code>, <code>ADR-0006</code>)</h3>
+<div class="outline-text-3" id="text-orgd34e4ec">
+<dl class="org-dl">
+<dt><strong><b>Interface</b></strong></dt><dd>Cross-language sync/async inference <b><b>Interface</b></b> (request, structured/text response, error envelope, metadata, optional streaming/JSON-schema/session capabilities) in Python <code>ai/protocols.py</code> and <code>ai-integration-inference-provider.el</code>.</dd>
+<dt><strong><b>Hidden Implementation</b></strong></dt><dd>Pure prompt rendering and parsing (<code>prompts.py</code>) isolated from HTTP/CLI transport (<code>clients/</code>) and provider auth/retries.</dd>
+<dt><strong><b>Adapters</b></strong></dt><dd>Deferred (<code>on-hold</code>) backends (<code>agy --print</code>, <code>agy acp</code>, Google AI Studio, Vertex AI, generic stdio starter kit) plus deterministic fake adapters for offline tests.</dd>
+<dt><strong><b>Test Surface</b></strong></dt><dd>Offline unit tests on pure <code>prompts.py</code> plus injected fake adapters satisfying the <b><b>Interface</b></b>.</dd>
+</dl>
+</div>
+</div>
+</div>
+<div id="outline-container-orgc5c3178" class="outline-2">
+<h2 id="orgc5c3178">Wave 4-7 Deepening Guidance</h2>
+<div class="outline-text-2" id="text-orgc5c3178">
+<dl class="org-dl">
+<dt><strong><b>agent-doc-transforms#09 (<code>storage/</code>)</b></strong></dt><dd>Keep <code>storage/</code> deep behind <code>prepare_turn</code>, <code>open_turns_db</code>, and <code>rebuild_index_from_disk</code> instead of adding an artificial repository port. Test directly with <code>tmp_path</code>.</dd>
+<dt><strong><b>agent-doc-transforms#10 (<code>harnesses/</code>)</b></strong></dt><dd>Avoid speculative extension hooks on <code>HarnessAdapter</code> while only <code>agy</code> exists.</dd>
+<dt><strong><b>emacs-package-submodules#09 (<code>ai-integration-cache.el</code>)</b></strong></dt><dd>Accept a customizable <code>ai-integration-cache-search-command</code> at seam <code>S3</code> so ERT tests substitute fake search executables cleanly.</dd>
+<dt><strong><b>emacs-package-submodules#06 (<code>ai-integration.el</code>)</b></strong></dt><dd>Keep the facade as a thin autoload and <code>use-package</code> entry point. Never add shallow 1:1 wrapper functions forwarding to subpackages.</dd>
+</dl>
+</div>
+</div>
+</div>
+<div id="postamble" class="status">
+<p class="date">Date: 2026-11-24</p>
+<p class="date">Created: 2026-11-28 Sat 04:33</p>
+</div>
+</body>
+</html>

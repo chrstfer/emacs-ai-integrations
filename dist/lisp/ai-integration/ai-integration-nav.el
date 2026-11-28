@@ -1,6 +1,6 @@
 ;;; ai-integration-nav.el --- Section and heading navigation for AI turns -*- lexical-binding: t; -*-
 
-;; [[file:../../../ai-integration.org::ai-integration-nav-topmatter][ai-integration-nav-topmatter]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-nav-topmatter][ai-integration-nav-topmatter]]
 ;; Author: chrstfer
 ;; Version: 0.3.0
 ;; Package-Requires: ((emacs "29.1") (org "9.6"))
@@ -21,7 +21,7 @@
 (defvar ai-integration-nav--input-pos)
 ;; ai-integration-nav-topmatter ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-nav-public-api][ai-integration-nav-public-api]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-nav-public-api][ai-integration-nav-public-api]]
 (defun ai-integration-nav-section-bounds (title)
   "Return cons cell (START . END) of level-1 section TITLE, or nil."
   (when (and (stringp title) (not (string-empty-p title)))
@@ -190,7 +190,7 @@
   :group 'ai-integration)
 ;; ai-integration-nav-public-api ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-nav-internal-variables][ai-integration-nav-internal-variables]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-nav-internal-variables][ai-integration-nav-internal-variables]]
 (defvar-local ai-integration-nav--last-message-pos nil
   "Marker recording the last reading position inside `* Last Agent Message'.")
 
@@ -198,7 +198,7 @@
   "Marker recording the user's last editing position inside `* Input'.")
 ;; ai-integration-nav-internal-variables ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-nav-internal-functions][ai-integration-nav-internal-functions]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-nav-internal-functions][ai-integration-nav-internal-functions]]
 (defun ai-integration-nav--pos-in-bounds-p (pos bounds)
   "Return non-nil when buffer position POS falls within section BOUNDS."
   (and (>= pos (car bounds))
@@ -241,7 +241,7 @@ explicitly so unescaped leading asterisks inside code fences are skipped."
     (setq-local ai-integration-nav--last-message-pos (copy-marker (point))))))
 ;; ai-integration-nav-internal-functions ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-nav-footmatter][ai-integration-nav-footmatter]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-nav-footmatter][ai-integration-nav-footmatter]]
 (provide 'ai-integration-nav)
-;;; ai-integration-nav.el ends here
+  ;;; ai-integration-nav.el ends here
 ;; ai-integration-nav-footmatter ends here

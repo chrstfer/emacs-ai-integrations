@@ -1,6 +1,6 @@
 ;;; ai-integration-core.el --- Generic turn foundation for AI integrations -*- lexical-binding: t; -*-
 
-;; [[file:../../../ai-integration.org::ai-integration-core-topmatter][ai-integration-core-topmatter]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-core-topmatter][ai-integration-core-topmatter]]
 ;; Author: chrstfer
 ;; Version: 0.3.0
 ;; Package-Requires: ((emacs "29.1") (org "9.6"))
@@ -30,7 +30,7 @@
 (declare-function ai-integration-artifact-mode "ai-integration-edit" (&optional arg))
 ;; ai-integration-core-topmatter ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-core-customizations][ai-integration-core-customizations]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-core-customizations][ai-integration-core-customizations]]
 (defgroup ai-integration nil
   "Integrations between GNU Emacs and external AI tools."
   :group 'tools
@@ -69,7 +69,7 @@ Overridden by the `ai-integration-fill-column' frame parameter when present."
   :group 'ai-integration)
 ;; ai-integration-core-customizations ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-core-public-api][ai-integration-core-public-api]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-core-public-api][ai-integration-core-public-api]]
 (cl-defstruct ai-integration-core-turn-context
   "Metadata and lifecycle hooks describing an active AI turn buffer."
   harness
@@ -441,7 +441,7 @@ Returns the active `ai-integration-core-turn-context'."
   ai-integration-core--context)
 ;; ai-integration-core-public-api ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-core-internal-variables][ai-integration-core-internal-variables]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-core-internal-variables][ai-integration-core-internal-variables]]
 (defvar-local ai-integration-core--context nil
   "Buffer-local `ai-integration-core-turn-context' for the active turn.")
 
@@ -452,7 +452,7 @@ Returns the active `ai-integration-core-turn-context'."
   "Non-nil once the user modifies the editable `* Input' section.")
 ;; ai-integration-core-internal-variables ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-core-internal-functions][ai-integration-core-internal-functions]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-core-internal-functions][ai-integration-core-internal-functions]]
 (defun ai-integration-core--in-verbatim-block-p (&optional pos)
   "Return non-nil when POS (default point) lies inside a verbatim Org block.
 Tracks `#+begin_src', `#+begin_example', and `#+begin_verbatim' delimiters
@@ -624,7 +624,7 @@ Updates the selected buffer's context `target-file' when present."
                 (cons mode-symbol (car org-entry)))))))
 ;; ai-integration-core-internal-functions ends here
 
-;; [[file:../../../ai-integration.org::ai-integration-core-footmatter][ai-integration-core-footmatter]]
+;; [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/ai-integration.org::ai-integration-core-footmatter][ai-integration-core-footmatter]]
 (provide 'ai-integration-core)
 ;;; ai-integration-core.el ends here
 ;; ai-integration-core-footmatter ends here

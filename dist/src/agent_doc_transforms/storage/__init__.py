@@ -1,3 +1,4 @@
+# [[file:~/devel/one-off-sessions/agy-editor-emacs-integration/agent-doc-transforms.org::storage-init][storage-init]]
 """Imperative storage shell: paths, atomic turn files, cache, and SQLite WAL."""
 
 from agent_doc_transforms.storage.cache import (
@@ -59,3 +60,4 @@ __all__ = [
     "upsert_turn_index",
     "write_turn_file_atomic",
 ]
+# storage-init ends here
