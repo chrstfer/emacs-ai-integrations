@@ -239,6 +239,8 @@ Returns the resulting point when found, or nil if `* Input' is absent."
       (skip-chars-backward "\n")
       (when (< (point) body-start)
         (goto-char body-start))
+      (unless (mark t)
+        (push-mark (point) t nil))
       (point))))
 
 (defun ai-integration-core-finish-turn (&optional buffer)
@@ -289,6 +291,77 @@ via `with-eval-after-load' for lazy `kirigami' loading."
   (with-eval-after-load 'kirigami
     (ai-integration-core--add-mode-to-kirigami mode-symbol)))
 
+(defun ai-integration-core-find-open-turn-buffer (turn-file &optional exclude-buffer)
+  "Return an existing live turn buffer matching TURN-FILE, or nil.
+Canonicalizes TURN-FILE with `file-truename' and `expand-file-name',
+comparing against each live buffer's `ai-integration-core--context'
+`turn-file' slot or `ai-integration-agy--edit-file'.  Skips EXCLUDE-BUFFER
+when non-nil."
+  (when (and (stringp turn-file) (not (string-empty-p turn-file)))
+    (let ((canonical (file-truename (expand-file-name turn-file))))
+      (cl-loop for buf in (buffer-list)
+               when (and (buffer-live-p buf)
+                         (not (eq buf exclude-buffer))
+                         (with-current-buffer buf
+                           (let ((buf-file
+                                  (or (and (bound-and-true-p ai-integration-core--context)
+                                           (ai-integration-core-turn-context-p
+                                            ai-integration-core--context)
+                                           (ai-integration-core-turn-context-turn-file
+                                            ai-integration-core--context))
+                                      (bound-and-true-p ai-integration-agy--edit-file))))
+                             (and (stringp buf-file)
+                                  (not (string-empty-p buf-file))
+                                  (equal (file-truename (expand-file-name buf-file))
+                                         canonical)))))
+               return buf))))
+
+(defun ai-integration-core-handoff-to-existing-buffer (existing-buf dup-buf &optional new-target)
+  "Hand off clients and target from DUP-BUF to EXISTING-BUF, then kill DUP-BUF.
+Transfers any `server-buffer-clients' on DUP-BUF to EXISTING-BUF (updating
+both buffer-local `server-buffer-clients' and each client's `buffers'
+process property when `server' is loaded), updates NEW-TARGET on
+EXISTING-BUF without overwriting unsaved edits, replaces DUP-BUF in all
+windows displaying it, switches to EXISTING-BUF, and kills DUP-BUF.
+Returns EXISTING-BUF."
+  (when (and (buffer-live-p existing-buf)
+             (buffer-live-p dup-buf)
+             (not (eq existing-buf dup-buf)))
+    (let ((clients (with-current-buffer dup-buf
+                     (bound-and-true-p server-buffer-clients))))
+      (when clients
+        (with-current-buffer existing-buf
+          (dolist (client clients)
+            (unless (memq client (bound-and-true-p server-buffer-clients))
+              (push client server-buffer-clients))
+            (when (processp client)
+              (let ((bufs (delq dup-buf
+                                (copy-sequence (process-get client 'buffers)))))
+                (unless (memq existing-buf bufs)
+                  (push existing-buf bufs))
+                (process-put client 'buffers bufs)))))
+        (with-current-buffer dup-buf
+          (setq-local server-buffer-clients nil))))
+    (when (and (stringp new-target) (not (string-empty-p new-target)))
+      (with-current-buffer existing-buf
+        (when (and (bound-and-true-p ai-integration-core--context)
+                   (ai-integration-core-turn-context-p ai-integration-core--context))
+          (setf (ai-integration-core-turn-context-target-file
+                 ai-integration-core--context)
+                new-target))
+        (when (boundp 'ai-integration-agy--target-file)
+          (set (make-local-variable 'ai-integration-agy--target-file)
+               new-target))))
+    (dolist (win (get-buffer-window-list dup-buf nil t))
+      (set-window-buffer win existing-buf))
+    (when (eq (current-buffer) dup-buf)
+      (switch-to-buffer existing-buf))
+    (when (buffer-live-p dup-buf)
+      (with-current-buffer dup-buf
+        (set-buffer-modified-p nil))
+      (kill-buffer dup-buf)))
+  existing-buf)
+
 (defun ai-integration-core-setup-turn-buffer (context &optional write-fn)
   "Configure the current buffer for an active turn described by CONTEXT.
 CONTEXT must be an `ai-integration-core-turn-context' struct.  Missing
@@ -307,59 +380,64 @@ Returns the active `ai-integration-core-turn-context'."
            (target (or (ai-integration-core-turn-context-target-file context)
                        (ai-integration-core-read-keyword
                         "AI_INTEGRATION_TARGET")))
-           (cwd (or (ai-integration-core-turn-context-cwd context)
-                    (ai-integration-core-read-keyword "AI_INTEGRATION_CWD")))
-           (turn-id (or (ai-integration-core-turn-context-turn-id context)
-                        (ai-integration-core-read-property "TURN_ID")
-                        (ai-integration-core-read-keyword
-                         "AI_INTEGRATION_TURN_ID")))
-           (session-id (or (ai-integration-core-turn-context-session-id context)
-                           (ai-integration-core-read-property "SESSION_ID")
-                           (ai-integration-core-read-keyword
-                            "AI_INTEGRATION_SESSION_ID")))
-           (parent-turn-id
-            (or (ai-integration-core-turn-context-parent-turn-id context)
-                (ai-integration-core-read-property "PARENT_TURN_ID")))
-           (turn-seq (or (ai-integration-core-turn-context-turn-seq context)
-                         (ai-integration-core--parse-positive-integer
-                          (ai-integration-core-read-property "TURN_SEQ"))))
-           (project (or (ai-integration-core-turn-context-project context)
-                        (ai-integration-core--project-name-from-cwd cwd)))
-           (effective-write-fn
-            (or write-fn
-                (when (ai-integration-core-turn-context-save-fn context)
-                  #'ai-integration-core--write-contents))))
-      (setf (ai-integration-core-turn-context-turn-file context) turn-file
-            (ai-integration-core-turn-context-target-file context) target
-            (ai-integration-core-turn-context-cwd context) cwd
-            (ai-integration-core-turn-context-turn-id context) turn-id
-            (ai-integration-core-turn-context-session-id context) session-id
-            (ai-integration-core-turn-context-parent-turn-id context)
-            parent-turn-id
-            (ai-integration-core-turn-context-turn-seq context) turn-seq
-            (ai-integration-core-turn-context-project context) project)
-      (setq-local ai-integration-core--context context)
-      (setq-local ai-integration-core--initialized t)
-      (setq-local ai-integration-core--input-modified nil)
-      (setq-local make-backup-files nil)
-      (setq-local auto-save-default nil)
-      (setq-local fill-column (ai-integration-core-resolve-fill-column))
-      (let ((buf-name (ai-integration-core-descriptive-buffer-name
-                       (ai-integration-core-turn-context-harness context)
-                       (or cwd project))))
-        (cond
-         ((or buffer-file-name turn-file)
-          (ai-integration-core-dissociate-buffer buf-name effective-write-fn))
-         (effective-write-fn
-          (add-hook 'write-contents-functions effective-write-fn nil t))))
-      (when (and cwd (file-directory-p cwd))
-        (setq-local default-directory (file-name-as-directory cwd)))
-      (ai-integration-core-apply-initial-folding)
-      (ai-integration-core-position-cursor-in-input)
-      (setq-local ai-integration-core--input-modified nil)
-      (add-hook 'after-change-functions
-                #'ai-integration-core--track-input-change nil t)
-      (set-buffer-modified-p nil)))
+           (existing (ai-integration-core-find-open-turn-buffer
+                      turn-file (current-buffer))))
+      (if existing
+          (ai-integration-core-handoff-to-existing-buffer
+           existing (current-buffer) target)
+        (let* ((cwd (or (ai-integration-core-turn-context-cwd context)
+                        (ai-integration-core-read-keyword "AI_INTEGRATION_CWD")))
+               (turn-id (or (ai-integration-core-turn-context-turn-id context)
+                            (ai-integration-core-read-property "TURN_ID")
+                            (ai-integration-core-read-keyword
+                             "AI_INTEGRATION_TURN_ID")))
+               (session-id (or (ai-integration-core-turn-context-session-id context)
+                               (ai-integration-core-read-property "SESSION_ID")
+                               (ai-integration-core-read-keyword
+                                "AI_INTEGRATION_SESSION_ID")))
+               (parent-turn-id
+                (or (ai-integration-core-turn-context-parent-turn-id context)
+                    (ai-integration-core-read-property "PARENT_TURN_ID")))
+               (turn-seq (or (ai-integration-core-turn-context-turn-seq context)
+                             (ai-integration-core--parse-positive-integer
+                              (ai-integration-core-read-property "TURN_SEQ"))))
+               (project (or (ai-integration-core-turn-context-project context)
+                            (ai-integration-core--project-name-from-cwd cwd)))
+               (effective-write-fn
+                (or write-fn
+                    (when (ai-integration-core-turn-context-save-fn context)
+                      #'ai-integration-core--write-contents))))
+          (setf (ai-integration-core-turn-context-turn-file context) turn-file
+                (ai-integration-core-turn-context-target-file context) target
+                (ai-integration-core-turn-context-cwd context) cwd
+                (ai-integration-core-turn-context-turn-id context) turn-id
+                (ai-integration-core-turn-context-session-id context) session-id
+                (ai-integration-core-turn-context-parent-turn-id context)
+                parent-turn-id
+                (ai-integration-core-turn-context-turn-seq context) turn-seq
+                (ai-integration-core-turn-context-project context) project)
+          (setq-local ai-integration-core--context context)
+          (setq-local ai-integration-core--initialized t)
+          (setq-local ai-integration-core--input-modified nil)
+          (setq-local make-backup-files nil)
+          (setq-local auto-save-default nil)
+          (setq-local fill-column (ai-integration-core-resolve-fill-column))
+          (let ((buf-name (ai-integration-core-descriptive-buffer-name
+                           (ai-integration-core-turn-context-harness context)
+                           (or cwd project))))
+            (cond
+             ((or buffer-file-name turn-file)
+              (ai-integration-core-dissociate-buffer buf-name effective-write-fn))
+             (effective-write-fn
+              (add-hook 'write-contents-functions effective-write-fn nil t))))
+          (when (and cwd (file-directory-p cwd))
+            (setq-local default-directory (file-name-as-directory cwd)))
+          (ai-integration-core-apply-initial-folding)
+          (ai-integration-core-position-cursor-in-input)
+          (setq-local ai-integration-core--input-modified nil)
+          (add-hook 'after-change-functions
+                    #'ai-integration-core--track-input-change nil t)
+          (set-buffer-modified-p nil)))))
   ai-integration-core--context)
 ;; ai-integration-core-public-api ends here
 

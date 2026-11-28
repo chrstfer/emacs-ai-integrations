@@ -5,7 +5,7 @@
 :ID: adt-14
 :FEATURE_SLUG: agent-doc-transforms
 :TYPE: task
-:STATUS: open
+:STATUS: done
 :BLOCKED_BY: #09, #10, #13
 :ADR: [[file:../../../../docs/adr/architecture/0008-agent-doc-transforms-vertical-slices-and-imperative-shell.org][ADR-0008]]
 :WRITABLE_PATHS: dist/src/agent_doc_transforms/formats/agy_transcript/, dist/src/agent_doc_transforms/harnesses/, dist/src/agent_doc_transforms/cli.py, agent-doc-transforms.org, tests/
@@ -21,5 +21,5 @@ Emacs UI exploration of conversations and sent user responses requires a structu
 - Expose JSON and Org subcommands under =cli.py brain= (=list=, =show=, =tree=) and add unit tests in =tests/doc_transforms/=.
 
 ** Acceptance Criteria
-- [ ] =cli.py brain list= and =cli.py brain show <id>= emit deterministic JSON and Org summaries joining transcripts and =turns.sqlite3=.
-- [ ] =uv run --no-sync ruff check dist/src tests=, =uv run --no-sync mypy dist/src tests=, and =uv run --no-sync pytest= pass.
+- [X] =cli.py brain list= and =cli.py brain show <id>= emit deterministic JSON and Org summaries joining transcripts and =turns.sqlite3=.
+- [X] =uv run --no-sync ruff check dist/src tests=, =uv run --no-sync mypy dist/src tests=, and =uv run --no-sync pytest= pass.

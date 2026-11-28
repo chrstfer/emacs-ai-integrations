@@ -500,5 +500,114 @@
       (ai-integration-agy-disable)
       (delete-directory tmp-dir t))))
 
+(ert-deftest test-ai-agy-inactive-mark-seeded-and-dedup-on-reopen ()
+  "Opening an agy turn buffer seeds an inactive mark and deduplicates on reopen."
+  (let* ((transient-mark-mode t)
+         (tmp-dir (make-temp-file "ai-agy-dedup-" t))
+         (target (expand-file-name "agy.txt" tmp-dir))
+         (staging (expand-file-name "ai-integration-agy-dedup.org" tmp-dir))
+         (buf1 nil)
+         (buf2 nil))
+    (unwind-protect
+        (progn
+          (write-region "placeholder" nil target nil 'silent)
+          (write-region (test-ai--make-staging target tmp-dir "Initial draft\n")
+                        nil staging nil 'silent)
+          (ai-integration-agy-enable)
+          (setq buf1 (find-file-noselect staging))
+          (with-current-buffer buf1
+            (should (mark t))
+            (should-not (use-region-p))
+            (should (consp (call-interactively
+                            (lambda (beg end)
+                              (interactive "r")
+                              (cons beg end)))))
+            (goto-char (point-max))
+            (insert "unsaved-agy-edit"))
+          (setq buf2 (find-file-noselect staging))
+          (should (eq buf1 buf2))
+          (with-current-buffer buf1
+            (should (string-match-p "unsaved-agy-edit" (buffer-string)))))
+      (when (buffer-live-p buf1)
+        (with-current-buffer buf1 (set-buffer-modified-p nil))
+        (kill-buffer buf1))
+      (ai-integration-agy-disable)
+      (delete-directory tmp-dir t))))
+
+(ert-deftest test-ai-agy-commit-and-abort-record-sqlite-status ()
+  "Commit and abort record status transitions in `turns.sqlite3' and trigger read-only on reopen."
+  (dolist (action '(commit abort))
+    (let* ((tmp-dir (make-temp-file "ai-status-db-" t))
+           (db-path (expand-file-name "turns.sqlite3" tmp-dir))
+           (target (expand-file-name "agy.txt" tmp-dir))
+           (staging (expand-file-name "ai-integration-agy-status.org" tmp-dir))
+           (turn-id (format "turn-status-%s" action))
+           (long-input (make-string 140 ?x))
+           (ai-integration-db-file db-path))
+      (unwind-protect
+          (progn
+            (write-region "existing" nil target nil 'silent)
+            (write-region
+             (format (concat "#+TITLE: Antigravity Input\n"
+                             "#+AI_INTEGRATION_TARGET: %s\n"
+                             "#+AI_INTEGRATION_CWD: %s\n\n"
+                             "* Last Agent Message\n"
+                             ":PROPERTIES:\n"
+                             ":TURN_ID: %s\n"
+                             ":END:\n"
+                             "Reply.\n\n"
+                             "* Input\n%s\n")
+                     target tmp-dir turn-id long-input)
+             nil staging nil 'silent)
+            (ai-integration-db-call-with-db
+             (lambda (db)
+               (ai-integration-db-upsert-turn
+                db
+                :turn-id turn-id
+                :session-id "sess-status-1"
+                :harness "agy"
+                :project "proj"
+                :cwd tmp-dir
+                :file-path staging
+                :turn-seq 1
+                :status "open"))
+             db-path)
+            (ai-integration-agy-enable)
+            (let ((buf (find-file-noselect staging)))
+              (unwind-protect
+                  (with-current-buffer buf
+                    (should-not ai-integration-agy--archived-p)
+                    (should-not buffer-read-only)
+                    (cl-letf (((symbol-function 'server-buffer-done)
+                               (lambda (_b) (list nil nil))))
+                      (if (eq action 'commit)
+                          (ai-integration-agy-commit)
+                        (ai-integration-agy-abort))))
+                (when (buffer-live-p buf)
+                  (with-current-buffer buf (set-buffer-modified-p nil))
+                  (kill-buffer buf))))
+            (let ((row (ai-integration-db-call-with-db
+                        (lambda (db)
+                          (ai-integration-db-get-turn db turn-id))
+                        db-path)))
+              (if (eq action 'commit)
+                  (progn
+                    (should (equal (plist-get row :status) "committed"))
+                    (should (equal (plist-get row :input-preview)
+                                   (substring long-input 0 120)))
+                    (should (= (plist-get row :input-modified) 1))
+                    (should (plist-get row :committed-at)))
+                (should (equal (plist-get row :status) "aborted"))))
+            (let ((reopened (find-file-noselect staging)))
+              (unwind-protect
+                  (with-current-buffer reopened
+                    (should ai-integration-agy--archived-p)
+                    (should buffer-read-only))
+                (when (buffer-live-p reopened)
+                  (with-current-buffer reopened (set-buffer-modified-p nil))
+                  (kill-buffer reopened)))))
+        (ai-integration-agy-disable)
+        (delete-directory tmp-dir t)))))
+
 (provide 'test_ai_integration)
 ;;; test_ai_integration.el ends here

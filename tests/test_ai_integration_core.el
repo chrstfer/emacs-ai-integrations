@@ -383,5 +383,78 @@
                        nil t)))))
       (delete-directory tmp-dir t))))
 
+(ert-deftest test-ai-core-inactive-mark-seeded-on-open ()
+  "Opening a turn buffer seeds an inactive mark without activating the region."
+  (let ((transient-mark-mode t))
+    (with-temp-buffer
+      (org-mode)
+      (insert "* Input\nHello\n")
+      (set-mark nil)
+      (deactivate-mark)
+      (ai-integration-core-setup-turn-buffer
+       (make-ai-integration-core-turn-context :harness "agy"))
+      (should (mark t))
+      (should-not (use-region-p))
+      (let ((bounds (call-interactively
+                     (lambda (beg end)
+                       (interactive "r")
+                       (cons beg end)))))
+        (should (consp bounds))))))
+
+(ert-deftest test-ai-core-deduplicate-open-turn-buffer-and-handoff ()
+  "Reopening an active turn file reuses the existing buffer and hands off clients."
+  (let* ((tmp-dir (make-temp-file "ai-core-dedup-" t))
+         (turn-file (expand-file-name "turn.org" tmp-dir))
+         (target-1 (expand-file-name "target-1.txt" tmp-dir))
+         (target-2 (expand-file-name "target-2.txt" tmp-dir))
+         (proc (make-pipe-process :name "mock-emacsclient" :noquery t))
+         (buf1 nil)
+         (buf2 nil))
+    (unwind-protect
+        (progn
+          (write-region
+           (format "#+AI_INTEGRATION_TARGET: %s\n* Input\nDraft\n" target-1)
+           nil turn-file nil 'silent)
+          (setq buf1 (find-file-noselect turn-file))
+          (with-current-buffer buf1
+            (org-mode)
+            (ai-integration-core-setup-turn-buffer
+             (make-ai-integration-core-turn-context
+              :harness "agy"
+              :turn-file turn-file
+              :target-file target-1))
+            (goto-char (point-max))
+            (insert " unsaved-edit"))
+          (should (eq (ai-integration-core-find-open-turn-buffer turn-file) buf1))
+          (setq buf2 (generate-new-buffer " *dup-turn*"))
+          (set-buffer buf2)
+          (insert-file-contents turn-file)
+          (org-mode)
+          (process-put proc 'buffers (list buf2))
+          (setq-local server-buffer-clients (list proc))
+          (ai-integration-core-setup-turn-buffer
+           (make-ai-integration-core-turn-context
+            :harness "agy"
+            :turn-file turn-file
+            :target-file target-2))
+          (should-not (buffer-live-p buf2))
+          (should (buffer-live-p buf1))
+          (should (eq (current-buffer) buf1))
+          (with-current-buffer buf1
+            (should (string-match-p "unsaved-edit" (buffer-string)))
+            (should (equal (ai-integration-core-turn-context-target-file
+                            ai-integration-core--context)
+                           target-2))
+            (should (memq proc server-buffer-clients))
+            (should (memq buf1 (process-get proc 'buffers)))
+            (should-not (memq buf2 (process-get proc 'buffers)))))
+      (when (process-live-p proc)
+        (delete-process proc))
+      (dolist (b (list buf1 buf2))
+        (when (buffer-live-p b)
+          (with-current-buffer b (set-buffer-modified-p nil))
+          (kill-buffer b)))
+      (delete-directory tmp-dir t))))
+
 (provide 'test_ai_integration_core)
 ;;; test_ai_integration_core.el ends here

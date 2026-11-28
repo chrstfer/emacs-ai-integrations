@@ -1,0 +1,64 @@
+#+TITLE: Default AI Integration Prompt Templates
+
+* Bug Diagnosis
+Diagnose this defect in project {{project}} ({{cwd}}) on {{date}}.
+Session metadata: model {{model}}, conversation {{conversation_id}}.
+
+** Observed Behavior
+Describe the failing command, error output, and affected file paths.
+
+** Expected Behavior
+State the exact expected result.
+
+** Constraints
+- Reproduce the failure before editing any code.
+- Identify the root cause rather than masking symptoms.
+- Verify the fix with targeted tests.
+
+* Architecture Review
+Review the architecture for {{project}} ({{cwd}}) as of {{date}}.
+Session metadata: model {{model}}, conversation {{conversation_id}}.
+
+** Scope
+List the modules, interfaces, and boundaries under review.
+
+** Evaluation Criteria
+- Module depth and interface simplicity.
+- Dependency direction and coupling between components.
+- Error handling, invariants, and testability.
+
+** Output Format
+Provide concrete findings with file paths, risks, and prioritized recommendations.
+
+* Refactor Slice
+Plan and execute a focused refactor slice in {{project}} ({{cwd}}) on {{date}}.
+Session metadata: model {{model}}, conversation {{conversation_id}}.
+
+** Target Area
+Specify the files and symbols in scope.
+
+** Refactoring Goals
+- Eliminate duplicated logic and clarify module boundaries.
+- Preserve existing public contracts and test coverage.
+- Keep diffs minimal and reviewable.
+
+* Grilling Response
+Respond to the design questions for {{project}} ({{cwd}}) on {{date}}.
+Session metadata: model {{model}}, conversation {{conversation_id}}.
+
+** Decisions
+1. State the chosen option for each open question.
+2. Explain the trade-offs and rejected alternatives.
+3. Note any remaining unknowns that require verification.
+
+* Test Plan
+Create a verification and test plan for {{project}} ({{cwd}}) on {{date}}.
+Session metadata: model {{model}}, conversation {{conversation_id}}.
+
+** Coverage Targets
+- Happy path behavior and public API contracts.
+- Boundary conditions, empty inputs, and error paths.
+- Regression cases for recently fixed defects.
+
+** Verification Commands
+List the exact commands required to run the suite cleanly.

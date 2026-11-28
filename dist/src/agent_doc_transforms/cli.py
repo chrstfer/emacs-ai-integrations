@@ -173,6 +173,87 @@ def _cmd_rebuild_index(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_brain_list(args: argparse.Namespace) -> int:
+    from agent_doc_transforms.harnesses.agy_brain import (
+        format_conversation_list_org,
+        list_conversations,
+        to_dict,
+    )
+
+    brain_dir = Path(args.brain_dir).expanduser() if args.brain_dir else None
+    cache_dir = Path(args.cache_dir).expanduser() if args.cache_dir else None
+    summaries = list_conversations(
+        brain_dir=brain_dir,
+        cache_dir=cache_dir,
+        limit=args.limit,
+        include_subagents=bool(args.include_subagents),
+    )
+    if args.format == "org":
+        sys.stdout.write(format_conversation_list_org(summaries))
+    else:
+        sys.stdout.write(
+            json.dumps([to_dict(s) for s in summaries], indent=2, ensure_ascii=False)
+            + "\n"
+        )
+    return 0
+
+
+def _cmd_brain_show(args: argparse.Namespace) -> int:
+    from agent_doc_transforms.harnesses.agy_brain import (
+        format_conversation_detail_org,
+        load_conversation_detail,
+        to_dict,
+    )
+
+    brain_dir = Path(args.brain_dir).expanduser() if args.brain_dir else None
+    cache_dir = Path(args.cache_dir).expanduser() if args.cache_dir else None
+    detail = load_conversation_detail(
+        str(args.conversation_id),
+        brain_dir=brain_dir,
+        cache_dir=cache_dir,
+    )
+    if detail is None:
+        sys.stderr.write(f"Conversation not found: {args.conversation_id}\n")
+        return 1
+    include_traces = bool(args.include_traces)
+    if args.format == "org":
+        sys.stdout.write(
+            format_conversation_detail_org(detail, include_traces=include_traces)
+        )
+    else:
+        payload = to_dict(detail)
+        if not include_traces and isinstance(payload, dict):
+            for turn in payload.get("turns", []):
+                if isinstance(turn, dict):
+                    turn.pop("trace", None)
+        sys.stdout.write(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+    return 0
+
+
+def _cmd_brain_tree(args: argparse.Namespace) -> int:
+    from agent_doc_transforms.harnesses.agy_brain import (
+        build_subagent_tree,
+        format_subagent_tree_org,
+        to_dict,
+    )
+
+    brain_dir = Path(args.brain_dir).expanduser() if args.brain_dir else None
+    cache_dir = Path(args.cache_dir).expanduser() if args.cache_dir else None
+    tree = build_subagent_tree(
+        args.conversation_id,
+        brain_dir=brain_dir,
+        cache_dir=cache_dir,
+    )
+    if args.format == "org":
+        sys.stdout.write(format_subagent_tree_org(tree))
+    else:
+        sys.stdout.write(
+            json.dumps([to_dict(node) for node in tree], indent=2, ensure_ascii=False)
+            + "\n"
+        )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Create the top-level argument parser for ``agent_doc_transforms``."""
     parser = argparse.ArgumentParser(
@@ -298,6 +379,86 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional harness name filter.",
     )
     rebuild.set_defaults(func=_cmd_rebuild_index)
+
+    brain = sub.add_parser(
+        "brain",
+        help="Explore Antigravity brain conversations, Turn Traces, and subagents.",
+    )
+    brain_sub = brain.add_subparsers(dest="brain_command", required=True)
+
+    brain_list = brain_sub.add_parser(
+        "list",
+        help="List discovered conversations.",
+    )
+    brain_list.add_argument(
+        "--format",
+        choices=["json", "org"],
+        default="json",
+        help="Output format (default: json).",
+    )
+    brain_list.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Maximum number of conversations to list.",
+    )
+    brain_list.add_argument(
+        "--include-subagents",
+        action="store_true",
+        help="Include subagent conversations in the listing.",
+    )
+    brain_list.add_argument("--brain-dir", help="Override agy brain directory.")
+    brain_list.add_argument(
+        "--cache-dir",
+        help="Override unified AI integration cache root directory.",
+    )
+    brain_list.set_defaults(func=_cmd_brain_list)
+
+    brain_show = brain_sub.add_parser(
+        "show",
+        help="Show a single conversation with joined sent responses.",
+    )
+    brain_show.add_argument("conversation_id", help="Conversation ID to inspect.")
+    brain_show.add_argument(
+        "--format",
+        choices=["json", "org"],
+        default="json",
+        help="Output format (default: json).",
+    )
+    brain_show.add_argument(
+        "--include-traces",
+        action="store_true",
+        help="Include inter-turn thinking, tool_calls, and MCP Turn Traces.",
+    )
+    brain_show.add_argument("--brain-dir", help="Override agy brain directory.")
+    brain_show.add_argument(
+        "--cache-dir",
+        help="Override unified AI integration cache root directory.",
+    )
+    brain_show.set_defaults(func=_cmd_brain_show)
+
+    brain_tree = brain_sub.add_parser(
+        "tree",
+        help="Show parent/subagent hierarchy trees.",
+    )
+    brain_tree.add_argument(
+        "conversation_id",
+        nargs="?",
+        default=None,
+        help="Optional root conversation ID.",
+    )
+    brain_tree.add_argument(
+        "--format",
+        choices=["json", "org"],
+        default="json",
+        help="Output format (default: json).",
+    )
+    brain_tree.add_argument("--brain-dir", help="Override agy brain directory.")
+    brain_tree.add_argument(
+        "--cache-dir",
+        help="Override unified AI integration cache root directory.",
+    )
+    brain_tree.set_defaults(func=_cmd_brain_tree)
 
     return parser
 

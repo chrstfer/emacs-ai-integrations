@@ -5,7 +5,7 @@
 :ID: agy-ed-17
 :FEATURE_SLUG: agy-external-editor
 :TYPE: task
-:STATUS: open
+:STATUS: done
 :BLOCKED_BY: #16
 :ADR: [[file:../../../../docs/adr/storage/0001-persistent-edits-cache-and-dissociated-buffer.org][ADR-0001]], [[file:../../../../docs/adr/emacs/0011-single-instance-dissociated-turn-deduplication-and-trace-inspection.org][ADR-0011]]
 :WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration.el, dist/lisp/ai-integration/ai-integration-core.el, tests/
@@ -21,5 +21,5 @@ Reopening the same turn =.org= file via a cache file or a second =emacsclient= c
 - Synchronize =ai-integration.org= and add ERT coverage for cache reopen, second =emacsclient= handoff, and non-nil inactive mark without activating the region.
 
 ** Acceptance Criteria
-- [ ] Reopening an already-open turn file switches to the existing dissociated buffer without creating a duplicate buffer or losing unsaved edits.
-- [ ] Batch byte-compilation with =byte-compile-error-on-warn t= and ERT tests pass.
+- [X] Reopening an already-open turn file switches to the existing dissociated buffer without creating a duplicate buffer or losing unsaved edits.
+- [X] Batch byte-compilation with =byte-compile-error-on-warn t= and ERT tests pass.

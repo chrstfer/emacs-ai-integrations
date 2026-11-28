@@ -71,28 +71,28 @@ Horizon 1 delivered immediate daily editing ergonomics, branch-safe transcript p
 - [X] Archived turn buffers open read-only and refuse accidental commit edits.
 - [X] All =ruff=, =mypy=, =pytest=, and ERT checks pass with clean =__pycache__= modes.
 
-** Horizon 2A: Daily Utility and Observability Foundation
+** Horizon 2A: Daily Utility and Observability Foundation (=done=)
 :PROPERTIES:
 :ID: horizon-2a
-:STATUS: active
+:STATUS: done
 :DEPENDS: horizon-1
 :ADR: [[file:adr/architecture/0010-horizon-2a-sequencing-brain-explorer-and-adr-taxonomy.org][ADR-0010]]
 :END:
 
-Horizon 2A delivers immediate conversation observability, prompt templates, cache search, and live SQLite status tracking before invasive structural refactors.
+Horizon 2A delivered immediate conversation observability, prompt templates, cache search, single-instance turn deduplication, and live SQLite status tracking before invasive structural refactors.
 
 | Feature Slug | Ticket ID | Deliverable | Seam / Module |
 |--------------+-----------+-------------+---------------|
-| =agent-doc-transforms= | =adt-14= | Build read-only Python brain explorer (=brain list/show/tree=, JSON/Org, =turns.sqlite3= join, plus =thinking=/=tool_calls=/=MCP= traces) | =S1=, =S6= / =harnesses/agy_brain.py= |
-| =agy-external-editor= | =agy-ed-status= | Wire live SQLite =committed= / =aborted= transitions into =ai-integration-agy-commit= and =abort= | =S2=, =S4= / =ai-integration.el= |
-| =agy-external-editor= | =agy-ed-17= | Deduplicate already-open dissociated turn buffers and seed inactive mark on =* Input= (=ADR-0011=) | =S4= / =ai-integration-core.el=, =ai-integration.el= |
-| =emacs-package-submodules= | =elisp-mod-05= | Extract =ai-integration-templates.el= with ={{token}}= and =dist/templates/default-templates.org= | =S4= / =ai-integration-templates.el= |
-| =emacs-package-submodules= | =elisp-mod-09= | Extract =ai-integration-cache.el= integrating DB and =ai-turn-search= | =S2=, =S3= / =ai-integration-cache.el= |
+| =agent-doc-transforms= | =adt-14= | Built read-only Python brain explorer (=brain list/show/tree=, JSON/Org, =turns.sqlite3= join, plus =thinking=/=tool_calls=/=MCP= traces) | =S1=, =S6= / =harnesses/agy_brain.py= |
+| =agy-external-editor= | =agy-ed-status= | Wired live SQLite =committed= / =aborted= transitions into =ai-integration-agy-commit= and =abort= | =S2=, =S4= / =ai-integration.el= |
+| =agy-external-editor= | =agy-ed-17= | Deduplicated already-open dissociated turn buffers and seeded inactive mark on =* Input= (=ADR-0011=) | =S4= / =ai-integration-core.el=, =ai-integration.el= |
+| =emacs-package-submodules= | =elisp-mod-05= | Extracted =ai-integration-templates.el= with ={{token}}= and =dist/templates/default-templates.org= | =S4= / =ai-integration-templates.el= |
+| =emacs-package-submodules= | =elisp-mod-09= | Extracted =ai-integration-cache.el= integrating DB and =ai-turn-search= | =S2=, =S3= / =ai-integration-cache.el= |
 
 *** Exit Criteria
-- Python =cli.py brain= emits read-only JSON and Org summaries joining transcripts with =turns.sqlite3= sent responses.
-- Live =ai-integration-agy-commit= and =abort= record =committed= and =aborted= statuses in =turns.sqlite3=.
-- =dist/templates/default-templates.org= ships five starter ={{token}}= templates for =elisp-mod-05=.
+- [X] Python =cli.py brain= emits read-only JSON and Org summaries joining transcripts with =turns.sqlite3= sent responses.
+- [X] Live =ai-integration-agy-commit= and =abort= record =committed= and =aborted= statuses in =turns.sqlite3=.
+- [X] =dist/templates/default-templates.org= ships five starter ={{token}}= templates for =elisp-mod-05=.
 
 ** Horizon 2B: Structural Deepening
 :PROPERTIES:

@@ -5,7 +5,7 @@
 :ID: elisp-mod-05
 :FEATURE_SLUG: emacs-package-submodules
 :TYPE: task
-:STATUS: open
+:STATUS: done
 :BLOCKED_BY: #01, #07
 :WRITABLE_PATHS: ai-integration.org, dist/lisp/ai-integration/ai-integration-templates.el, tests/test_ai_integration.el
 :END:
@@ -13,5 +13,5 @@
 Extract prompt template discovery (directory and literate Org file), default insertion, and ={{token}}= session placeholder expansion into =dist/lisp/ai-integration/ai-integration-templates.el=.
 
 ** Acceptance Criteria
-- [ ] =dist/lisp/ai-integration/ai-integration-templates.el= passes =byte-compile-error-on-warn t=.
-- [ ] Template and placeholder ERT tests pass cleanly.
+- [X] =dist/lisp/ai-integration/ai-integration-templates.el= passes =byte-compile-error-on-warn t=.
+- [X] Template and placeholder ERT tests pass cleanly.

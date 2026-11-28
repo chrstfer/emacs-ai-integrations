@@ -21,10 +21,15 @@
 (require 'subr-x)
 (require 'frame-param-handlers)
 (require 'my-utilities)
+(require 'ai-integration-core nil t)
 (require 'ai-integration-transforms nil t)
 (require 'ai-integration-db nil t)
 
 (defvar kirigami-fold-list)
+(declare-function ai-integration-core-find-open-turn-buffer
+                  "ai-integration-core" (turn-file &optional exclude-buffer))
+(declare-function ai-integration-core-handoff-to-existing-buffer
+                  "ai-integration-core" (existing-buf dup-buf &optional new-target))
 ;; Package Header and Dependencies:2 ends here
 
 ;; [[file:../../ai-integration.org::*Customization Group and Session Variables][Customization Group and Session Variables:1]]
@@ -293,7 +298,9 @@ Returns non-nil if found, or nil otherwise."
       (goto-char subtree-end)
       (skip-chars-backward "\n")
       (when (< (point) body-start)
-        (goto-char body-start)))))
+        (goto-char body-start))
+      (unless (mark t)
+        (push-mark (point) t nil)))))
 
 (defun ai-integration-agy--reduce-heading-levels (text)
   "Reduce every Org heading level in TEXT by 1 star outside verbatim blocks.
@@ -669,6 +676,38 @@ Returns the opened native Emacs `sqlite' handle."
         (error "Unexpected turns.sqlite3 user_version: %S" ver)))
     db))
 
+(defun ai-integration-agy--record-turn-status (status &optional input-preview input-modified)
+  "Record STATUS transition for the current turn in `turns.sqlite3'.
+Optionally records INPUT-PREVIEW and INPUT-MODIFIED when non-nil."
+  (when (and (fboundp 'ai-integration-db-default-path)
+             (fboundp 'ai-integration-db-call-with-db)
+             (fboundp 'ai-integration-db-update-turn-status))
+    (let ((db-path (ai-integration-db-default-path))
+          (edit-file ai-integration-agy--edit-file))
+      (when (and (stringp db-path)
+                 (not (equal db-path ":memory:"))
+                 (file-exists-p db-path))
+        (ignore-errors
+          (ai-integration-db-call-with-db
+           (lambda (db)
+             (let* ((turn-id (or (ai-integration-agy--read-turn-id)
+                                 (when (and (stringp edit-file)
+                                            (not (string-empty-p edit-file))
+                                            (fboundp 'ai-integration-db-get-turn-by-file))
+                                   (plist-get
+                                    (ai-integration-db-get-turn-by-file db edit-file)
+                                    :turn-id)))))
+               (when (and (stringp turn-id)
+                          (not (string-empty-p turn-id)))
+                 (apply #'ai-integration-db-update-turn-status
+                        db turn-id status
+                        (append
+                         (when input-preview
+                           (list :input-preview input-preview))
+                         (when input-modified
+                           (list :input-modified input-modified)))))))
+           db-path))))))
+
 ;;;###autoload
 (defun ai-integration-agy-commit ()
   "Save the edit file, write output to `agy''s temp file, and close frame.
@@ -690,7 +729,15 @@ heading-level reduction."
                  (widen)
                  (buffer-substring-no-properties (point-min) (point-max)))
              (ai-integration-agy-extract-input))))
-      (write-region output-text nil target nil 'silent))
+      (write-region output-text nil target nil 'silent)
+      (let* ((trimmed (string-trim output-text))
+             (preview (if (> (length trimmed) 120)
+                          (substring trimmed 0 120)
+                        trimmed)))
+        (ai-integration-agy--record-turn-status
+         "committed"
+         preview
+         (not (string-empty-p trimmed)))))
     (ai-integration-agy--finish-session)))
 
 ;;;###autoload
@@ -699,6 +746,7 @@ heading-level reduction."
   (interactive)
   (when ai-integration-agy--archived-p
     (user-error "Turn is archived (read-only); commit and abort disabled"))
+  (ai-integration-agy--record-turn-status "aborted")
   (ai-integration-agy--finish-session))
 
 (defun ai-integration-artifact-commit ()
@@ -846,37 +894,44 @@ is non-nil and TARGET is missing with no active `server-buffer-clients'."
     (let* ((target (ai-integration-agy--read-buffer-keyword "AI_INTEGRATION_TARGET"))
            (cwd (ai-integration-agy--read-buffer-keyword "AI_INTEGRATION_CWD"))
            (edit-file buffer-file-name)
-           (archived (ai-integration-agy--archived-turn-p edit-file target)))
-      (setq-local ai-integration-agy--target-file target)
-      (setq-local ai-integration-agy--edit-file edit-file)
-      (setq-local ai-integration-agy--cwd cwd)
-      (setq-local ai-integration-agy--archived-p (and archived t))
-      (setq-local ai-integration-agy--initialized t)
-      (setq-local make-backup-files nil)
-      (setq-local auto-save-default nil)
-      (setq-local fill-column (ai-integration-agy--resolve-fill-column))
-      ;; Dissociate buffer from the persistent edits/ file (keeping it on disk)
-      ;; without triggering `set-visited-file-name' mode resets, and give the
-      ;; buffer a descriptive project-scoped name.
-      (when edit-file
-        (unlock-buffer)
-        (setq buffer-file-name nil
-              buffer-file-truename nil)
-        (rename-buffer (ai-integration-agy--descriptive-buffer-name cwd) t)
-        (add-hook 'write-contents-functions
-                  #'ai-integration-agy--write-contents nil t))
-      (when (and cwd (file-directory-p cwd))
-        (setq-local default-directory (file-name-as-directory cwd)))
-      (ai-integration-agy-edit-mode 1)
-      (unless archived
-        (ai-integration-agy--maybe-apply-default-template))
-      (ai-integration-agy--apply-initial-folding)
-      (ai-integration-agy--position-cursor-in-input)
-      (set-buffer-modified-p nil)
-      (when archived
-        (when ai-integration-agy-archived-header-line
-          (setq-local header-line-format ai-integration-agy-archived-header-line))
-        (read-only-mode 1)))))
+           (existing (and (fboundp 'ai-integration-core-find-open-turn-buffer)
+                          (ai-integration-core-find-open-turn-buffer
+                           edit-file (current-buffer)))))
+      (if (and existing
+               (fboundp 'ai-integration-core-handoff-to-existing-buffer))
+          (ai-integration-core-handoff-to-existing-buffer
+           existing (current-buffer) target)
+        (let ((archived (ai-integration-agy--archived-turn-p edit-file target)))
+          (setq-local ai-integration-agy--target-file target)
+          (setq-local ai-integration-agy--edit-file edit-file)
+          (setq-local ai-integration-agy--cwd cwd)
+          (setq-local ai-integration-agy--archived-p (and archived t))
+          (setq-local ai-integration-agy--initialized t)
+          (setq-local make-backup-files nil)
+          (setq-local auto-save-default nil)
+          (setq-local fill-column (ai-integration-agy--resolve-fill-column))
+          ;; Dissociate buffer from the persistent edits/ file (keeping it on disk)
+          ;; without triggering `set-visited-file-name' mode resets, and give the
+          ;; buffer a descriptive project-scoped name.
+          (when edit-file
+            (unlock-buffer)
+            (setq buffer-file-name nil
+                  buffer-file-truename nil)
+            (rename-buffer (ai-integration-agy--descriptive-buffer-name cwd) t)
+            (add-hook 'write-contents-functions
+                      #'ai-integration-agy--write-contents nil t))
+          (when (and cwd (file-directory-p cwd))
+            (setq-local default-directory (file-name-as-directory cwd)))
+          (ai-integration-agy-edit-mode 1)
+          (unless archived
+            (ai-integration-agy--maybe-apply-default-template))
+          (ai-integration-agy--apply-initial-folding)
+          (ai-integration-agy--position-cursor-in-input)
+          (set-buffer-modified-p nil)
+          (when archived
+            (when ai-integration-agy-archived-header-line
+              (setq-local header-line-format ai-integration-agy-archived-header-line))
+            (read-only-mode 1)))))))
 
 ;;;###autoload
 (defun ai-integration-agy-toggle-visual-wrap ()
